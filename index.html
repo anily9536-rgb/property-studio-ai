@@ -49,8 +49,8 @@
 <section class="panel">
 <h3>5. Format & Export</h3>
 <label>Output size</label><select id="size"><option value="reel">Reels / Shorts 9:16 — 1080×1920</option><option value="land">Landscape 16:9 — 1920×1080</option><option value="square">Square 1:1 — 1080×1080</option><option value="portrait">Portrait 4:5 — 1080×1350</option></select>
-<div class="row" style="margin-top:10px"><button class="primary" id="export">Export WebM Video</button><button id="brochure">Create PDF Brochure</button></div>
-<p class="muted">WebM export is supported where the browser provides MediaRecorder. PDF brochure uses your browser's Print → Save as PDF. MP4 and other codecs require a separate encoder and may not be available on every phone.</p>
+<div class="row" style="margin-top:10px"><button class="primary" id="export">Export HD MP4</button><button id="brochure">Create PDF Brochure</button></div>
+<p class="muted">HD MP4 export uses your browser encoder when available, otherwise it converts the recording with an online-loaded FFmpeg encoder. Keep this page open and connected to the internet while exporting. PDF brochure uses Print → Save as PDF.</p>
 </section>
 <section class="panel wide">
 <h3>6. Timeline</h3><div class="timeline" id="timeline"></div>
@@ -106,7 +106,45 @@ $('reset').onclick=()=>{ $('pause').click();draw(0)};
 $('business').onchange=()=>{presets=buildPresets();activePreset=null;showPresets();setStatus('Business presets changed. Choose a motion style.')};
 $('search').oninput=showPresets;$('size').onchange=()=>{fitSize();draw()};['red','green','blue','vfx','title','price','location','phone','details','placement','textcolor'].forEach(id=>$(id).addEventListener('input',()=>draw()));
 $('prev').onclick=()=>{selected=Math.max(0,selected-1);renderTimeline();draw()};$('next').onclick=()=>{selected=Math.min(items.length-1,selected+1);renderTimeline();draw()};$('remove').onclick=()=>{if(items[selected])items.splice(selected,1);selected=Math.max(0,selected-1);renderTimeline();draw()};
-$('export').onclick=async()=>{if(!items.length)return setStatus('Upload media first.');if(!canvas.captureStream||!window.MediaRecorder)return setStatus('This browser does not support WebM export.');$('pause').click();let stream=canvas.captureStream(30),chunks=[],rec=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let blob=new Blob(chunks,{type:'video/webm'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='property-studio-export.webm';a.click();setStatus('WebM export ready.');};rec.start();let duration=(items[selected].motion?.duration||6)*1000,begin=performance.now();function frame(now){draw(now-begin);if(now-begin<duration)requestAnimationFrame(frame);else rec.stop()}requestAnimationFrame(frame);setStatus('Rendering selected clip to WebM...')};
+$('export').onclick=async()=>{
+ if(!items.length)return setStatus('Pehle photo ya video upload karein.');
+ if(!canvas.captureStream||!window.MediaRecorder)return setStatus('Is browser mein video recording supported nahi hai.');
+ const btn=$('export');btn.disabled=true;playing=false;cancelAnimationFrame(raf);
+ const oldText=btn.textContent;btn.textContent='Rendering HD video…';
+ let stream=null,rec=null,chunks=[],timer=null;
+ try{
+  const mp4Type=['video/mp4;codecs=avc1.42E01E','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  const webmType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mp4Type&&!webmType)throw new Error('Is browser mein compatible video encoder nahi mila.');
+  stream=canvas.captureStream(30);
+  rec=new MediaRecorder(stream,{mimeType:mp4Type||webmType,videoBitsPerSecond:12000000});
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const duration=Math.max(3,(items[selected].motion?.duration||6))*1000;
+  const begin=performance.now();
+  const finished=new Promise((resolve,reject)=>{rec.onerror=e=>reject(e.error||new Error('Recording failed'));rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType}))});
+  rec.start(250);setStatus('1080p HD rendering… page ko khula rakhein.');
+  function frame(now){draw(now-begin);if(now-begin>=duration){if(rec.state!=='inactive')rec.stop();return}requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  let blob=await finished;
+  if(!mp4Type){
+   setStatus('MP4 conversion load ho raha hai… internet on rakhein.');
+   const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+   const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js');
+   const ffmpeg=new FFmpeg();
+   ffmpeg.on('log',({message})=>{if(message) setStatus('MP4 convert ho raha hai…')});
+   const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+   await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
+   await ffmpeg.writeFile('input.webm',new Uint8Array(await blob.arrayBuffer()));
+   await ffmpeg.exec(['-i','input.webm','-c:v','libx264','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','output.mp4']);
+   const data=await ffmpeg.readFile('output.mp4');blob=new Blob([data.buffer],{type:'video/mp4'});
+   await ffmpeg.deleteFile('input.webm');await ffmpeg.deleteFile('output.mp4');
+  }
+  if(!blob.size)throw new Error('Export file empty hai. Dobara try karein.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='property-studio-HD.mp4';document.body.appendChild(a);a.click();a.remove();
+  setStatus('HD MP4 download shuru ho gaya. Agar prompt aaye to Download allow karein.');
+ }catch(err){console.error(err);setStatus('Export error: '+(err?.message||'Unknown error')+'. Chrome update karke, internet on rakhkar dobara try karein.');}
+ finally{if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=oldText;}
+}
 $('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return setStatus('Allow pop-ups to create brochure.');let it=items[selected],img=it?.kind==='image'?it.url:'';w.document.write(`<html><meta charset="utf-8"><title>Business Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}img{max-width:100%;max-height:420px;object-fit:contain}p{line-height:1.5}</style><h1>${$('title').value||$('business').value}</h1>${img?`<img src="${img}">`:''}<h2>${$('price').value}</h2><p>${$('location').value}</p><p>${$('details').value}</p><p>${$('phone').value}</p><script>window.onload=()=>window.print()<\/script></html>`);w.document.close()};
 fitSize();showPresets();draw();
 </script></body></html>
