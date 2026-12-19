@@ -71,6 +71,7 @@ const themes={
 };
 categories.forEach(c=>$('business').add(new Option(c,c)));
 let items=[],selected=0,activePreset=null,raf=0,playing=false,start=0,recorder=null,recordChunks=[],audioEl=null;
+let exportAudioContext=null;const exportAudioSources=new WeakMap();
 const canvas=$('stage'),ctx=canvas.getContext('2d');
 function setStatus(t){$('status').textContent=t}
 function fitSize(){let v=$('size').value;canvas.width=v==='land'?1920:v==='square'?1080:1080;canvas.height=v==='land'?1080:v==='square'?1080:v==='portrait'?1350:1920}
@@ -91,7 +92,7 @@ function renderTimeline(){$('timeline').innerHTML='';items.forEach((it,i)=>{let 
 function motionTransform(p,t){let k=p.strength||.18,pr=(t%(p.duration||6))/(p.duration||6),e=pr*pr*(3-2*pr),w=Math.sin(pr*Math.PI*2+(p.phase||0)),z=1,dx=0,dy=0,a=0,W=canvas.width,H=canvas.height;
 switch(p.type){case'pull':z=1+.22*e;break;case'pullout':z=1.22-.20*e;break;case'panl':z=1.18;dx=(.08-.16*e)*W;break;case'panr':z=1.18;dx=(-.08+.16*e)*W;break;case'tiltu':z=1.18;dy=(.08-.16*e)*H;break;case'tiltd':z=1.18;dy=(-.08+.16*e)*H;break;case'orbitl':z=1.2;dx=w*.025*W;a=-.025*e;break;case'orbitr':z=1.2;dx=-w*.025*W;a=.025*e;break;case'diag':z=1.2;dx=(.05-.1*e)*W;dy=(-.04+.08*e)*H;break;case'rotate':z=1.2;a=(e-.5)*.08;break;case'dolly':z=1.1+.14*Math.sin(pr*Math.PI);dx=w*.02*W;break;case'parallax':z=1.24;dx=w*.04*W;dy=Math.cos(pr*Math.PI*2)*.025*H;break;case'craneu':z=1.18;dy=(.1-.2*e)*H;break;case'craned':z=1.18;dy=(-.1+.2*e)*H;break;case'whip':z=1.2;dx=Math.sin(pr*Math.PI*2)*(1-e)*.08*W;break;case'hand':z=1.18;dx=w*.012*W;dy=Math.cos(pr*18)*.01*H;a=w*.004;break;case'focus':z=1.08+.12*Math.sin(pr*Math.PI);break;case'ken':z=1.2;dx=(-.06+.12*e)*W;dy=(.03-.06*e)*H;break;case'bounce':z=1.12+.1*e+.012*Math.sin(pr*Math.PI*3);break;default:z=1.12+.035*Math.sin(pr*Math.PI)}
 return{z,dx,dy,a};}
-function draw(t=0){ctx.clearRect(0,0,canvas.width,canvas.height);let it=items[selected];if(!it){ctx.fillStyle='#dbeafe';ctx.font='42px system-ui';ctx.textAlign='center';ctx.fillText('Upload photo or recorded video',canvas.width/2,canvas.height/2);return}
+function draw(t=0,overrideItem=null){ctx.clearRect(0,0,canvas.width,canvas.height);let it=overrideItem||items[selected];if(!it){ctx.fillStyle='#dbeafe';ctx.font='42px system-ui';ctx.textAlign='center';ctx.fillText('Upload photo or recorded video',canvas.width/2,canvas.height/2);return}
 let p=it.motion||{type:'ken',strength:.15,duration:6,phase:0},m=motionTransform(p,t/1000),W=canvas.width,H=canvas.height;
 ctx.save();ctx.translate(W/2+m.dx,H/2+m.dy);ctx.rotate(m.a);ctx.scale(m.z,m.z);ctx.translate(-W/2,-H/2);
 let el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,scale=Math.max(W/iw,H/ih),dw=iw*scale,dh=ih*scale;ctx.filter=`brightness(1) saturate(1.05) contrast(1.04)`;ctx.drawImage(el,(W-dw)/2,(H-dh)/2,dw,dh);ctx.restore();ctx.filter='none';
@@ -110,40 +111,80 @@ $('export').onclick=async()=>{
  if(!items.length)return setStatus('Pehle photo ya video upload karein.');
  if(!canvas.captureStream||!window.MediaRecorder)return setStatus('Is browser mein video recording supported nahi hai.');
  const btn=$('export');btn.disabled=true;playing=false;cancelAnimationFrame(raf);
- const oldText=btn.textContent;btn.textContent='Rendering HD video…';
- let stream=null,rec=null,chunks=[],timer=null;
+ const oldText=btn.textContent;btn.textContent='Rendering all clips…';
+ let stream=null,audioDestination=null,rec=null,chunks=[],activeVideo=null,connectedSources=[];
+ const oldMuted=items.filter(x=>x.kind==='video').map(x=>({el:x.el,muted:x.el.muted}));
  try{
-  const mp4Type=['video/mp4;codecs=avc1.42E01E','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
-  const webmType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const hasAudio=Boolean(audioEl||clips.some(it=>it.kind==='video'));
+  const mp4Candidates=hasAudio?['video/mp4;codecs=avc1.42E01E,mp4a.40.2']:['video/mp4;codecs=avc1.42E01E','video/mp4'];
+  const mp4Type=mp4Candidates.find(t=>MediaRecorder.isTypeSupported(t));
+  const webmType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   if(!mp4Type&&!webmType)throw new Error('Is browser mein compatible video encoder nahi mila.');
+  const clips=items.slice();
+  const durations=clips.map(it=>Math.max(1,Number(it.duration)||6));
+  const totalMs=durations.reduce((a,b)=>a+b,0)*1000;
   stream=canvas.captureStream(30);
-  rec=new MediaRecorder(stream,{mimeType:mp4Type||webmType,videoBitsPerSecond:12000000});
+  if(audioEl||clips.some(it=>it.kind==='video')){
+   const AudioCtx=window.AudioContext||window.webkitAudioContext;
+   if(AudioCtx){
+    if(!exportAudioContext)exportAudioContext=new AudioCtx();
+    await exportAudioContext.resume();
+    audioDestination=exportAudioContext.createMediaStreamDestination();
+    const connectAudio=(el)=>{
+     let source=exportAudioSources.get(el);
+     if(!source){source=exportAudioContext.createMediaElementSource(el);exportAudioSources.set(el,source);}
+     source.connect(audioDestination);connectedSources.push(source);
+    };
+    if(audioEl){connectAudio(audioEl);audioEl.currentTime=0;audioEl.loop=true;}
+    clips.filter(it=>it.kind==='video').forEach(it=>{it.el.muted=false;connectAudio(it.el);});
+    audioDestination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+   }
+  }
+  rec=new MediaRecorder(stream,{mimeType:mp4Type||webmType,videoBitsPerSecond:12000000,audioBitsPerSecond:192000});
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  const duration=Math.max(3,(items[selected].motion?.duration||6))*1000;
-  const begin=performance.now();
   const finished=new Promise((resolve,reject)=>{rec.onerror=e=>reject(e.error||new Error('Recording failed'));rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType}))});
-  rec.start(250);setStatus('1080p HD rendering… page ko khula rakhein.');
-  function frame(now){draw(now-begin);if(now-begin>=duration){if(rec.state!=='inactive')rec.stop();return}requestAnimationFrame(frame)}
-  requestAnimationFrame(frame);
+  rec.start(250);
+  if(audioEl)audioEl.play().catch(()=>{});
+  setStatus('Timeline ki sabhi '+clips.length+' clips ek video mein render ho rahi hain…');
+  const begin=performance.now();let lastIndex=-1;
+  await new Promise((resolve,reject)=>{
+   function frame(now){
+    try{
+     const elapsed=Math.min(totalMs,now-begin);let acc=0,index=clips.length-1,local=0;
+     for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){index=i;local=elapsed-acc;break;}acc+=durations[i]*1000;}
+     const it=clips[index];
+     if(index!==lastIndex){if(activeVideo)activeVideo.pause();activeVideo=it.kind==='video'?it.el:null;if(activeVideo){try{activeVideo.currentTime=0;}catch(e){}activeVideo.play().catch(()=>{});}lastIndex=index;}
+     draw(local,it);
+     if(elapsed>=totalMs){if(activeVideo)activeVideo.pause();if(rec.state!=='inactive')rec.stop();resolve();return;}
+     requestAnimationFrame(frame);
+    }catch(err){reject(err);if(rec.state!=='inactive')rec.stop();}
+   }
+   requestAnimationFrame(frame);
+  });
   let blob=await finished;
   if(!mp4Type){
    setStatus('MP4 conversion load ho raha hai… internet on rakhein.');
    const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
    const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js');
    const ffmpeg=new FFmpeg();
-   ffmpeg.on('log',({message})=>{if(message) setStatus('MP4 convert ho raha hai…')});
+   ffmpeg.on('log',({message})=>{if(message)setStatus('Complete timeline MP4 mein convert ho rahi hai…')});
    const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
    await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
    await ffmpeg.writeFile('input.webm',new Uint8Array(await blob.arrayBuffer()));
-   await ffmpeg.exec(['-i','input.webm','-c:v','libx264','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p','-movflags','+faststart','output.mp4']);
+   await ffmpeg.exec(['-i','input.webm','-c:v','libx264','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','output.mp4']);
    const data=await ffmpeg.readFile('output.mp4');blob=new Blob([data.buffer],{type:'video/mp4'});
    await ffmpeg.deleteFile('input.webm');await ffmpeg.deleteFile('output.mp4');
   }
   if(!blob.size)throw new Error('Export file empty hai. Dobara try karein.');
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='property-studio-HD.mp4';document.body.appendChild(a);a.click();a.remove();
-  setStatus('HD MP4 download shuru ho gaya. Agar prompt aaye to Download allow karein.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='property-studio-full-timeline.mp4';document.body.appendChild(a);a.click();a.remove();
+  setStatus('Complete timeline MP4 download shuru: '+clips.length+' clips ek video mein. Uploaded audio/music bhi mix kiya gaya hai.');
  }catch(err){console.error(err);setStatus('Export error: '+(err?.message||'Unknown error')+'. Chrome update karke, internet on rakhkar dobara try karein.');}
- finally{if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=oldText;}
+ finally{
+  if(activeVideo)activeVideo.pause();if(audioEl)audioEl.pause();oldMuted.forEach(x=>{x.el.muted=x.muted;});
+  if(audioDestination)connectedSources.forEach(source=>{try{source.disconnect(audioDestination);}catch(e){}});
+  if(exportAudioContext)exportAudioContext.suspend().catch(()=>{});
+  if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=oldText;
+ }
 }
 $('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return setStatus('Allow pop-ups to create brochure.');let it=items[selected],img=it?.kind==='image'?it.url:'';w.document.write(`<html><meta charset="utf-8"><title>Business Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}img{max-width:100%;max-height:420px;object-fit:contain}p{line-height:1.5}</style><h1>${$('title').value||$('business').value}</h1>${img?`<img src="${img}">`:''}<h2>${$('price').value}</h2><p>${$('location').value}</p><p>${$('details').value}</p><p>${$('phone').value}</p><script>window.onload=()=>window.print()<\/script></html>`);w.document.close()};
 fitSize();showPresets();draw();
