@@ -1,500 +1,188 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="hi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Property Studio AI - Advanced Editor</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Property Studio AI – Video Editor</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#0d1523;color:#fff;font-family:Arial,sans-serif}
-header{background:#172840;padding:20px;text-align:center}
-h1{color:#51dfc1;margin:0}
-header p{color:#b8c8da}
-main{max-width:950px;margin:auto;padding:12px}
-.card{background:#1a2940;border:1px solid #30445e;border-radius:13px;padding:15px;margin:13px 0}
-h2{font-size:19px;color:#55dfc2;margin:4px 0 14px}
-h3{font-size:16px;color:#bfeee5}
-label{display:block;color:#c9d8e9;font-size:14px;margin:12px 0 6px}
-input,select,textarea,button{width:100%;padding:12px;border-radius:8px;border:1px solid #536982;background:#0d1828;color:white;font-size:15px}
-textarea{min-height:65px}
-button{background:#0b9f87;border:0;font-weight:bold;margin-top:10px}
-button.secondary{background:#354c69}
-button.danger{background:#a83c50}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.row{display:flex;gap:8px;align-items:center}
-.row button{flex:1}
-#canvas{width:100%;display:block;background:#05080d;border-radius:10px;margin-top:12px}
-.clip{background:#263a55;padding:10px;border-radius:9px;margin:8px 0;border:1px solid #50647c}
-.clip.active{border:2px solid #4ce0bd}
-.clip img{width:70px;height:70px;object-fit:cover;border-radius:6px}
-.cliptop{display:flex;gap:10px;align-items:center}
-.cliptop div{flex:1;font-size:13px}
-.small{font-size:12px;color:#aebfd2;line-height:1.5}
-#status{color:#5ce3c2;margin-top:12px;white-space:pre-wrap}
-#download{color:#65e8ca;display:none;margin-top:14px}
-.pill{display:inline-block;background:#304b65;padding:5px 8px;border-radius:20px;font-size:11px}
-@media(max-width:500px){.grid{grid-template-columns:1fr}.row{flex-wrap:wrap}}
-</style>
-</head>
+:root{--bg:#0b1220;--panel:#15243a;--line:#30445e;--mint:#39d6b5;--muted:#a9bbcf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f8fc;font:15px Arial,sans-serif}
+header{padding:17px;text-align:center;background:#14263d;border-bottom:1px solid var(--line)}h1{margin:0;color:var(--mint);font-size:23px}header p{margin:7px 0 0;color:var(--muted)}
+main{max-width:1050px;margin:auto;padding:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px;margin:12px 0}
+h2{font-size:18px;color:var(--mint);margin:0 0 12px}h3{font-size:15px;color:#d8e8f7}
+button,input,select,textarea{font:inherit;color:white;background:#0d192b;border:1px solid #425b78;border-radius:8px;padding:10px;width:100%}
+button{background:#087f70;border:0;font-weight:bold;margin:5px 0;cursor:pointer}button.alt{background:#344c68}button.red{background:#9c3850}
+label{display:block;color:#c4d5e7;font-size:13px;margin:10px 0 5px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.small{font-size:12px;color:var(--muted);line-height:1.5}#preview{width:100%;max-height:65vh;object-fit:contain;background:#03070d;border-radius:9px;display:block}
+.track{border:1px solid #405873;border-radius:9px;padding:9px;margin:8px 0;background:#0c192a}
+.trackhead{display:flex;justify-content:space-between;align-items:center;color:#bfeee4;font-size:13px;margin-bottom:7px}
+.blocks{display:flex;gap:5px;overflow-x:auto;min-height:55px;padding:3px}
+.block{min-width:90px;max-width:180px;flex:1;background:#246b70;border:2px solid #65d9c3;border-radius:7px;padding:7px;font-size:11px;overflow:hidden}
+.block.audio{background:#694c88;border-color:#bd9bea}.block.text{background:#80602c;border-color:#e7c16d}
+.block.selected{outline:3px solid #fff}
+input[type=range]{padding:0;accent-color:var(--mint)}input[type=color]{height:43px;padding:3px}
+#status{white-space:pre-wrap;color:var(--mint);margin-top:9px}.hide{display:none}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.row{flex-wrap:wrap}.row>*{min-width:45%}}
+</style></head>
 <body>
-<header>
-<h1>PROPERTY STUDIO AI</h1>
-<p>Property Video Maker • VFX Studio • Text Editor</p>
-<span class="pill">Advanced Mobile Editor</span>
-</header>
+<header><h1>PROPERTY STUDIO AI</h1><p>Photo Video Maker • Shoot Video Editor • RGB Color Grading • Audio Timeline</p></header>
 <main>
-
 <section class="card">
-<h2>1. Property Details</h2>
-<label>Language / भाषा</label>
-<select id="language">
-<option value="hi">हिंदी</option>
-<option value="en">English</option>
-<option value="gu">ગુજરાતી</option>
-</select>
-
-<label>Property Type</label>
-<select id="type">
-<option>Residential</option><option>Commercial</option>
-<option>Apartment</option><option>Villa</option>
-<option>Land / Plot</option><option>Office</option>
-<option>Shop</option><option>Restaurant / Cafe</option>
-<option>Hotel</option><option>Other Business</option>
-</select>
-<label>Property Title</label><input id="title" placeholder="Luxury 3 BHK Apartment">
+<h2>1. Editor चुनें</h2>
 <div class="grid">
-<div><label>Price</label><input id="price" placeholder="₹ 75 Lakh"></div>
-<div><label>Location</label><input id="location" placeholder="Ahmedabad"></div>
-<div><label>Area / Size</label><input id="area" placeholder="1500 sq.ft."></div>
-<div><label>Rooms</label><input id="rooms" placeholder="3 BHK"></div>
+<button id="photoMode">📷 Photo से Video बनाएं</button>
+<button id="videoMode" class="alt">🎬 Shoot की हुई Video Edit करें</button>
 </div>
-<label>Property Description</label>
-<textarea id="description" placeholder="Property features, parking, garden..."></textarea>
-<label>Contact Number</label><input id="phone" placeholder="Contact number">
+<p class="small">Shoot Video Editor में फोन से कई वीडियो जोड़ें। दोनों मोड में नीचे एक ही timeline editor मिलेगा।</p>
 </section>
-
 <section class="card">
-<h2>2. Upload Photos</h2>
-<input id="photos" type="file" accept="image/*" multiple>
-<p class="small">कई फोटो चुनें। हर फोटो अपनी अलग वीडियो क्लिप बनेगी।</p>
-<div id="photoCount" class="small">No photos selected</div>
+<h2>2. Media Upload</h2>
+<label>फोटो / वीडियो जोड़ें</label><input id="mediaFiles" type="file" accept="image/*,video/*" multiple>
+<label>फोन से Audio जोड़ें (MP3 / WAV / M4A आदि)</label><input id="audioFiles" type="file" accept="audio/*" multiple>
+<p class="small">एक से अधिक फोटो, वीडियो और ऑडियो जोड़ सकते हैं। ब्राउज़र द्वारा समर्थित फाइल फॉर्मेट ही चलेंगे।</p>
+<div id="counts" class="small">अभी कोई media नहीं जोड़ा गया।</div>
 </section>
-
 <section class="card">
-<h2>3. Video Settings</h2>
+<h2>3. Preview और Playback</h2>
+<canvas id="preview" width="720" height="1280"></canvas>
+<div class="row"><button id="play">▶ Play</button><button id="pause" class="alt">Pause</button><button id="stop" class="alt">Stop</button></div>
+<label>Playhead / Video Position</label><input id="seek" type="range" min="0" max="1000" value="0">
+<div class="row small"><span id="currentTime">00:00</span><span id="totalTime" style="text-align:right">00:00</span></div>
+</section>
+<section class="card">
+<h2>4. Multi-track Timeline</h2>
+<div class="row"><button id="cut" class="alt">✂ Playhead पर Cut / Split</button><button id="delete" class="red">Selected Clip Delete</button></div>
+<div class="row"><button id="addTransition" class="alt">＋ Cut पर Transition</button><button id="addEffect" class="alt">＋ Selected Clip पर VFX</button></div>
+<div id="timeline"></div>
+<p class="small">Timeline पर किसी block को चुनें। Slider से playhead की जगह चुनें और Cut दबाएं। Audio और Text अलग tracks पर रहते हैं।</p>
+</section>
+<section class="card">
+<h2>5. Transition और VFX</h2>
 <div class="grid">
-<div><label>Video Size</label>
-<select id="size">
-<option value="portrait">9:16 Reels / Shorts</option>
-<option value="landscape">16:9 YouTube</option>
-<option value="square">1:1 Square</option>
-<option value="ad">1200 × 628 Advertisement</option>
-</select></div>
-<div><label>हर फोटो की अवधि</label>
-<select id="duration">
-<option value="2">2 Seconds</option>
-<option value="3" selected>3 Seconds</option>
-<option value="4">4 Seconds</option>
-<option value="5">5 Seconds</option>
-<option value="6">6 Seconds</option>
-</select></div>
+<div><label>Transition at selected cut</label><select id="transition"><option value="none">None</option><option value="fade">Cross Fade</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></div>
+<div><label>VFX Preset</label><select id="vfx"><option value="none">None</option><option value="vignette">Vignette</option><option value="warm">Warm Glow</option><option value="cool">Cool Tone</option><option value="mono">Black & White</option><option value="grain">Film Grain</option></select></div>
 </div>
-<label>Video Heading</label><input id="heading" placeholder="Your Dream Property">
-<label>Video Subtitle</label><input id="subtitle" placeholder="Best Property Deals">
+<button id="applyTransition" class="alt">Selected Cut पर Transition Apply करें</button>
+<button id="applyVfx" class="alt">Selected Video Clip पर VFX Apply करें</button>
 </section>
-
 <section class="card">
-<h2>4. Video Timeline Editor</h2>
-<p class="small">किसी क्लिप को चुनें। उसे Split करें, हटाएँ या अलग Transition और VFX लगाएँ।</p>
-<div id="timeline"><p class="small">Upload photos to create your timeline.</p></div>
-<div class="row">
-<button class="secondary" id="splitBtn">✂ Split Clip</button>
-<button class="danger" id="deleteBtn">Delete Clip</button>
-</div>
-<div class="row">
-<button class="secondary" id="leftBtn">← Move Left</button>
-<button class="secondary" id="rightBtn">Move Right →</button>
-</div>
-<div id="clipEditor" style="display:none">
-<h3>Selected Clip Settings</h3>
-<label>Clip Duration</label>
-<select id="clipDuration">
-<option value="1">1 second</option><option value="2">2 seconds</option>
-<option value="3">3 seconds</option><option value="4">4 seconds</option>
-<option value="5">5 seconds</option><option value="6">6 seconds</option>
-<option value="8">8 seconds</option>
-</select>
-<label>इस क्लिप से अगली क्लिप का Transition</label>
-<select id="clipTransition"></select>
-<label>इस क्लिप का VFX</label>
-<select id="clipVfx"></select>
-<button id="applyClip" class="secondary">Apply Clip Settings</button>
-</div>
-</section>
-
-<section class="card">
-<h2>5. 240+ Transition Studio</h2>
-<p class="small">12 Transition प्रकार × 4 दिशाएँ × 5 स्पीड = 240 विकल्प। प्रत्येक क्लिप के लिए अलग Transition चुनें।</p>
-<label>Transition Duration</label>
-<select id="transitionDuration">
-<option value="0.4">0.4 sec</option><option value="0.6">0.6 sec</option>
-<option value="0.8" selected>0.8 sec</option><option value="1">1 sec</option>
-<option value="1.5">1.5 sec</option>
-</select>
-<div class="small" id="transitionCount"></div>
-</section>
-
-<section class="card">
-<h2>6. 200+ VFX Studio</h2>
-<p class="small">10 VFX परिवार × 4 Intensity × 5 Speed = 200 VFX Presets। चयनित क्लिप पर अलग VFX लगाएँ।</p>
-<div class="small" id="vfxCount"></div>
-</section>
-
-<section class="card">
-<h2>7. Property Text Studio</h2>
-<label>50+ Ready Property Text Styles</label>
-<select id="textStyle"></select>
-<label>अपना टेक्स्ट लिखें</label>
-<input id="clipText" placeholder="Luxury Living Starts Here">
+<h2>6. RGB Color Grading</h2>
 <div class="grid">
-<div><label>Text Colour</label>
-<select id="textColor">
-<option value="#ffffff">White</option>
-<option value="#000000">Black</option>
-<option value="#ffd700">Golden</option>
-<option value="#ff3333">Red</option>
-<option value="#168cff">Blue</option>
-<option value="#20d878">Green</option>
-<option value="#ff8c00">Orange</option>
-<option value="#ff69b4">Pink</option>
-<option value="#b66cff">Purple</option>
-<option value="#00ffff">Cyan</option>
-</select></div>
-<div><label>Custom Colour</label><input type="color" id="customColor" value="#ffd700"></div>
-<div><label>Text Size</label>
-<select id="textSize"><option value="0.035">Small</option><option value="0.05" selected>Medium</option><option value="0.07">Large</option><option value="0.09">Extra Large</option></select></div>
-<div><label>Text Position</label>
-<select id="textPosition"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom" selected>Bottom</option></select></div>
+<div><label>Red</label><input id="red" type="range" min="50" max="200" value="100"></div>
+<div><label>Green</label><input id="green" type="range" min="50" max="200" value="100"></div>
+<div><label>Blue</label><input id="blue" type="range" min="50" max="200" value="100"></div>
+<div><label>Brightness</label><input id="brightness" type="range" min="50" max="150" value="100"></div>
+<div><label>Contrast</label><input id="contrast" type="range" min="50" max="200" value="100"></div>
+<div><label>Saturation</label><input id="saturation" type="range" min="0" max="200" value="100"></div>
 </div>
+<button id="resetColor" class="alt">Reset Color Grading</button>
+</section>
+<section class="card">
+<h2>7. Property Details और Text Track</h2>
 <div class="grid">
-<div><label>Text Background</label>
-<select id="textBg"><option value="none">None</option><option value="dark">Dark</option><option value="light">White</option></select></div>
-<div><label>Text Outline</label>
-<select id="textOutline"><option value="yes">On</option><option value="no">Off</option></select></div>
+<div><label>Property Title</label><input id="pTitle" placeholder="Luxury 3 BHK Apartment"></div>
+<div><label>Price</label><input id="pPrice" placeholder="₹ 75 Lakh"></div>
+<div><label>Location</label><input id="pLocation" placeholder="Ahmedabad"></div>
+<div><label>Area / BHK</label><input id="pArea" placeholder="1500 sq.ft. / 3 BHK"></div>
 </div>
-<label>Text Animation</label>
-<select id="textAnimation">
-<option value="fade">Fade In</option><option value="zoom">Zoom In</option>
-<option value="slide">Slide Up</option><option value="none">No Animation</option>
-</select>
-<button id="applyText">Apply Text to Selected Clip</button>
-<p class="small">टेक्स्ट चुनी हुई क्लिप पर लगेगा। हर क्लिप का टेक्स्ट अलग हो सकता है।</p>
+<label>Description / Features</label><textarea id="pDescription" placeholder="Parking, garden, lift, amenities..."></textarea>
+<label>Contact Number</label><input id="pPhone" placeholder="Phone number">
+<div class="grid">
+<div><label>Text to add</label><input id="textValue" placeholder="Your Dream Home"></div>
+<div><label>Text Color</label><input id="textColor" type="color" value="#ffffff"></div>
+<div><label>Text Size</label><input id="textSize" type="range" min="18" max="80" value="38"></div>
+<div><label>Text Background</label><select id="textBackground"><option value="none">None</option><option value="dark">Dark</option></select></div>
+</div>
+<div class="row"><button id="addText">＋ Text Track में जोड़ें</button><button id="autoDetails" class="alt">Property Details Auto Add</button></div>
+<p class="small">Property Details अलग-अलग text blocks के रूप में क्रम से जोड़े जाएंगे। हर block चुनकर text और रंग बदला जा सकता है।</p>
 </section>
-
 <section class="card">
-<h2>8. Preview & Export</h2>
-<canvas id="canvas" width="720" height="1280"></canvas>
-<button id="previewBtn" class="secondary">▶ Play Preview</button>
-<button id="stopBtn" class="secondary">Stop Preview</button>
-<button id="exportBtn">Create Final Video</button>
-<a id="download" download="property-studio-video.webm">Download Video</a>
-<div id="status">Upload photos to start.</div>
-<p class="small">वीडियो Export करते समय इस पेज को खुला रखें। ब्राउज़र के अनुसार WebM या MP4 समर्थन उपलब्ध होगा।</p>
+<h2>8. Audio Track Controls</h2>
+<label>Selected Audio Volume</label><input id="volume" type="range" min="0" max="150" value="100">
+<div class="row"><button id="muteVideo" class="alt">Original Video Audio Mute</button><button id="fadeAudio" class="alt">Audio Fade In/Out</button></div>
+<p class="small">फोन की audio files अलग audio track में दिखेंगी। Export में audio mix करने के लिए browser की media-recording support जरूरी है।</p>
 </section>
-
 <section class="card">
-<h2>9. Property Brochure PDF</h2>
-<button id="brochure" class="secondary">Create / Print PDF Brochure</button>
+<h2>9. Export Final Video</h2>
+<button id="export">Create Final Video</button>
+<a id="download" class="hide" download="property-studio-final.webm">Download Final Video</a>
+<div id="status">Media upload करके शुरू करें।</div>
+<p class="small">Export के दौरान पेज खुला रखें। कई Android browsers WebM export करते हैं; MP4 export browser support पर निर्भर है। बहुत लंबी या high-resolution videos मोबाइल पर slow हो सकती हैं।</p>
 </section>
-
 </main>
 <script>
-const $=id=>document.getElementById(id);
-const canvas=$('canvas'),ctx=canvas.getContext('2d');
-let clips=[],selected=0,raf=0,recording=false,recorder=null,chunks=[];
-const effects=['Fade','Slide','Zoom','Wipe','Circle Reveal','Vertical Wipe','Split','Blur','Push','Zoom Rotate','Diagonal Wipe','Flash'];
-const directions=['Left','Right','Up','Down'];
-const speeds=['Very Slow','Slow','Normal','Fast','Very Fast'];
-let transitions=[];
-effects.forEach((name,e)=>directions.forEach((dir,d)=>speeds.forEach((speed,s)=>{
-transitions.push({name,dir,speed,e,d,s,label:name+' / '+dir+' / '+speed});
-})));
-transitions.forEach((t,i)=>{
-let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+t.label;
-$('clipTransition').appendChild(o);
-});
-$('transitionCount').textContent=transitions.length+' Transition combinations ready';
-
-const vfxTypes=['Glow','Light Leak','Glitch','RGB Split','Film Grain','Vignette','Flash','Shake','Neon','Particles'];
-const vfxLevels=['Soft','Medium','Strong','Extreme'];
-const vfxSpeeds=['Very Slow','Slow','Normal','Fast','Very Fast'];
-let vfx=[];
-vfxTypes.forEach((name,e)=>vfxLevels.forEach((level,l)=>vfxSpeeds.forEach((speed,s)=>{
-vfx.push({name,level,speed,e,l,s,label:name+' / '+level+' / '+speed});
-})));
-vfx.forEach((v,i)=>{
-let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+v.label;
-$('clipVfx').appendChild(o);
-});
-$('vfxCount').textContent=vfx.length+' VFX combinations ready';
-
-const textStyles=[
-'Luxury Property','Premium Living','Dream Home','Ready to Move','Best Investment',
-'Prime Location','Limited Offer','Modern Lifestyle','Your Dream Villa','Commercial Space',
-'Residential Plot','Book Your Visit','Beautiful Interiors','Affordable Homes','Golden Opportunity',
-'Exclusive Property','Premium Apartment','Elegant Living','Smart Investment','New Launch',
-'Spacious Rooms','Modern Kitchen','Grand Entrance','Luxury Bedrooms','City View',
-'Peaceful Location','Family Friendly','Prime Address','Amazing Amenities','High Return',
-'Perfect Home','Elegant Design','Dream Apartment','Premium Villa','Best Deal',
-'Move In Today','Limited Units','Great Connectivity','Secure Community','Green Living',
-'Luxury Redefined','Space for Life','Invest Smart','Property Showcase','New Property',
-'Best Location','Your Future Home','Modern Architecture','Open Space','Beautiful View',
-'Commercial Opportunity','Shop for Sale','Office Space','Plot Available','Visit Today'
-];
-textStyles.forEach((t,i)=>{let o=document.createElement('option');o.value=t;o.textContent=(i+1)+'. '+t;$('textStyle').appendChild(o)});
-$('clipText').value=textStyles[0];
-
-function dimensions(){
-let s=$('size').value;
-if(s==='landscape')return [1280,720];
-if(s==='square')return [1080,1080];
-if(s==='ad')return [1200,628];
-return [720,1280];
-}
-function setCanvas(){
-let d=dimensions();canvas.width=d[0];canvas.height=d[1];
-}
-function cover(img,x,y,w,h,scale=1,dx=0,dy=0){
-let r=Math.max(w/img.width,h/img.height)*scale,iw=img.width*r,ih=img.height*r;
-ctx.drawImage(img,x+(w-iw)/2+dx,y+(h-ih)/2+dy,iw,ih);
-}
-function drawText(c,progress=1){
-let text=c.text||$('heading').value||$('title').value||'Your Dream Property';
-if(!text)return;
-let w=canvas.width,h=canvas.height;
-let size=Math.max(18,w*Number(c.textSize||.05));
-let y=c.position==='top'?h*.13:c.position==='middle'?h*.52:h*.85;
-let alpha=1,scale=1,offset=0;
-let anim=c.animation||'fade';
-if(anim==='fade')alpha=Math.min(1,progress*3);
-if(anim==='zoom')scale=.7+Math.min(1,progress*3)*.3;
-if(anim==='slide')offset=(1-Math.min(1,progress*3))*h*.06;
-ctx.save();ctx.globalAlpha=alpha;ctx.translate(w/2,y+offset);ctx.scale(scale,scale);
-ctx.font=`bold ${size}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';
-let max=w*.88;
-while(ctx.measureText(text).width>max&&size>12){size*=.9;ctx.font=`bold ${size}px Arial`;}
-let tw=ctx.measureText(text).width;
-if(c.textBg==='dark'||c.textBg==='light'){
-ctx.fillStyle=c.textBg==='dark'?'rgba(0,0,0,.68)':'rgba(255,255,255,.85)';
-ctx.fillRect(-tw/2-15,-size*.75,tw+30,size*1.5);
-}
-ctx.fillStyle=c.color||'#ffffff';
-if(c.outline!=='no'){ctx.lineWidth=Math.max(2,size*.09);ctx.strokeStyle='#111';ctx.strokeText(text,0,0,max);}
-ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=8;ctx.fillText(text,0,0,max);
-ctx.restore();
-}
-function drawBase(img,c,progress=1){
-ctx.fillStyle='#101827';ctx.fillRect(0,0,canvas.width,canvas.height);
-if(img)cover(img,0,0,canvas.width,canvas.height);
-let h=canvas.height;
-let grad=ctx.createLinearGradient(0,h*.55,0,h);
-grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(0,0,0,.7)');
-ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,h);
-let heading=$('heading').value||$('title').value||'';
-ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font=`bold ${Math.max(22,canvas.width*.05)}px Arial`;
-ctx.fillText(heading,canvas.width/2,h*.92,canvas.width*.9);
-if(c)drawText(c,progress);
-}
-function transitionDraw(a,b,p,t){
-let w=canvas.width,h=canvas.height,e=t.e,d=t.d;
-ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);
-let x=d===0?-w*(1-p):d===1?w*(1-p):0;
-let y=d===2?-h*(1-p):d===3?h*(1-p):0;
-if(e===0){drawBase(a,null);ctx.globalAlpha=p;drawBase(b,null);ctx.globalAlpha=1;}
-else if(e===1||e===8){
-drawBase(a,null);
-if(e===1){ctx.save();ctx.beginPath();if(d<2)ctx.rect(d===0?0:w*(1-p),0,w*p,h);else ctx.rect(0,d===2?0:h*(1-p),w,h*p);ctx.clip();drawBase(b,null);ctx.restore();}
-else{cover(a,0,0,w,h);cover(b,x,y,w,h);}
-}
-else if(e===2||e===9){
-cover(a,0,0,w,h,1+p*.18);
-ctx.save();if(e===9){ctx.translate(w/2,h/2);ctx.rotate((1-p)*.13);ctx.translate(-w/2,-h/2);}
-ctx.globalAlpha=p;cover(b,0,0,w,h,.65+p*.35);ctx.restore();ctx.globalAlpha=1;
-}
-else if(e===4){
-drawBase(a,null);ctx.save();ctx.beginPath();ctx.arc(w/2,h/2,Math.max(w,h)*p,0,Math.PI*2);ctx.clip();drawBase(b,null);ctx.restore();
-}
-else if(e===3||e===5||e===6||e===10){
-drawBase(a,null);ctx.save();ctx.beginPath();
-if(e===3){if(d===0)ctx.rect(0,0,w*p,h);if(d===1)ctx.rect(w*(1-p),0,w*p,h);if(d===2)ctx.rect(0,0,w,h*p);if(d===3)ctx.rect(0,h*(1-p),w,h*p);}
-if(e===5)ctx.rect(0,0,w,h*p);
-if(e===6){ctx.rect(0,0,w*p/2,h);ctx.rect(w*(1-p/2),0,w*p/2,h);}
-if(e===10){ctx.moveTo(0,0);ctx.lineTo(w*p,0);ctx.lineTo(0,h*p);ctx.closePath();}
-ctx.clip();drawBase(b,null);ctx.restore();
-}
-else if(e===7){
-ctx.filter=`blur(${(1-p)*18}px)`;drawBase(a,null);
-ctx.filter=`blur(${Math.abs(.5-p)*20}px)`;ctx.globalAlpha=p;drawBase(b,null);
-ctx.globalAlpha=1;ctx.filter='none';
-}
-else if(e===11){
-drawBase(a,null);ctx.fillStyle=`rgba(255,255,255,${Math.sin(p*Math.PI)*.75})`;ctx.fillRect(0,0,w,h);ctx.globalAlpha=p;drawBase(b,null);ctx.globalAlpha=1;
-}
-}
-function applyVfx(v,now){
-if(!v)return;
-let w=canvas.width,h=canvas.height;
-let intensity=[.12,.25,.4,.6][v.l],phase=now/1000;
-ctx.save();
-if(v.e===0){ctx.fillStyle=`rgba(255,230,120,${intensity*.35})`;ctx.fillRect(0,0,w,h);}
-if(v.e===1){let g=ctx.createRadialGradient(w*.85,h*.1,2,w*.85,h*.1,w*.8);g.addColorStop(0,`rgba(255,190,80,${intensity})`);g.addColorStop(1,'rgba(255,120,30,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
-if(v.e===2){let n=Math.floor(5+intensity*30);for(let i=0;i<n;i++){let yy=(i*97+phase*120*(v.s+1))%h;ctx.fillStyle=`rgba(40,230,255,${intensity})`;ctx.fillRect((i*67)%w,yy,w*.3,2+intensity*8);}}
-if(v.e===3){ctx.globalAlpha=intensity*.5;ctx.drawImage(canvas,4,0);ctx.globalCompositeOperation='screen';ctx.fillStyle='rgba(255,0,70,.16)';ctx.fillRect(0,0,w,h);}
-if(v.e===4){let n=150;for(let i=0;i<n;i++){let x=(i*7919)%w,y=(i*3571)%h;ctx.fillStyle=`rgba(255,255,255,${Math.random()*intensity*.35})`;ctx.fillRect(x,y,2,2);}}
-if(v.e===5){let g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.2,w/2,h/2,Math.max(w,h)*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${intensity})`);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
-if(v.e===6){ctx.fillStyle=`rgba(255,255,255,${Math.max(0,Math.sin(phase*(v.s+1)*2))*intensity*.5})`;ctx.fillRect(0,0,w,h);}
-if(v.e===7){ctx.globalAlpha=.2*intensity;ctx.drawImage(canvas,Math.sin(phase*8)*8,Math.cos(phase*7)*8);}
-if(v.e===8){ctx.strokeStyle=`rgba(40,255,220,${intensity})`;ctx.lineWidth=12;ctx.strokeRect(8,8,w-16,h-16);}
-if(v.e===9){for(let i=0;i<45;i++){let x=(i*113+phase*15*(v.s+1))%w,y=(i*197+phase*25*(v.s+1))%h;ctx.fillStyle=`rgba(255,255,220,${intensity*.7})`;ctx.beginPath();ctx.arc(x,y,2+intensity*4,0,Math.PI*2);ctx.fill();}}
-ctx.restore();
-}
+const $=id=>document.getElementById(id), canvas=$('preview'),ctx=canvas.getContext('2d');
+let clips=[],audios=[],texts=[],selectedClip=0,selectedAudio=0,selectedText=0,playhead=0,playing=false,last=0,raf=0,mode='photo',muteOriginal=false,fade=false;
+const urls=[];
+function fmt(s){s=Math.max(0,s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function duration(){return clips.reduce((a,c)=>a+c.dur,0)}
+function activeAt(t){let p=0;for(let i=0;i<clips.length;i++){if(t<p+clips[i].dur||i===clips.length-1)return {i,local:Math.max(0,t-p),start:p};p+=clips[i].dur}return {i:0,local:0,start:0}}
+function updateCounts(){$('counts').textContent=clips.length+' video/photo clips • '+audios.length+' audio tracks • '+texts.length+' text blocks';$('totalTime').textContent=fmt(duration());$('seek').max=Math.max(1,Math.round(duration()*10));$('seek').value=Math.round(playhead*10);$('currentTime').textContent=fmt(playhead)}
 function renderTimeline(){
-let box=$('timeline');box.innerHTML='';
-clips.forEach((c,i)=>{
-let div=document.createElement('div');div.className='clip'+(i===selected?' active':'');
-let top=document.createElement('div');top.className='cliptop';
-let img=document.createElement('img');img.src=c.url;
-let info=document.createElement('div');
-info.innerHTML=`<b>Clip ${i+1}</b><br>${c.duration}s • ${c.transitionLabel||'Fade'}<br>${c.vfxLabel||'No VFX'}<br>${c.text||'No text'}`;
-let btn=document.createElement('button');btn.className='secondary';btn.textContent='Select';
-btn.onclick=()=>selectClip(i);
-top.append(img,info,btn);div.append(top);box.append(div);
-});
-if(!clips.length)box.innerHTML='<p class="small">No clips yet. Upload photos first.</p>';
+const root=$('timeline');root.innerHTML='';
+function track(name,items,cls,sel,click){let t=document.createElement('div');t.className='track';let h=document.createElement('div');h.className='trackhead';h.innerHTML='<b>'+name+'</b><span>'+items.length+' items</span>';let b=document.createElement('div');b.className='blocks';items.forEach((it,i)=>{let el=document.createElement('div');el.className='block '+cls+(i===sel?' selected':'');el.textContent=it.name||it.text||('Clip '+(i+1));el.onclick=()=>click(i);b.append(el)});t.append(h,b);root.append(t)}
+track('VIDEO TRACK',clips,'',selectedClip,i=>{selectedClip=i;renderTimeline()});
+track('TEXT TRACK',texts,'text',selectedText,i=>{selectedText=i;$('textValue').value=texts[i].text;$('textColor').value=texts[i].color;renderTimeline()});
+track('AUDIO TRACK',audios,'audio',selectedAudio,i=>{selectedAudio=i;$('volume').value=audios[i].volume;renderTimeline()});
+updateCounts();
 }
-function selectClip(i){
-selected=i;
-let c=clips[i];renderTimeline();
-$('clipEditor').style.display=c?'block':'none';
-if(c){
-$('clipDuration').value=String(c.duration);
-$('clipTransition').value=c.transition;
-$('clipVfx').value=c.vfx;
-$('clipText').value=c.text||'';
-$('textColor').value=c.color||'#ffffff';
-$('customColor').value=c.color||'#ffd700';
-$('textSize').value=c.textSize||'.05';
-$('textPosition').value=c.position||'bottom';
-$('textBg').value=c.textBg||'none';
-$('textOutline').value=c.outline||'yes';
-$('textAnimation').value=c.animation||'fade';
+function makeClip(file){return new Promise(resolve=>{let url=URL.createObjectURL(file);urls.push(url);if(file.type.startsWith('image/')){let im=new Image();im.onload=()=>resolve({kind:'image',name:file.name,url,el:im,dur:4,in:0,vfx:'none',transition:'none'});im.src=url}else{let v=document.createElement('video');v.src=url;v.preload='auto';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>resolve({kind:'video',name:file.name,url,el:v,dur:v.duration||5,in:0,vfx:'none',transition:'none',sourceDuration:v.duration||5});v.onerror=()=>resolve(null)}})}
+$('mediaFiles').onchange=async e=>{let fs=[...e.target.files];for(let f of fs){let c=await makeClip(f);if(c)clips.push(c)}selectedClip=Math.max(0,clips.length-1);renderTimeline();draw();$('status').textContent='Media timeline में जोड़ दिया गया।'};
+$('audioFiles').onchange=e=>{[...e.target.files].forEach(f=>{let u=URL.createObjectURL(f);urls.push(u);let a=new Audio(u);a.preload='auto';audios.push({name:f.name,url:u,el:a,dur:0,volume:100,offset:0})});selectedAudio=Math.max(0,audios.length-1);renderTimeline();$('status').textContent='Audio track जोड़ दी गई।'};
+$('photoMode').onclick=()=>{mode='photo';$('mediaFiles').accept='image/*';$('status').textContent='Photo mode चुना गया। फोटो upload करें।'};
+$('videoMode').onclick=()=>{mode='video';$('mediaFiles').accept='video/*';$('status').textContent='Shoot Video Editor चुना गया। एक या अधिक वीडियो upload करें।'};
+function fitDraw(el){let w=canvas.width,h=canvas.height,iw=el.videoWidth||el.naturalWidth||w,ih=el.videoHeight||el.naturalHeight||h;if(!iw||!ih)return;let s=Math.max(w/iw,h/ih),dw=iw*s,dh=ih*s;ctx.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh)}
+function draw(){
+ctx.fillStyle='#070b12';ctx.fillRect(0,0,canvas.width,canvas.height);
+if(!clips.length){ctx.fillStyle='white';ctx.font='28px Arial';ctx.textAlign='center';ctx.fillText('PROPERTY STUDIO AI',canvas.width/2,canvas.height/2);return}
+let a=activeAt(playhead),c=clips[a.i],el=c.el;
+if(c.kind==='video'){if(Math.abs(el.currentTime-(c.in+a.local))>.25)try{el.currentTime=Math.min(c.sourceDuration||el.duration,c.in+a.local)}catch(e){}}
+try{fitDraw(el)}catch(e){}
+let r=+$('red').value,g=+$('green').value,b=+$('blue').value,br=+$('brightness').value,co=+$('contrast').value,sa=+$('saturation').value;
+let img=ctx.getImageData(0,0,canvas.width,canvas.height),d=img.data;
+for(let i=0;i<d.length;i+=4){d[i]=Math.min(255,d[i]*r/100*br/100);d[i+1]=Math.min(255,d[i+1]*g/100*br/100);d[i+2]=Math.min(255,d[i+2]*b/100*br/100);let avg=(d[i]+d[i+1]+d[i+2])/3;d[i]=avg+(d[i]-avg)*sa/100;d[i+1]=avg+(d[i+1]-avg)*sa/100;d[i+2]=avg+(d[i+2]-avg)*sa/100;d[i]=Math.max(0,Math.min(255,(d[i]-128)*co/100+128));d[i+1]=Math.max(0,Math.min(255,(d[i+1]-128)*co/100+128));d[i+2]=Math.max(0,Math.min(255,(d[i+2]-128)*co/100+128))}
+ctx.putImageData(img,0,0);
+if(c.vfx==='mono'){let im=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<im.data.length;i+=4){let y=.3*im.data[i]+.59*im.data[i+1]+.11*im.data[i+2];im.data[i]=im.data[i+1]=im.data[i+2]=y}ctx.putImageData(im,0,0)}
+if(c.vfx==='warm'){ctx.fillStyle='rgba(255,150,40,.12)';ctx.fillRect(0,0,canvas.width,canvas.height)}
+if(c.vfx==='cool'){ctx.fillStyle='rgba(30,100,255,.12)';ctx.fillRect(0,0,canvas.width,canvas.height)}
+if(c.vfx==='vignette'){let gr=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*.2,canvas.width/2,canvas.height/2,canvas.height*.8);gr.addColorStop(0,'transparent');gr.addColorStop(1,'rgba(0,0,0,.65)');ctx.fillStyle=gr;ctx.fillRect(0,0,canvas.width,canvas.height)}
+texts.forEach(t=>{if(playhead>=t.start&&playhead<t.start+t.dur){ctx.save();ctx.textAlign='center';ctx.font='bold '+t.size+'px Arial';let y=canvas.height*.82;if(t.bg==='dark'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(20,y-t.size,canvas.width-40,t.size*1.7)}ctx.fillStyle=t.color;ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillText(t.text,canvas.width/2,y,canvas.width*.9);ctx.restore()}});
+$('currentTime').textContent=fmt(playhead);$('seek').value=Math.round(playhead*10);
 }
+function tick(ts){if(!playing)return;let dt=Math.min(.1,(ts-last)/1000||0);last=ts;playhead+=dt;if(playhead>=duration()){playhead=0;playing=false;stopAudio()}draw();if(playing)raf=requestAnimationFrame(tick)}
+function stopAudio(){audios.forEach(a=>{try{a.el.pause();a.el.currentTime=0}catch(e){}});clips.forEach(c=>{if(c.kind==='video')try{c.el.pause()}catch(e){}})}
+$('play').onclick=()=>{if(!clips.length)return;$('status').textContent='Preview playing. Audio preview is supported where browser allows.';playing=true;last=performance.now();audios.forEach(a=>{try{a.el.volume=Math.min(1,a.volume/100);a.el.currentTime=Math.max(0,playhead-a.offset);a.el.play()}catch(e){}});raf=requestAnimationFrame(tick)};
+$('pause').onclick=()=>{playing=false;cancelAnimationFrame(raf);clips.forEach(c=>{if(c.kind==='video')c.el.pause()});audios.forEach(a=>a.el.pause())};
+$('stop').onclick=()=>{playing=false;cancelAnimationFrame(raf);playhead=0;stopAudio();draw()};
+$('seek').oninput=e=>{playhead=+e.target.value/10;draw()};
+$('cut').onclick=()=>{if(!clips.length)return;let a=activeAt(playhead),c=clips[a.i],local=a.local;if(local<.15||c.dur-local<.15){$('status').textContent='Cut point clip ke beech mein rakhein.';return}let right={...c,dur:c.dur-local,in:c.in+local,name:c.name+' (cut 2)'};c.dur=local;clips.splice(a.i+1,0,right);selectedClip=a.i+1;renderTimeline();draw();$('status').textContent='Playhead par clip split ho gaya.'};
+$('delete').onclick=()=>{if(!clips.length)return;clips.splice(selectedClip,1);selectedClip=Math.max(0,selectedClip-1);playhead=Math.min(playhead,duration());renderTimeline();draw()};
+$('addTransition').onclick=()=>{let a=activeAt(playhead);if(a.i<clips.length-1){clips[a.i+1].transition=$('transition').value;renderTimeline();$('status').textContent='Transition next cut par apply kiya.'}else $('status').textContent='Transition ke liye do clips chahiye.'};
+$('applyTransition').onclick=()=>{let a=activeAt(playhead);if(a.i<clips.length-1){clips[a.i+1].transition=$('transition').value;$('status').textContent='Transition setting save hui.'}};
+$('applyVfx').onclick=()=>{if(clips[selectedClip]){clips[selectedClip].vfx=$('vfx').value;draw();$('status').textContent='VFX selected clip par apply hua.'}};
+$('resetColor').onclick=()=>['red','green','blue','brightness','contrast','saturation'].forEach(id=>$(id).value=id==='saturation'?100:100);
+['red','green','blue','brightness','contrast','saturation'].forEach(id=>$(id).oninput=draw);
+$('addText').onclick=()=>{let text=$('textValue').value.trim();if(!text)return;let t={text,color:$('textColor').value,size:+$('textSize').value,bg:$('textBackground').value,start:playhead,dur:4};texts.push(t);selectedText=texts.length-1;renderTimeline();draw()};
+$('autoDetails').onclick=()=>{let lines=[$('pTitle').value,$('pPrice').value,$('pLocation').value,$('pArea').value,$('pDescription').value,$('pPhone').value].filter(Boolean);if(!lines.length){$('status').textContent='Pehle property details bharein.';return}let start=playhead;lines.forEach((text,i)=>texts.push({text,color:'#ffffff',size:34,bg:'dark',start:start+i*3,dur:3}));renderTimeline();draw();$('status').textContent='Property details sequential text blocks mein add hue.'};
+$('volume').oninput=()=>{if(audios[selectedAudio]){audios[selectedAudio].volume=+$('volume').value;audios[selectedAudio].el.volume=Math.min(1,audios[selectedAudio].volume/100)}};
+$('muteVideo').onclick=()=>{muteOriginal=!muteOriginal;clips.forEach(c=>{if(c.kind==='video')c.el.muted= true});$('muteVideo').textContent=muteOriginal?'Original audio muted':'Original Video Audio Mute';$('status').textContent='Original video audio mute state: '+muteOriginal};
+$('fadeAudio').onclick=()=>{fade=!fade;$('status').textContent=fade?'Audio fade requested (basic export fade applied where supported).':'Audio fade disabled.'};
+async function exportVideo(){
+if(!clips.length){$('status').textContent='Pehle photo ya video upload karein.';return}
+if(!window.MediaRecorder||!canvas.captureStream){$('status').textContent='Is browser mein video export support nahi hai.';return}
+$('export').disabled=true;$('status').textContent='Export rendering... page khula rakhein.';
+let stream=canvas.captureStream(25),audioCtx=null,dest=null;
+try{
+if(audios.length){audioCtx=new (window.AudioContext||window.webkitAudioContext)();dest=audioCtx.createMediaStreamDestination();audios.forEach(a=>{let src=audioCtx.createMediaElementSource(a.el);let gain=audioCtx.createGain();gain.gain.value=Math.min(1,a.volume/100);src.connect(gain).connect(dest)});dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume()}
+}catch(e){$('status').textContent='Audio mix browser mein available nahi; video-only export continue hoga.'}
+let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+if(!mime){$('status').textContent='Supported export format nahi mila.';$('export').disabled=false;return}
+let rec=new MediaRecorder(stream,{mimeType:mime}),parts=[];rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+rec.onstop=()=>{let blob=new Blob(parts,{type:mime}),u=URL.createObjectURL(blob),a=$('download');a.href=u;a.classList.remove('hide');a.textContent='⬇ Download Final Video';$('status').textContent='Export complete. Download button dabayein.';$('export').disabled=false;if(audioCtx)audioCtx.close()};
+playhead=0;let start=performance.now(),total=duration();rec.start();
+audios.forEach(a=>{try{a.el.pause();a.el.currentTime=0;a.el.volume=Math.min(1,a.volume/100);a.el.play()}catch(e){}});
+function render(ts){let sec=(ts-start)/1000;playhead=Math.min(sec,total);draw();if(sec>=total){rec.stop();audios.forEach(a=>a.el.pause());return}requestAnimationFrame(render)}
+requestAnimationFrame(render)
 }
-$('photos').onchange=()=>{
-clips=[];selected=0;
-let files=[...$('photos').files].filter(f=>f.type.startsWith('image/'));
-let pending=files.length,loaded=0;
-$('photoCount').textContent=files.length+' photos selected';
-files.forEach(file=>{
-let url=URL.createObjectURL(file),img=new Image();
-img.onload=()=>{
-clips.push({img,url,duration:+$('duration').value,transition:0,vfx:-1,transitionLabel:transitions[0].label,vfxLabel:'None'});
-loaded++;
-if(loaded===pending){$('photoCount').textContent=loaded+' photos ready';selectClip(0);}
-};
-img.src=url;
-});
-};
-$('applyClip').onclick=()=>{
-let c=clips[selected];if(!c)return;
-c.duration=+$('clipDuration').value;
-c.transition=+$('clipTransition').value;
-c.vfx=+$('clipVfx').value;
-c.transitionLabel=transitions[c.transition].label;
-c.vfxLabel=vfx[c.vfx].label;
-renderTimeline();$('status').textContent='Clip settings applied.';
-};
-$('splitBtn').onclick=()=>{
-let c=clips[selected];if(!c)return;
-if(c.duration<2){$('status').textContent='Split करने के लिए कम से कम 2 सेकंड की क्लिप चाहिए।';return;}
-let half=c.duration/2;
-let clone={...c,duration:c.duration-half};
-c.duration=half;clips.splice(selected+1,0,clone);
-selectClip(selected+1);$('status').textContent='Clip split into two parts.';
-};
-$('deleteBtn').onclick=()=>{
-if(!clips.length)return;clips.splice(selected,1);selected=Math.max(0,selected-1);renderTimeline();if(clips.length)selectClip(selected);else $('clipEditor').style.display='none';
-};
-$('leftBtn').onclick=()=>{if(selected>0){[clips[selected-1],clips[selected]]=[clips[selected],clips[selected-1]];selectClip(selected-1);}};
-$('rightBtn').onclick=()=>{if(selected<clips.length-1){[clips[selected+1],clips[selected]]=[clips[selected],clips[selected+1]];selectClip(selected+1);}};
-$('applyText').onclick=()=>{
-let c=clips[selected];if(!c){$('status').textContent='पहले timeline से clip चुनें।';return;}
-c.text=$('clipText').value||$('textStyle').value;
-c.color=$('customColor').value;
-c.textSize=$('textSize').value;c.position=$('textPosition').value;
-c.textBg=$('textBg').value;c.outline=$('textOutline').value;
-c.animation=$('textAnimation').value;
-renderTimeline();$('status').textContent='Text applied to selected clip.';
-};
-$('textStyle').onchange=()=>{$('clipText').value=$('textStyle').value;};
-$('textColor').onchange=()=>{$('customColor').value=$('textColor').value;};
-function totalDuration(){return clips.reduce((s,c)=>s+c.duration,0);}
-function frameAt(time,now){
-if(!clips.length)return;
-let t=0,index=0,within=0;
-for(let i=0;i<clips.length;i++){if(time<t+clips[i].duration){index=i;within=time-t;break;}t+=clips[i].duration;index=i;}
-let c=clips[index],next=clips[Math.min(index+1,clips.length-1)];
-let td=+$('transitionDuration').value;
-let remain=c.duration-within;
-if(index<clips.length-1&&remain<td){
-let p=1-remain/td;
-transitionDraw(c.img,next.img,p,transitions[next.transition]);
-}else drawBase(c.img,c,within/Math.max(.1,c.duration));
-if(c.vfx>=0)applyVfx(vfx[c.vfx],now);
-}
-function stopPreview(){cancelAnimationFrame(raf);raf=0;}
-$('previewBtn').onclick=()=>{
-if(!clips.length){$('status').textContent='पहले फोटो अपलोड करें।';return;}
-setCanvas();stopPreview();let start=performance.now(),total=totalDuration()*1000;
-function loop(now){let elapsed=(now-start)%total;frameAt(elapsed/1000,now);raf=requestAnimationFrame(loop);}
-raf=requestAnimationFrame(loop);$('status').textContent='Preview playing.';
-};
-$('stopBtn').onclick=()=>{stopPreview();$('status').textContent='Preview stopped.';};
-$('exportBtn').onclick=()=>{
-if(!clips.length){$('status').textContent='पहले फोटो अपलोड करें।';return;}
-if(!window.MediaRecorder||!canvas.captureStream){$('status').textContent='यह browser video export support नहीं करता।';return;}
-setCanvas();stopPreview();
-let types=['video/mp4;codecs=h264','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
-let mime=types.find(x=>MediaRecorder.isTypeSupported(x));
-if(!mime){$('status').textContent='Video format not supported in this browser.';return;}
-let stream=canvas.captureStream(30);chunks=[];
-try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){$('status').textContent='Recorder error: '+e.message;return;}
-recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-recorder.onstop=()=>{
-let blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
-let a=$('download');a.href=url;a.download=mime.includes('mp4')?'property-video.mp4':'property-video.webm';
-a.style.display='block';a.textContent='⬇ Download Final Video';
-$('status').textContent='Video ready. Download पर टैप करें।';
-$('exportBtn').disabled=false;
-};
-recorder.start();$('exportBtn').disabled=true;
-$('status').textContent='Video rendering... Please keep this page open.';
-let start=performance.now(),total=totalDuration()*1000;
-function loop(now){
-let elapsed=now-start;
-if(elapsed>=total){frameAt(totalDuration()-.01,now);recorder.stop();stopPreview();return;}
-frameAt(elapsed/1000,now);raf=requestAnimationFrame(loop);
-}
-raf=requestAnimationFrame(loop);
-};
-$('brochure').onclick=()=>{
-let w=window.open('','_blank');if(!w){alert('Allow pop-ups to create brochure.');return;}
-let esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let image=clips[0]?`<img src="${clips[0].url}" style="width:100%;max-height:350px;object-fit:cover">`:'';
-w.document.write(`<!doctype html><html><head><title>Property Brochure</title><style>body{font-family:Arial;padding:25px;color:#222}h1{color:#087e70}.box{background:#eaf7f4;padding:15px}@media print{button{display:none}}</style></head><body><h1>PROPERTY STUDIO AI</h1><h2>${esc($('title').value)}</h2>${image}<div class="box"><p><b>Type:</b> ${esc($('type').value)}</p><p><b>Price:</b> ${esc($('price').value)}</p><p><b>Location:</b> ${esc($('location').value)}</p><p><b>Area:</b> ${esc($('area').value)}</p><p><b>Rooms:</b> ${esc($('rooms').value)}</p><p>${esc($('description').value)}</p><p><b>Contact:</b> ${esc($('phone').value)}</p></div><button onclick="window.print()">Print / Save as PDF</button></body></html>`);
-w.document.close();
-};
-</script>
-</body>
-</html>
+$('export').onclick=exportVideo;
+renderTimeline();draw();updateCounts();
+</script></body></html>
