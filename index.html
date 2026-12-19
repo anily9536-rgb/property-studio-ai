@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Property Studio AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:white;font-family:Arial,sans-serif}
+header{padding:20px;background:#19243a;text-align:center}
+header h1{margin:0;color:#65c9ff}
+header p{color:#bdc9d9}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:#1c2940;padding:17px;border-radius:14px;margin-bottom:15px}
+h2{font-size:19px;margin-top:0}
+label{display:block;margin:12px 0 6px;color:#cbd7e8}
+input,select,textarea{width:100%;padding:12px;border:1px solid #53647d;border-radius:8px;background:#101a2b;color:white}
+button{padding:13px;border:0;border-radius:9px;background:#1689e8;color:white;font-weight:bold;margin:5px 3px;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#42536d}
+canvas{width:100%;background:#080d17;border-radius:10px}
+#photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#photos img{width:85px;height:85px;object-fit:cover;border-radius:7px}
+small{color:#b9c6d9}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+@media print{
+body{background:white;color:black}
+header,.no-print{display:none!important}
+#brochure{display:block!important;color:black}
+}
+#brochure{background:white;color:#222;padding:20px;border-radius:10px}
+#brochure img{width:100%;max-height:260px;object-fit:cover;margin:5px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>Property Studio AI</h1>
+<p>Photo to Video | Brochure | Advertisement</p>
+</header>
+
+<main>
+<div class="card">
+<h2 id="heading">Property Details</h2>
+<label>Language / भाषा / ભાષા</label>
+<select id="lang" onchange="changeLang()">
+<option value="hi">हिंदी</option>
+<option value="en">English</option>
+<option value="gu">ગુજરાતી</option>
+</select>
+
+<label id="nameLabel">प्रॉपर्टी का नाम</label>
+<input id="name" placeholder="Luxury 3 BHK Apartment">
+
+<label id="locationLabel">लोकेशन</label>
+<input id="location" placeholder="Ahmedabad, Gujarat">
+
+<label id="priceLabel">कीमत</label>
+<input id="price" placeholder="₹75 लाख">
+
+<label id="phoneLabel">मोबाइल नंबर</label>
+<input id="phone" placeholder="अपना संपर्क नंबर">
+
+<label id="descLabel">प्रॉपर्टी की जानकारी</label>
+<textarea id="description" rows="3" placeholder="3 BHK, Parking, Lift, Garden..."></textarea>
+</div>
+
+<div class="card">
+<h2 id="uploadHeading">Property Photos</h2>
+<label id="uploadLabel">अपनी प्रॉपर्टी की फोटो चुनें</label>
+<input type="file" id="files" accept="image/*" multiple>
+<div id="photos"></div>
+<small id="photoCount">अभी कोई फोटो नहीं चुनी गई।</small>
+</div>
+
+<div class="card">
+<h2 id="videoHeading">Video Studio</h2>
+<label>Video Format</label>
+<select id="format">
+<option value="portrait">Instagram Reels / YouTube Shorts (9:16)</option>
+<option value="landscape">YouTube / Website (16:9)</option>
+<option value="square">Instagram / Facebook (1:1)</option>
+<option value="ad">Advertising (1200 × 628)</option>
+</select>
+
+<label>Transition Effect</label>
+<select id="effect">
+<option value="fade">Fade Transition</option>
+<option value="slide">Slide Transition</option>
+<option value="zoom">Zoom Effect</option>
+</select>
+
+<label>Video Duration</label>
+<select id="duration">
+<option value="3">3 seconds per photo</option>
+<option value="4">4 seconds per photo</option>
+<option value="5">5 seconds per photo</option>
+</select>
+
+<canvas id="canvas" width="1080" height="1920"></canvas>
+<div class="actions">
+<button onclick="previewVideo()">Preview Video</button>
+<button id="exportBtn" onclick="exportVideo()">Create Video</button>
+</div>
+<p id="status"><small>Upload photos to begin.</small></p>
+<a id="download" style="display:none;color:#65c9ff" download="property-video.webm">Download Video</a>
+</div>
+
+<div class="card">
+<h2 id="brochureHeading">Property Brochure</h2>
+<div id="brochure">
+<h1 id="bName">Your Property Name</h1>
+<div id="bImages"></div>
+<h2 id="bPrice">Price</h2>
+<p id="bLocation">Location</p>
+<p id="bDescription">Property Details</p>
+<p id="bPhone">Contact</p>
+</div>
+<div class="actions no-print">
+<button onclick="makeBrochure()">Generate Brochure</button>
+<button class="secondary" onclick="window.print()">Download / Save PDF</button>
+</div>
+</div>
+</main>
+
+<script>
+let images=[];
+let currentLanguage="hi";
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+let running=false;
+
+const words={
+hi:{
+heading:"प्रॉपर्टी की जानकारी",name:"प्रॉपर्टी का नाम",
+location:"लोकेशन",price:"कीमत",phone:"मोबाइल नंबर",
+desc:"प्रॉपर्टी की जानकारी",upload:"प्रॉपर्टी की फोटो",
+video:"वीडियो स्टूडियो",brochure:"प्रॉपर्टी ब्रॉशर",
+photo:"अभी कोई फोटो नहीं चुनी गई।"
+},
+en:{
+heading:"Property Details",name:"Property Name",
+location:"Location",price:"Price",phone:"Phone Number",
+desc:"Property Description",upload:"Upload Property Photos",
+video:"Video Studio",brochure:"Property Brochure",
+photo:"No photos selected yet."
+},
+gu:{
+heading:"પ્રોપર્ટીની માહિતી",name:"પ્રોપર્ટીનું નામ",
+location:"સ્થળ",price:"કિંમત",phone:"મોબાઇલ નંબર",
+desc:"પ્રોપર્ટીની માહિતી",upload:"પ્રોપર્ટીના ફોટા",
+video:"વિડિયો સ્ટુડિયો",brochure:"પ્રોપર્ટી બ્રોશર",
+photo:"હજુ કોઈ ફોટા પસંદ કર્યા નથી."
+}
+};
+
+function changeLang(){
+currentLanguage=document.getElementById("lang").value;
+let w=words[currentLanguage];
+document.getElementById("heading").textContent=w.heading;
+document.getElementById("nameLabel").textContent=w.name;
+document.getElementById("locationLabel").textContent=w.location;
+document.getElementById("priceLabel").textContent=w.price;
+document.getElementById("phoneLabel").textContent=w.phone;
+document.getElementById("descLabel").textContent=w.desc;
+document.getElementById("uploadHeading").textContent=w.upload;
+document.getElementById("videoHeading").textContent=w.video;
+document.getElementById("brochureHeading").textContent=w.brochure;
+document.getElementById("photoCount").textContent=w.photo;
+}
+
+document.getElementById("files").addEventListener("change",function(e){
+images=[];
+document.getElementById("photos").innerHTML="";
+[...e.target.files].forEach(file=>{
+if(!file.type.startsWith("image/"))return;
+let url=URL.createObjectURL(file);
+let img=new Image();
+img.onload=()=>{
+images.push(img);
+let thumb=new Image();
+thumb.src=url;
+document.getElementById("photos").appendChild(thumb);
+document.getElementById("photoCount").textContent=
+images.length+" photos selected";
+if(images.length===1)drawImage(img,0);
+};
+img.src=url;
+});
+});
+
+function dimensions(){
+let f=document.getElementById("format").value;
+if(f==="portrait")return [1080,1920];
+if(f==="square")return [1080,1080];
+if(f==="ad")return [1200,628];
+return [1920,1080];
+}
+
+function drawImage(img,scale=1){
+let [w,h]=dimensions();
+canvas.width=w;canvas.height=h;
+ctx.fillStyle="#111";
+ctx.fillRect(0,0,w,h);
+let ratio=Math.max(w/img.width,h/img.height)*scale;
+let iw=img.width*ratio,ih=img.height*ratio;
+ctx.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
+}
+
+function render(index,progress){
+let img=images[index];
+let effect=document.getElementById("effect").value;
+let scale=effect==="zoom"?1+progress*.15:1;
+drawImage(img,scale);
+
+if(effect==="fade" && index>0 && progress<0.3){
+ctx.save();
+ctx.globalAlpha=1-progress/0.3;
+drawImage(images[index-1]);
+ctx.restore();
+}
+if(effect==="slide" && index>0 && progress<0.3){
+let [w,h]=dimensions();
+ctx.save();
+ctx.globalAlpha=1-progress/0.3;
+ctx.fillStyle="#111";
+ctx.fillRect(0,0,w,h);
+ctx.restore();
+}
+}
+
+function previewVideo(){
+if(!images.length){alert("Please upload photos first");return;}
+let i=0;
+let start=Date.now();
+let seconds=Number(document.getElementById("duration").value);
+function frame(){
+if(i>=images.length)return;
+let p=Math.min(1,(Date.now()-start)/1000/seconds);
+render(i,p);
+if(p>=1){i++;start=Date.now();}
+if(i<images.length)requestAnimationFrame(frame);
+}
+frame();
+}
+
+async function exportVideo(){
+if(!images.length){alert("Please upload photos first");return;}
+if(!canvas.captureStream||!window.MediaRecorder){
+alert("Video recording is not supported in this browser.");
+return;
+}
+let btn=document.getElementById("exportBtn");
+btn.disabled=true;
+document.getElementById("status").textContent="Creating video... Please wait.";
+
+let [w,h]=dimensions();
+canvas.width=w;canvas.height=h;
+let stream=canvas.captureStream(30);
+let mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+?"video/webm;codecs=vp9":"video/webm";
+let recorder=new MediaRecorder(stream,{mimeType:mime});
+let chunks=[];
+recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+recorder.onstop=()=>{
+let blob=new Blob(chunks,{type:"video/webm"});
+let url=URL.createObjectURL(blob);
+let a=document.getElementById("download");
+a.href=url;
+a.style.display="block";
+a.textContent="Download Your Video";
+document.getElementById("status").textContent="Video ready!";
+btn.disabled=false;
+stream.getTracks().forEach(t=>t.stop());
+};
+recorder.start();
+let i=0,seconds=Number(document.getElementById("duration").value);
+let start=Date.now();
+
+function frame(){
+let p=Math.min(1,(Date.now()-start)/1000/seconds);
+render(i,p);
+if(p>=1){
+i++;
+start=Date.now();
+}
+document.getElementById("status").textContent=
+"Creating photo "+Math.min(i+1,images.length)+" / "+images.length;
+if(i<images.length){
+requestAnimationFrame(frame);
+}else{
+drawImage(images[images.length-1]);
+setTimeout(()=>recorder.stop(),500);
+}
+}
+frame();
+}
+
+function makeBrochure(){
+document.getElementById("bName").textContent=
+document.getElementById("name").value||"Property";
+document.getElementById("bPrice").textContent=
+document.getElementById("price").value;
+document.getElementById("bLocation").textContent=
+document.getElementById("location").value;
+document.getElementById("bDescription").textContent=
+document.getElementById("description").value;
+document.getElementById("bPhone").textContent=
+"Contact: "+document.getElementById("phone").value;
+let box=document.getElementById("bImages");
+box.innerHTML="";
+images.slice(0,5).forEach(img=>{
+let copy=document.createElement("img");
+copy.src=img.src;
+box.appendChild(copy);
+});
+alert("Brochure ready. Choose Save as PDF in Print.");
+}
+</script>
+</body>
+</html>
