@@ -59,7 +59,51 @@ function addMedia(file){let url=URL.createObjectURL(file);if(file.type.startsWit
 $('media').onchange=e=>{[...e.target.files].forEach(addMedia);e.target.value=''};
 $('audio').onchange=e=>{if(audioEl){audioEl.pause();audioEl.src='';if(audioUrl)URL.revokeObjectURL(audioUrl)}if(e.target.files[0]){audioUrl=URL.createObjectURL(e.target.files[0]);audioEl=new Audio(audioUrl);audioEl.loop=true;status('Audio loaded. Export में audio जोड़ा जाएगा।')}};
 function timeline(){let el=$('timeline');el.innerHTML='';if(items.length){let d=document.createElement('div');d.className='clip';d.textContent='▶ ONE MAIN VIDEO CLIP | '+items.length+' media items | '+items.reduce((s,x)=>s+x.duration,0).toFixed(1)+' sec | '+items.map(x=>x.name).join(' → ');el.append(d)}$('count').textContent=items.length?'1 Main Clip containing '+items.length+' photos/videos':'No media uploaded'}
-function getMotion(t,p){let u=Math.max(0,Math.min(1,t/(p.duration||6))),w=Math.sin(u*Math.PI*2),e=u*u*(3-2*u);let z=1,x=0,y=0,r=0;switch(p.motion){case'push-in':case'ken-burns':z=1-.008*(1-e);break;case'pull-out':z=.992+.008*e;break;case'pan-left':x=w*.0015*canvas.width;break;case'pan-right':x=-w*.0015*canvas.width;break;case'tilt-up':y=w*.0015*canvas.height;break;case'tilt-down':y=-w*.0015*canvas.height;break;case'orbit-left':x=w*.001*canvas.width;r=w*.001;break;case'orbit-right':x=-w*.001*canvas.width;r=-w*.001;break;case'diagonal-drift':x=w*.001*canvas.width;y=Math.cos(u*6.28)*.001*canvas.height;break;case'slow-rotate':r=Math.sin(u*6.28)*.0015;break;case'dolly-zoom':z=.994+.006*Math.sin(u*Math.PI);break;case'3d-parallax':x=w*.0018*canvas.width;y=Math.cos(u*6.28)*.001*canvas.height;break;case'crane-up':y=(.001-.002*e)*canvas.height;break;case'crane-down':y=(-.001+.002*e)*canvas.height;break;case'whip-pan':x=Math.sin(u*6.28)*(1-e)*.002*canvas.width;break;case'handheld-float':x=w*.0007*canvas.width;y=Math.cos(u*18)*.0007*canvas.height;break;case'focus-reveal':z=.995+.005*Math.sin(u*Math.PI);break;case'soft-bounce':z=.994+.006*e;break;case'perspective-tilt':r=Math.sin(u*Math.PI*2)*.0015;break;case'swing':r=Math.sin(u*Math.PI*2)*.0018;break;case'zoom-pulse':z=.994+.006*(.5-.5*Math.cos(u*Math.PI*4));break;case'slide-diagonal':x=w*.001*canvas.width;y=w*.001*canvas.height;break;case'vertical-float':y=w*.0015*canvas.height;break;case'micro-jitter':x=Math.sin(u*38)*.0005*canvas.width;y=Math.cos(u*31)*.0005*canvas.height;break;case'arc-pan':x=Math.sin(u*Math.PI)*.0015*canvas.width;break;case'rack-focus':z=.995+.005*e;break;case'roll-in':r=(1-e)*-.0018;break;case'3d-sway':x=w*.001*canvas.width;r=w*.001;break;case'bounce-settle':z=.994+.006*(1-Math.exp(-u*7)*Math.cos(u*13));break;case'dolly-left':x=(.001-.002*e)*canvas.width;break;case'dolly-right':x=(-.001+.002*e)*canvas.width;break;case'drift-up':y=(.001-.002*e)*canvas.height;break;case'drift-down':y=(-.001+.002*e)*canvas.height;break}return{z,x,y,r}}
+function getMotion(t,p){
+ // Professional, continuous per-photo motion. A small safety margin keeps the complete photo visible.
+ let duration=Math.max(.1,p.duration||6),u=Math.max(0,Math.min(1,t/duration)),ease=u*u*(3-2*u),wave=Math.sin(u*Math.PI*2),wave2=Math.cos(u*Math.PI*2),slow=Math.sin(u*Math.PI),z=1,x=0,y=0,r=0;
+ const mx=canvas.width*.012,my=canvas.height*.012,rot=.006;
+ switch(p.motion){
+ case'push-in': z=1-.035*ease;break;
+ case'pull-out': z=.965+.035*ease;break;
+ case'pan-left': z=.975;x=mx*(1-2*ease);break;
+ case'pan-right': z=.975;x=mx*(-1+2*ease);break;
+ case'tilt-up': z=.975;y=my*(1-2*ease);break;
+ case'tilt-down': z=.975;y=my*(-1+2*ease);break;
+ case'orbit-left': z=.975;x=mx*wave;y=my*wave2;r=rot*.55*wave;break;
+ case'orbit-right': z=.975;x=-mx*wave;y=my*wave2;r=-rot*.55*wave;break;
+ case'diagonal-drift': z=.975;x=mx*(1-2*ease);y=my*(-1+2*ease);break;
+ case'slow-rotate': z=.965+.01*slow;r=-rot+2*rot*ease;break;
+ case'dolly-zoom': z=.965+.025*ease;x=-mx*(1-2*ease);break;
+ case'3d-parallax': z=.975;x=mx*wave;y=my*.65*wave2;r=rot*.35*wave;break;
+ case'crane-up': z=.975;y=my*(1-2*ease);x=mx*.25*wave;break;
+ case'crane-down': z=.975;y=my*(-1+2*ease);x=-mx*.25*wave;break;
+ case'whip-pan': z=.975;x=mx*Math.sin(Math.PI*ease);break;
+ case'handheld-float': z=.975;x=mx*.38*Math.sin(u*Math.PI*4);y=my*.3*Math.cos(u*Math.PI*3);r=rot*.12*Math.sin(u*Math.PI*4);break;
+ case'focus-reveal': z=1-.03*(1-ease);break;
+ case'ken-burns': z=.965+.035*ease;x=mx*(ease-.5);y=my*(.5-ease);break;
+ case'soft-bounce': z=.965+.035*(1-Math.exp(-u*7)*Math.cos(u*10));break;
+ case'cinematic-hold': z=.982+.008*slow;x=mx*.2*wave;break;
+ case'perspective-tilt': z=.975;r=rot*.7*wave;x=mx*.5*wave2;break;
+ case'swing': z=.975;r=rot*wave;x=mx*.5*wave2;break;
+ case'zoom-pulse': z=.965+.025*(.5-.5*Math.cos(u*Math.PI*4));break;
+ case'slide-diagonal': z=.975;x=mx*(1-2*ease);y=my*(1-2*ease);break;
+ case'vertical-float': z=.975;y=my*wave;break;
+ case'micro-jitter': z=.98;x=mx*.12*Math.sin(u*18);y=my*.12*Math.cos(u*16);break;
+ case'arc-pan': z=.975;x=mx*Math.sin(Math.PI*ease);y=my*(.5-ease);break;
+ case'rack-focus': z=.97+.02*ease;x=mx*.3*wave;break;
+ case'roll-in': z=.975;r=rot*(1-ease);break;
+ case'3d-sway': z=.975;x=mx*wave;r=rot*.65*wave;break;
+ case'bounce-settle': z=.965+.035*(1-Math.exp(-u*6)*Math.cos(u*12));break;
+ case'dolly-left': z=.975;x=mx*(1-2*ease);break;
+ case'dolly-right': z=.975;x=mx*(-1+2*ease);break;
+ case'drift-up': z=.975;y=my*(1-2*ease);break;
+ case'drift-down': z=.975;y=my*(-1+2*ease);break;
+ default: z=.975+.025*ease;x=mx*.35*wave;y=my*.25*wave2;
+ }
+ // Clamp to a gentle range so the motion feels fluid and the image stays large.
+ return{z:Math.max(.955,Math.min(1,z)),x,y,r};
+}
 function drawAsset(it,t){let W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p);
  // Full-canvas blurred background is only a fill layer.
  let cover=Math.max(W/iw,H/ih);ctx.save();ctx.filter='blur(30px) brightness(.58) saturate(1.12)';try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}ctx.restore();ctx.filter='none';
