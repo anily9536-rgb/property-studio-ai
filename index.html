@@ -428,9 +428,7 @@ function getMotion(t,p){
  return{z:Math.max(.955,Math.min(1,z)),x,y,r};
 }
 
-// NEW FULL-SCREEN PHOTO SYSTEM
-// Cover fit: automatically enlarges photo to fill entire output canvas.
-// No blurred background. No empty borders. Cropping is intentional.
+// Full-screen photo system remains unchanged.
 function drawAsset(it,t){
  let W=canvas.width,H=canvas.height;
  let el=it.el;
@@ -444,26 +442,18 @@ function drawAsset(it,t){
  };
 
  let m=getMotion(t,p);
-
- // Cover scale fills the complete canvas.
  const baseScale=Math.max(W/iw,H/ih);
-
- // Keep photo enlarged while its motion animation runs.
  const motionScale=1+Math.max(0,(m.z||1)-.955)*.8;
-
  const angle=m.r||0;
  const cs=Math.abs(Math.cos(angle));
  const sn=Math.abs(Math.sin(angle));
-
  const scaledW=iw*baseScale;
  const scaledH=ih*baseScale;
  const rotatedW=scaledW*cs+scaledH*sn;
  const rotatedH=scaledH*cs+scaledW*sn;
-
  const dx=m.x||0;
  const dy=m.y||0;
 
- // Prevent blank edges during rotation and movement.
  const coverage=Math.max(
   1,
   (W+2*Math.abs(dx))/Math.max(1,rotatedW),
@@ -477,22 +467,15 @@ function drawAsset(it,t){
  ctx.rotate(angle);
  ctx.scale(finalScale,finalScale);
  ctx.translate(-W/2,-H/2);
-
  ctx.filter='saturate(1.08) contrast(1.04)';
+
  try{
-  ctx.drawImage(
-   el,
-   (W-iw)/2,
-   (H-ih)/2,
-   iw,
-   ih
-  );
+  ctx.drawImage(el,(W-iw)/2,(H-ih)/2,iw,ih);
  }catch(e){}
 
  ctx.restore();
  ctx.filter='none';
 
- // VFX
  let v=$('vfx').value==='auto'?p.vfx:$('vfx').value;
 
  if(v==='vignette'){
@@ -550,7 +533,6 @@ function drawAsset(it,t){
   ctx.restore();
  }
 
- // RGB grading
  let rr=+$('red').value/100;
  let gg=+$('green').value/100;
  let bb=+$('blue').value/100;
@@ -633,7 +615,6 @@ function draw(t=0,it=items[selected]){
  drawText(t,it);
 }
 
-// Transitions remain separate from photo motion.
 function renderFrame(index,localSec,list=items){
  let it=list[index];
 
@@ -812,7 +793,7 @@ $('remove').onclick=()=>{
  $(id).addEventListener('input',()=>draw(0,items[selected]));
 });
 
-// Export all media into one continuous video.
+// Mobile-friendly export: preserves selected aspect ratio and preview settings.
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
@@ -828,15 +809,36 @@ $('export').onclick=async()=>{
  btn.disabled=true;
  btn.textContent='Rendering…';
 
- let stream,rec,chunks=[],video=null;
+ let stream,rec,chunks=[],video=null,audioCtx=null;
+ let originalWidth=canvas.width,originalHeight=canvas.height;
+
+ // Limit export pixels to reduce Android Chrome memory use.
+ // The selected aspect ratio is preserved.
+ const maxExportPixels=900000;
+ const maxExportSide=1280;
+ const exportScale=Math.min(
+  1,
+  Math.sqrt(maxExportPixels/(originalWidth*originalHeight)),
+  maxExportSide/Math.max(originalWidth,originalHeight)
+ );
+ const exportWidth=Math.max(2,Math.floor(originalWidth*exportScale/2)*2);
+ const exportHeight=Math.max(2,Math.floor(originalHeight*exportScale/2)*2);
 
  try{
-  stream=canvas.captureStream(30);
+  canvas.width=exportWidth;
+  canvas.height=exportHeight;
+  draw(0,clips[0]);
 
-  let audioCtx=null;
+  stream=canvas.captureStream(24);
 
   if(audioEl){
-   audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+   audioCtx=audioEl._studioAudioContext;
+
+   if(!audioCtx){
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    audioEl._studioAudioContext=audioCtx;
+   }
+
    let dest=audioCtx.createMediaStreamDestination();
 
    if(!audioEl._studioSource){
@@ -860,7 +862,7 @@ $('export').onclick=async()=>{
 
   rec=new MediaRecorder(
    stream,
-   mime?{mimeType:mime,videoBitsPerSecond:6000000}:undefined
+   mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000}
   );
 
   let done=new Promise((resolve,reject)=>{
@@ -871,7 +873,7 @@ $('export').onclick=async()=>{
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
 
-  rec.start(500);
+  rec.start(1000);
 
   let begin=performance.now();
   let last=-1;
@@ -962,6 +964,10 @@ $('export').onclick=async()=>{
   if(video)video.pause();
   if(audioEl)audioEl.pause();
   if(stream)stream.getTracks().forEach(t=>t.stop());
+
+  // Restore the original preview size after success or failure.
+  canvas.width=originalWidth;
+  canvas.height=originalHeight;
 
   btn.disabled=false;
   btn.textContent=old;
