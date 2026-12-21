@@ -54,7 +54,28 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <div class="row"><button id="photoMode" class="primary">Photo Studio</button><button id="videoMode">Video Studio</button></div>
 <p class="tiny">Photo aur video uploads, timelines, presets aur transitions alag-alag rahenge.</p>
 <label>Music / Audio from phone</label>
+
 <input id="audio" type="file" accept="audio/*">
+
+<div id="audioEditor" style="display:none;margin-top:12px;padding:12px;border:1px solid #293653;border-radius:12px">
+  <label>Audio Start — Crop शुरू</label>
+  <input id="audioStart" type="range" min="0" max="100" step="0.1" value="0">
+  <div id="audioStartLabel" class="tiny">0:00</div>
+
+  <label>Audio End — Crop खत्म</label>
+  <input id="audioEnd" type="range" min="0" max="100" step="0.1" value="10">
+  <div id="audioEndLabel" class="tiny">0:10</div>
+
+  <label>Video में Audio कहाँ से शुरू हो (Seconds)</label>
+  <input id="audioOffset" type="number" min="0" step="0.1" value="0">
+
+  <div class="row" style="margin-top:10px">
+    <button id="previewAudio" type="button">Preview Crop</button>
+    <button id="stopAudio" type="button">Stop Audio</button>
+  </div>
+  <div id="audioCropInfo" class="tiny">Audio crop select करें।</div>
+</div>
+
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
 </section>
 
