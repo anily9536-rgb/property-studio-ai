@@ -113,7 +113,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <button class="primary" id="export">Export One Full Video</button>
 <button id="brochure">Create Brochure</button>
 </div>
-<p class="muted">All uploaded media एक continuous video में export होगा। Browser support के अनुसार MP4/WebM मिलेगा।</p>
+<p class="muted">All uploaded media एक continuous video में export होगा। HD 720p output, browser support के अनुसार MP4/WebM मिलेगा।</p>
 </section>
 
 <section class="panel wide">
@@ -484,123 +484,208 @@ $('remove').onclick=()=>{
  $(id).addEventListener('input',()=>draw(0,items[selected]));
 });
 
-// FULL TIMELINE EXPORT — paced recording, no one-second early stop.
+// MOBILE-SAFE HD FULL VIDEO EXPORT
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
+
  $('pause').click();
 
  const clips=items.slice();
  const durations=clips.map(x=>Math.max(1,Math.min(180,x.duration||5.5)));
  const totalMs=durations.reduce((a,b)=>a+b,0)*1000;
  const btn=$('export'),old=btn.textContent;
- let stream=null,rec=null,video=null,audioCtx=null,chunks=[];
  const originalWidth=canvas.width,originalHeight=canvas.height;
- btn.disabled=true;btn.textContent='Preparing…';
 
- // Keep selected aspect ratio and reduce memory use on Android.
- const maxPixels=450000,maxSide=960;
- const scale=Math.min(1,Math.sqrt(maxPixels/(originalWidth*originalHeight)),maxSide/Math.max(originalWidth,originalHeight));
+ let stream=null,rec=null,video=null,audioCtx=null,chunks=[];
+ let stopped=null,failed=false;
+
+ btn.disabled=true;
+ btn.textContent='Preparing HD Export...';
+
+ // Keep aspect ratio; output up to 720p HD.
+ const scale=Math.min(
+  1,
+  1280/Math.max(originalWidth,originalHeight),
+  Math.sqrt(921600/(originalWidth*originalHeight))
+ );
  const outW=Math.max(2,Math.floor(originalWidth*scale/2)*2);
  const outH=Math.max(2,Math.floor(originalHeight*scale/2)*2);
 
  try{
-  canvas.width=outW;canvas.height=outH;
+  canvas.width=outW;
+  canvas.height=outH;
   renderFrame(0,0,clips);
-  stream=canvas.captureStream(0);
-  const track=stream.getVideoTracks()[0];
-  const manual=track&&typeof track.requestFrame==='function';
+
+  // Automatic 24 FPS capture works on more Android browsers.
+  stream=canvas.captureStream(24);
 
   if(audioEl){
    audioCtx=audioEl._studioAudioContext;
-   if(!audioCtx){audioCtx=new(window.AudioContext||window.webkitAudioContext)();audioEl._studioAudioContext=audioCtx;}
-   let dest=audioEl._studioAudioDestination;
-   if(!dest){
-    dest=audioCtx.createMediaStreamDestination();audioEl._studioAudioDestination=dest;
-    if(!audioEl._studioSource)audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
-    audioEl._studioSource.connect(dest);
+
+   if(!audioCtx){
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    audioEl._studioAudioContext=audioCtx;
    }
+
+   let dest=audioEl._studioAudioDestination;
+
+   if(!dest){
+    dest=audioCtx.createMediaStreamDestination();
+    audioEl._studioAudioDestination=dest;
+
+    if(!audioEl._studioSource){
+     audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
+     audioEl._studioSource.connect(dest);
+    }
+   }
+
    dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
    await audioCtx.resume();
   }
 
-  const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'];
+  const types=[
+   'video/webm;codecs=vp8',
+   'video/webm',
+   'video/mp4'
+  ];
   const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
-  rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1100000}:{videoBitsPerSecond:1100000});
 
-  const stopped=new Promise((resolve,reject)=>{
-   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-   rec.onerror=e=>reject(e.error||new Error('Recorder failed'));
-   rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
+  rec=new MediaRecorder(
+   stream,
+   mime
+    ?{mimeType:mime,videoBitsPerSecond:3500000}
+    :{videoBitsPerSecond:3500000}
+  );
+
+  stopped=new Promise((resolve,reject)=>{
+   rec.ondataavailable=e=>{
+    if(e.data&&e.data.size)chunks.push(e.data);
+   };
+   rec.onerror=e=>{
+    failed=true;
+    reject(e.error||new Error('Recorder failed'));
+   };
+   rec.onstop=()=>{
+    resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
+   };
   });
 
   rec.start(1000);
-  if(audioEl){audioEl.currentTime=0;await audioEl.play().catch(()=>{});}
+
+  if(audioEl){
+   audioEl.currentTime=0;
+   await audioEl.play().catch(()=>{});
+  }
 
   const started=performance.now();
   let lastIndex=-1;
+
   while(true){
    const elapsed=Math.min(totalMs,performance.now()-started);
+
    let acc=0,index=clips.length-1,localMs=0;
+
    for(let i=0;i<clips.length;i++){
     const span=durations[i]*1000;
-    if(elapsed<acc+span){index=i;localMs=elapsed-acc;break;}
+    if(elapsed<acc+span){
+     index=i;
+     localMs=elapsed-acc;
+     break;
+    }
     acc+=span;
    }
 
    const item=clips[index];
+
    if(index!==lastIndex){
     if(video)video.pause();
+
     video=item.kind==='video'?item.el:null;
+
     if(video){
      const p=item.preset||activePreset||{speed:1};
-     video.pause();video.currentTime=0;video.playbackRate=p.speed||1;
+     video.pause();
+     video.currentTime=0;
+     video.playbackRate=p.speed||1;
      await video.play().catch(()=>{});
     }
+
     lastIndex=index;
    }
 
    if(video){
     const p=item.preset||activePreset||{speed:1};
     video.playbackRate=p.speed||1;
-    const target=Math.min(video.duration||0,localMs/1000*(p.speed||1));
-    if(Number.isFinite(target)&&Math.abs(video.currentTime-target)>.5){
-     try{video.currentTime=target;}catch(e){}
-    }
    }
 
    renderFrame(index,localMs/1000,clips);
-   if(manual)track.requestFrame();
-   btn.textContent='Exporting '+Math.min(100,Math.round(elapsed/totalMs*100))+'%';
+
+   btn.textContent='HD Export '+Math.min(100,Math.round(elapsed/totalMs*100))+'%';
 
    if(elapsed>=totalMs)break;
-   // Real-time pacing prevents the recorder from stopping after one frame.
-   await new Promise(resolve=>setTimeout(resolve,50));
+
+   // Controlled real-time pacing avoids premature stop.
+   await new Promise(resolve=>setTimeout(resolve,40));
   }
 
   if(video)video.pause();
-  await new Promise(resolve=>setTimeout(resolve,300));
+  if(audioEl)audioEl.pause();
+
+  // Allow the final frames to reach MediaRecorder.
+  await new Promise(resolve=>setTimeout(resolve,600));
+
   if(rec.state!=='inactive')rec.stop();
+
   const blob=await stopped;
-  if(!blob||!blob.size)throw new Error('Export file is empty.');
+
+  if(failed||!blob||!blob.size){
+   throw new Error('Video file create nahi hui.');
+  }
 
   const isMp4=(blob.type||'').includes('mp4');
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=isMp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';
-  document.body.appendChild(a);a.click();a.remove();
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+
+  a.href=url;
+  a.download=isMp4
+   ?'property-studio-HD.mp4'
+   :'property-studio-HD.webm';
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
   setTimeout(()=>URL.revokeObjectURL(url),60000);
-  status('Complete video exported: '+clips.length+' media items · '+Math.round(totalMs/1000)+' seconds.');
+
+  status(
+   'HD video complete: '+clips.length+
+   ' media items · '+Math.round(totalMs/1000)+' seconds.'
+  );
 
  }catch(e){
   console.error(e);
-  if(rec&&rec.state!=='inactive'){try{rec.stop();}catch(_){}}
-  status('Export error: '+(e.message||'Unknown error'));
+
+  if(rec&&rec.state!=='inactive'){
+   try{rec.stop();}catch(_){}
+  }
+
+  status('Export error: '+(e.message||'Please try again'));
+
  }finally{
   if(video)video.pause();
   if(audioEl)audioEl.pause();
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  canvas.width=originalWidth;canvas.height=originalHeight;
-  btn.disabled=false;btn.textContent=old;
+
+  if(stream){
+   stream.getTracks().forEach(t=>t.stop());
+  }
+
+  canvas.width=originalWidth;
+  canvas.height=originalHeight;
+
+  btn.disabled=false;
+  btn.textContent=old;
+
   draw(0,items[selected]);
  }
 };
@@ -621,7 +706,7 @@ $('brochure').onclick=()=>{
   '<p>'+esc($('feature').value)+'</p>'+
   '<p>'+esc($('details').value)+'</p>'+
   '<p>'+esc($('phone').value)+'</p>'+
-  '<script>window.onload=()=>window.print()<\\/script></html>'
+  '<script>window.onload=()=>window.print()<\/script></html>'
  );
  w.document.close();
 };
