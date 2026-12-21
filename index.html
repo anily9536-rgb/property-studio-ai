@@ -178,7 +178,7 @@ $('export').onclick=async()=>{
  try{
   // Keep the selected canvas dimensions unchanged: 1080p HD in the chosen aspect ratio.
   // Use browser-paced 30 fps capture; this is more reliable on Android than requestFrame(0).
-  stream=canvas.captureStream(30);
+  stream=canvas.captureStream(24);
   if(audioEl){
    const AC=window.AudioContext||window.webkitAudioContext;
    if(AC){
@@ -194,7 +194,7 @@ $('export').onclick=async()=>{
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
   const mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
   // 8 Mbps preserves crisp 1080p output while avoiding unnecessarily huge files.
-  const options={videoBitsPerSecond:8000000};if(mime)options.mimeType=mime;
+  const options={videoBitsPerSecond:5000000};if(mime)options.mimeType=mime;
   rec=new MediaRecorder(stream,options);
   const done=new Promise((resolve,reject)=>{
    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -202,7 +202,7 @@ $('export').onclick=async()=>{
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
   // Paint the first frame before recording so the result can never be an empty 0-second file.
-  renderFrame(0,0,clips);await wait(120);rec.start(1000);
+  renderFrame(0,0,clips);await wait(120);rec.start(2000);
   const begin=performance.now();let last=-1,lastProgress=-1;
   const renderPromise=new Promise((resolve,reject)=>{
    const step=now=>{
