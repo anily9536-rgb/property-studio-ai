@@ -186,14 +186,15 @@ $('export').onclick=async()=>{
    audioEl._studioSource.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
    await audioCtx.resume();audioEl.currentTime=0;await audioEl.play().catch(()=>{});
   }
-  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  const mime=['video/webm;codecs=vp9,opus','video/webm','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
   rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}: {videoBitsPerSecond:5000000});
   const done=new Promise((resolve,reject)=>{
    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
    rec.onerror=e=>reject(e.error||Error('Recorder error'));
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
-  rec.start(1000);
+  // Record as one continuous session; avoid 1-second timeslice fragments that can produce broken duration metadata on Android.
+  rec.start();
   const begin=performance.now();let last=-1,frameCount=0,lastCapturedAt=-Infinity;
   await new Promise((resolve,reject)=>{
    const step=now=>{
@@ -216,8 +217,8 @@ $('export').onclick=async()=>{
    // Draw a real first frame before starting the recorder clock to avoid zero-second files.
    renderFrame(0,0,clips);if(manualFrames)track.requestFrame();requestAnimationFrame(step);
   });
-  // Give MediaRecorder time to flush the final encoded frame before stopping.
-  await wait(300);if(rec.state!=='inactive')rec.stop();
+  // Let the final frame reach the encoder, request a final data flush, then stop and await onstop.
+  await wait(900);if(rec.state!=='inactive'){if(typeof rec.requestData==='function'){try{rec.requestData()}catch(_){}}await wait(250);if(rec.state!=='inactive')rec.stop();}
   const blob=await done;if(!blob||blob.size<1024||frameCount<2)throw Error('Export incomplete: browser did not capture enough video frames. Please retry with fewer media items or lower resolution.');
   const ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
   status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 720p · 15 FPS · '+(ismp4?'MP4':'WebM')+'.');
