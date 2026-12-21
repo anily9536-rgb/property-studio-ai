@@ -17,7 +17,7 @@
 <p class="tiny">Photo aur video uploads, timelines, presets aur transitions alag-alag rahenge.</p>
 <label>Music / Audio from phone</label><input id="audio" type="file" accept="audio/*">
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div></section>
-<section class="panel"><h3>2. Live Preview</h3><canvas id="stage" width="1080" height="1920"></canvas>
+<section class="panel"><h3>2. Live Preview</h3><canvas id="stage" width="720" height="1280"></canvas>
 <div class="row" style="margin-top:8px"><button id="play" class="primary">▶ Play Full Video</button><button id="pause">Pause</button><button id="reset">Reset</button></div>
 <p class="muted">Photo maximum available screen size में दिखाई जाएगी। Original ratio सुरक्षित रहेगा और पूरी photo दिखेगी; खाली जगह blurred background भरेगा। Photo Motion और Photo-to-Photo Transition अलग-अलग चलेंगे।</p></section>
 <section class="panel"><h3 id="presetHeading">3. Photo Studio — 500 Professional Photo Presets</h3><p class="muted" id="presetSub">PDF ke photo motion, camera movement, property, product, corporate aur photo-to-photo transition styles se curated combinations.</p><p class="tiny" id="aiNote">Advanced note: Optical Flow/Twixtor-style frame interpolation aur real 3D depth ke liye dedicated AI model files + inference engine chahiye. Is browser-only build mein in effects ko fake AI kehkar show nahi kiya gaya; normal motion, speed, transitions aur VFX export mein apply hote hain.</p>
@@ -34,7 +34,7 @@
 <label>Green</label><input id="green" type="range" min="50" max="160" value="100">
 <label>Blue</label><input id="blue" type="range" min="50" max="160" value="100">
 <label>VFX override</label><select id="vfx"><option value="auto">Use selected preset</option><option value="none">None</option><option value="vignette">Cinematic vignette</option><option value="warm-glow">Warm glow</option><option value="cool-cinema">Cool cinematic</option><option value="monochrome">Black & white</option><option value="flash-pulse">Flash pulse</option><option value="particles">Particles</option><option value="lens-flare">Lens flare</option><option value="film-grain">Film grain</option></select></section>
-<section class="panel"><h3>5. Format & Export</h3><label>Output size</label><select id="size"><option value="reel">Reels / Shorts 9:16 — 1080×1920</option><option value="land">Landscape 16:9 — 1920×1080</option><option value="square">Square 1:1 — 1080×1080</option><option value="portrait">Portrait 4:5 — 1080×1350</option></select>
+<section class="panel"><h3>5. Format & Export</h3><label>Output size</label><select id="size"><option value="reel">Reels / Shorts 9:16 — 720×1280 HD</option><option value="land">Landscape 16:9 — 1280×720 HD</option><option value="square">Square 1:1 — 720×720 HD</option><option value="portrait">Portrait 4:5 — 720×900 HD</option></select>
 <div class="row" style="margin-top:10px"><button class="primary" id="export">Export One Full Video</button><button id="brochure">Create Brochure</button></div><p class="muted">All uploaded media एक continuous video में export होगा। Browser support के अनुसार MP4/WebM मिलेगा। HD canvas output; लंबे exports में फोन की memory और browser limits लागू हो सकती हैं।</p></section>
 <section class="panel wide"><h3>6. Main Video Timeline</h3><div class="timeline" id="timeline"></div><div class="row" style="margin-top:8px"><button id="remove">Remove last media</button><span class="muted" id="count">No media uploaded</span></div></section>
 </main>
@@ -60,7 +60,7 @@ function status(s){$('status').textContent=s}
 function buildPresets(cat,mode=studio){const names=ideas[cat]||['Brand Story','Premium Showcase','New Launch','Detail Story','Cinematic Feature'];const isPhoto=mode==='photo',styles=isPhoto?photoStyles:videoStyles,trans=isPhoto?photoTransitions:videoTransitions;return Array.from({length:500},(_,i)=>{let style=styles[(i*17+Math.floor(i/7))%styles.length],mi=(i*7+Math.floor(i/20))%motions.length,ti=(i*5+Math.floor(i/9))%trans.length,vi=(i*7+Math.floor(i/13))%vfxs.length,xi=(i*3+Math.floor(i/11))%textMotions.length,pi=(i*5+Math.floor(i/17))%palettes.length,speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode}})}
 function showPresets(){let q=$('search').value.toLowerCase(),el=$('presets');el.innerHTML='';presets.filter(p=>p.name.toLowerCase().includes(q)).forEach(p=>{let b=document.createElement('button');b.className='preset'+(activePreset?.id===p.id?' active':'');b.textContent=(p.id+1)+'. '+p.name;b.onclick=()=>applyPreset(p);el.append(b)})}
 function applyPreset(p){activePreset=p;items.forEach(x=>{x.preset=p;if(x.kind==='video'){x.sourceDuration=x.sourceDuration||x.el.duration||6;x.duration=Math.min(180,x.sourceDuration/p.speed)}else x.duration=p.duration});timeline();showPresets();draw(0,items[0]);status((studio==='photo'?'Photo':'Video')+' preset '+(p.id+1)+' applied: '+p.style+' | '+p.transitionName+' | '+p.speed+'×'+((/optical flow|twixtor/i.test(p.style))?' — AI interpolation model not installed; standard browser speed processing used.':''))}
-function resizeCanvas(){let s=$('size').value;canvas.width=s==='land'?1920:1080;canvas.height=s==='land'?1080:s==='square'?1080:s==='portrait'?1350:1920;ctx.setTransform(1,0,0,1,0,0);draw(0,items[selected])}
+function resizeCanvas(){let s=$('size').value;canvas.width=s==='land'?1280:720;canvas.height=s==='land'?720:s==='square'?720:s==='portrait'?900:1280;ctx.setTransform(1,0,0,1,0,0);draw(0,items[selected])}
 function addMedia(file){let url=URL.createObjectURL(file);if(file.type.startsWith('image/')){let im=new Image();im.onload=()=>{items.push({kind:'image',name:file.name,el:im,url,duration:activePreset?.duration||6,preset:activePreset});selected=items.length-1;timeline();draw(0,items[selected])};im.onerror=()=>status('Could not load '+file.name);im.src=url}else if(file.type.startsWith('video/')){let v=document.createElement('video');v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';v.onloadedmetadata=()=>{let d=Math.max(1,Math.min(90,v.duration||8));items.push({kind:'video',name:file.name,el:v,url,sourceDuration:d,duration:activePreset?Math.min(180,d/activePreset.speed):d,preset:activePreset});selected=items.length-1;timeline();draw(0,items[selected])};v.onerror=()=>status('Could not load '+file.name)}}
 function addToStudio(file,kind){let url=URL.createObjectURL(file);if(kind==='image'){let im=new Image();im.onload=()=>{photoItems.push({kind:'image',name:file.name,el:im,url,duration:activePreset?.duration||6,preset:activePreset});if(studio==='photo'){items=photoItems;selected=items.length-1;timeline();draw(0,items[selected])}status('Photo added: '+file.name)};im.onerror=()=>status('Could not load '+file.name);im.src=url}else{let v=document.createElement('video');v.src=url;v.muted=true;v.playsInline=true;v.preload='auto';v.onloadedmetadata=()=>{let d=Math.max(1,Math.min(90,v.duration||8));videoItems.push({kind:'video',name:file.name,el:v,url,sourceDuration:d,duration:activePreset?Math.min(180,d/activePreset.speed):d,preset:activePreset});if(studio==='video'){items=videoItems;selected=items.length-1;timeline();draw(0,items[selected])}status('Video added: '+file.name)};v.onerror=()=>status('Could not load '+file.name)}}
 $('photoMedia').onchange=e=>{[...e.target.files].forEach(f=>addToStudio(f,'image'));e.target.value=''};
@@ -165,75 +165,59 @@ $('business').onchange=()=>{presets=buildPresets($('business').value,studio);act
 $('search').oninput=showPresets;$('size').onchange=resizeCanvas;
 $('remove').onclick=()=>{if(!items.length)return;let x=items.pop();if(x.kind==='video')x.el.pause();URL.revokeObjectURL(x.url);selected=Math.max(0,items.length-1);timeline();draw(0,items[selected])};
 ['title','price','location','feature','phone','details','placement','textcolor','red','green','blue','vfx'].forEach(id=>$(id).addEventListener('input',()=>draw(0,items[selected])));
-let studioAudioContext=null,studioAudioSource=null;
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
  $('pause').click();
  const clips=items.slice(),durations=clips.map(x=>Math.max(1,Math.min(180,Number(x.duration)||6))),total=durations.reduce((a,b)=>a+b,0)*1000;
- const btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Preparing HD export…';
- let stream=null,rec=null,chunks=[],video=null,audioDest=null,audioTrack=null,stopRequested=false,frameCount=0,blobUrl=null;
+ const btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Preparing export…';
+ let stream=null,rec=null,chunks=[],video=null,audioCtx=null,finished=false;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- const stopRecorder=()=>{if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}};
  try{
-  // Keep the selected canvas dimensions unchanged: 1080p HD in the chosen aspect ratio.
-  // Use browser-paced 30 fps capture; this is more reliable on Android than requestFrame(0).
-  stream=canvas.captureStream(24);
+  // Explicit 30 fps canvas capture where supported; fallback to browser-managed 30 fps.
+  stream=canvas.captureStream(0);
+  const track=stream.getVideoTracks()[0],manualFrames=!!(track&&typeof track.requestFrame==='function');
+  if(!manualFrames){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(30)}
   if(audioEl){
-   const AC=window.AudioContext||window.webkitAudioContext;
-   if(AC){
-    if(!studioAudioContext)studioAudioContext=new AC();
-    if(studioAudioContext.state==='suspended')await studioAudioContext.resume();
-    if(!studioAudioSource)studioAudioSource=studioAudioContext.createMediaElementSource(audioEl);
-    audioDest=studioAudioContext.createMediaStreamDestination();
-    studioAudioSource.connect(audioDest);
-    audioTrack=audioDest.stream.getAudioTracks()[0];if(audioTrack)stream.addTrack(audioTrack);
-    audioEl.currentTime=0;await audioEl.play().catch(()=>{});
-   }
+   audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+   const dest=audioCtx.createMediaStreamDestination();
+   if(!audioEl._studioSource)audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
+   audioEl._studioSource.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   await audioCtx.resume();audioEl.currentTime=0;await audioEl.play().catch(()=>{});
   }
-  const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
-  const mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
-  // 8 Mbps preserves crisp 1080p output while avoiding unnecessarily huge files.
-  const options={videoBitsPerSecond:5000000};if(mime)options.mimeType=mime;
-  rec=new MediaRecorder(stream,options);
+  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}: {videoBitsPerSecond:5000000});
   const done=new Promise((resolve,reject)=>{
    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-   rec.onerror=e=>reject(e.error||Error('Video encoder failed'));
+   rec.onerror=e=>reject(e.error||Error('Recorder error'));
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
-  // Paint the first frame before recording so the result can never be an empty 0-second file.
-  renderFrame(0,0,clips);await wait(120);rec.start(2000);
-  const begin=performance.now();let last=-1,lastProgress=-1;
-  const renderPromise=new Promise((resolve,reject)=>{
+  rec.start(1000);
+  const begin=performance.now();let last=-1,frameCount=0;
+  await new Promise((resolve,reject)=>{
    const step=now=>{
     try{
      const elapsed=Math.min(total,now-begin);let acc=0,idx=clips.length-1,local=0;
      for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){idx=i;local=elapsed-acc;break}acc+=durations[i]*1000}
      const it=clips[idx];
-     if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.preload='auto';const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.05));video.play().catch(()=>{})}last=idx}
-     if(video){video.playbackRate=getVideoRate(it,local/1000);const st=getVideoTime(it,local/1000);if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.5)video.currentTime=Math.min(st,Math.max(0,(video.duration||1)-.05));if(video.paused)video.play().catch(()=>{})}
-     renderFrame(idx,local/1000,clips);frameCount++;
-     const pct=Math.min(100,Math.round(elapsed/total*100));if(pct!==lastProgress){btn.textContent='HD Export '+pct+'%';lastProgress=pct}
+     if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.playbackRate=getVideoRate(it,0);const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.04));video.play().catch(()=>{})}last=idx}
+     if(video){video.playbackRate=getVideoRate(it,local/1000);const st=getVideoTime(it,local/1000);if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.45)video.currentTime=Math.min(st,Math.max(0,(video.duration||1)-.04))}
+     renderFrame(idx,local/1000,clips);if(manualFrames)track.requestFrame();frameCount++;
+     const pct=Math.min(100,Math.round(elapsed/total*100));btn.textContent='Rendering '+pct+'%';
      if(elapsed>=total){if(video)video.pause();resolve();return}
      requestAnimationFrame(step);
     }catch(e){reject(e)}
    };
-   requestAnimationFrame(step);
+   // Draw a real first frame before starting the recorder clock to avoid zero-second files.
+   renderFrame(0,0,clips);if(manualFrames)track.requestFrame();requestAnimationFrame(step);
   });
-  await renderPromise;
-  // Allow the last HD frames and final media chunk to flush before stopping.
-  await wait(700);stopRecorder();
-  const safety=await Promise.race([done,new Promise((_,reject)=>setTimeout(()=>reject(Error('Export encoder timed out. Please retry.')),20000))]);
-  if(!safety||safety.size<2048||frameCount<2)throw Error('Export incomplete: video frames were not encoded. Please retry.');
-  const ismp4=safety.type.includes('mp4');blobUrl=URL.createObjectURL(safety);
-  const a=document.createElement('a');a.href=blobUrl;a.download=ismp4?'property-studio-hd-video.mp4':'property-studio-hd-video.webm';document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>{if(blobUrl)URL.revokeObjectURL(blobUrl)},180000);
-  status('HD export complete · '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 1080p · '+(ismp4?'MP4':'WebM')+'.');
- }catch(e){console.error('HD export error:',e);stopRecorder();status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Your HD settings are unchanged. Close other apps and retry.');}
- finally{
-  if(video)video.pause();if(audioEl)audioEl.pause();if(audioDest){try{studioAudioSource.disconnect(audioDest)}catch(_){}}
-  if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=old;draw(0,items[selected]);
- }
+  // Give MediaRecorder time to flush the final encoded frame before stopping.
+  await wait(300);if(rec.state!=='inactive')rec.stop();
+  const blob=await done;if(!blob||blob.size<1024||frameCount<2)throw Error('Export incomplete: browser did not capture enough video frames. Please retry with fewer media items or lower resolution.');
+  const ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
+  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · '+(ismp4?'MP4':'WebM')+'.');
+ }catch(e){console.error(e);if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Try fewer clips or a smaller output size.');}
+ finally{if(video)video.pause();if(audioEl)audioEl.pause();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioCtx)audioCtx.close().catch(()=>{});btn.disabled=false;btn.textContent=old;draw(0,items[selected]);}
 };
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return status('Allow pop-ups to create brochure.');w.document.write('<!doctype html><html><meta charset="utf-8"><title>Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}p{line-height:1.5}</style><h1>'+esc($('title').value||$('business').value)+'</h1><h2>'+esc($('price').value)+'</h2><p>'+esc($('location').value)+'</p><p>'+esc($('feature').value)+'</p><p>'+esc($('details').value)+'</p><p>'+esc($('phone').value)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()};
