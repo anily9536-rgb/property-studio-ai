@@ -165,66 +165,234 @@ $('business').onchange=()=>{presets=buildPresets($('business').value,studio);act
 $('search').oninput=showPresets;$('size').onchange=resizeCanvas;
 $('remove').onclick=()=>{if(!items.length)return;let x=items.pop();if(x.kind==='video')x.el.pause();URL.revokeObjectURL(x.url);selected=Math.max(0,items.length-1);timeline();draw(0,items[selected])};
 ['title','price','location','feature','phone','details','placement','textcolor','red','green','blue','vfx'].forEach(id=>$(id).addEventListener('input',()=>draw(0,items[selected])));
+
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
+
  $('pause').click();
- const clips=items.slice(),durations=clips.map(x=>Math.max(1,Math.min(180,Number(x.duration)||6))),total=durations.reduce((a,b)=>a+b,0)*1000;
- const btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Preparing export…';
- let stream=null,rec=null,chunks=[],video=null,audioCtx=null,finished=false;
+
+ const clips=items.slice();
+ const durations=clips.map(x=>Math.max(1,Math.min(180,Number(x.duration)||6)));
+ const total=durations.reduce((a,b)=>a+b,0)*1000;
+
+ const btn=$('export'),old=btn.textContent;
+ btn.disabled=true;
+ btn.textContent='Preparing export…';
+
+ let stream=null,rec=null,chunks=[],video=null,audioCtx=null;
+ let frameCount=0;
+
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
  try{
-  // Low-load 15 fps capture for Android devices; keep 720p resolution.
-  const EXPORT_FPS=15, FRAME_INTERVAL=1000/EXPORT_FPS;
-  stream=canvas.captureStream(0);
-  const track=stream.getVideoTracks()[0],manualFrames=!!(track&&typeof track.requestFrame==='function');
-  if(!manualFrames){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(EXPORT_FPS)}
+  const EXPORT_FPS=15;
+  const FRAME_INTERVAL=1000/EXPORT_FPS;
+
+  // Draw the first real frame before creating the recording stream.
+  renderFrame(0,0,clips);
+  await wait(150);
+
+  // Continuous capture is more reliable on Android Chrome.
+  stream=canvas.captureStream(EXPORT_FPS);
+
   if(audioEl){
    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
    const dest=audioCtx.createMediaStreamDestination();
-   if(!audioEl._studioSource)audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
-   audioEl._studioSource.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-   await audioCtx.resume();audioEl.currentTime=0;await audioEl.play().catch(()=>{});
+   const source=audioCtx.createMediaElementSource(audioEl);
+   source.connect(dest);
+   dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   await audioCtx.resume();
+   audioEl.currentTime=0;
+   await audioEl.play().catch(()=>{});
   }
-  const mime=['video/webm;codecs=vp9,opus','video/webm','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
-  rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}: {videoBitsPerSecond:5000000});
+
+  const mime=[
+   'video/webm;codecs=vp9,opus',
+   'video/webm;codecs=vp8,opus',
+   'video/webm',
+   'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+   'video/mp4'
+  ].find(x=>MediaRecorder.isTypeSupported(x))||'';
+
+  rec=new MediaRecorder(
+   stream,
+   mime
+    ?{mimeType:mime,videoBitsPerSecond:5000000}
+    :{videoBitsPerSecond:5000000}
+  );
+
   const done=new Promise((resolve,reject)=>{
-   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+   rec.ondataavailable=e=>{
+    if(e.data&&e.data.size)chunks.push(e.data);
+   };
    rec.onerror=e=>reject(e.error||Error('Recorder error'));
-   rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
+   rec.onstop=()=>{
+    resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
+   };
   });
-  // Record as one continuous session; avoid 1-second timeslice fragments that can produce broken duration metadata on Android.
+
   rec.start();
-  const begin=performance.now();let last=-1,frameCount=0,lastCapturedAt=-Infinity;
+
+  await wait(150);
+
+  const begin=performance.now();
+  let last=-1;
+  let lastRender=-Infinity;
+
   await new Promise((resolve,reject)=>{
    const step=now=>{
     try{
-     const elapsed=Math.min(total,now-begin);
-     // Limit expensive canvas rendering and manual frame requests to 15 fps.
-     if(now-lastCapturedAt<FRAME_INTERVAL && elapsed<total){requestAnimationFrame(step);return}
-     lastCapturedAt=now;
-     let acc=0,idx=clips.length-1,local=0;
-     for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){idx=i;local=elapsed-acc;break}acc+=durations[i]*1000}
+     const rawElapsed=now-begin;
+     const finished=rawElapsed>=total;
+     const elapsed=Math.min(Math.max(0,rawElapsed),Math.max(0,total-1));
+
+     if(!finished && now-lastRender<FRAME_INTERVAL){
+      requestAnimationFrame(step);
+      return;
+     }
+
+     lastRender=now;
+
+     let acc=0;
+     let idx=clips.length-1;
+     let local=0;
+
+     for(let i=0;i<clips.length;i++){
+      const d=durations[i]*1000;
+      if(elapsed<acc+d){
+       idx=i;
+       local=elapsed-acc;
+       break;
+      }
+      acc+=d;
+     }
+
      const it=clips[idx];
-     if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.playbackRate=getVideoRate(it,0);const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.04));video.play().catch(()=>{})}last=idx}
-     if(video){video.playbackRate=getVideoRate(it,local/1000);const st=getVideoTime(it,local/1000);if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.45)video.currentTime=Math.min(st,Math.max(0,(video.duration||1)-.04))}
-     renderFrame(idx,local/1000,clips);if(manualFrames)track.requestFrame();frameCount++;
-     const pct=Math.min(100,Math.round(elapsed/total*100));btn.textContent='Rendering '+pct+'%';
-     if(elapsed>=total){if(video)video.pause();resolve();return}
+
+     if(idx!==last){
+      if(video)video.pause();
+
+      video=it.kind==='video'?it.el:null;
+
+      if(video){
+       video.muted=true;
+       video.playsInline=true;
+       video.playbackRate=getVideoRate(it,0);
+
+       const first=getVideoTime(it,0);
+       if(Number.isFinite(first)){
+        video.currentTime=Math.min(
+         first,
+         Math.max(0,(video.duration||1)-0.04)
+        );
+       }
+
+       video.play().catch(()=>{});
+      }
+
+      last=idx;
+     }
+
+     if(video){
+      video.playbackRate=getVideoRate(it,local/1000);
+
+      const st=getVideoTime(it,local/1000);
+
+      if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.45){
+       video.currentTime=Math.min(
+        st,
+        Math.max(0,(video.duration||1)-0.04)
+       );
+      }
+     }
+
+     // Render each frame; captureStream handles continuous recording.
+     renderFrame(idx,local/1000,clips);
+     frameCount++;
+
+     const pct=Math.min(100,Math.round(rawElapsed/total*100));
+     btn.textContent='Rendering '+pct+'%';
+
+     if(finished){
+      if(video)video.pause();
+      resolve();
+      return;
+     }
+
      requestAnimationFrame(step);
-    }catch(e){reject(e)}
+
+    }catch(e){
+     reject(e);
+    }
    };
-   // Draw a real first frame before starting the recorder clock to avoid zero-second files.
-   renderFrame(0,0,clips);if(manualFrames)track.requestFrame();requestAnimationFrame(step);
+
+   requestAnimationFrame(step);
   });
-  // Let the final frame reach the encoder, request a final data flush, then stop and await onstop.
-  await wait(900);if(rec.state!=='inactive'){if(typeof rec.requestData==='function'){try{rec.requestData()}catch(_){}}await wait(250);if(rec.state!=='inactive')rec.stop();}
-  const blob=await done;if(!blob||blob.size<1024||frameCount<2)throw Error('Export incomplete: browser did not capture enough video frames. Please retry with fewer media items or lower resolution.');
-  const ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
-  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 720p · 15 FPS · '+(ismp4?'MP4':'WebM')+'.');
- }catch(e){console.error(e);if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Try fewer clips or a smaller output size.');}
- finally{if(video)video.pause();if(audioEl)audioEl.pause();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioCtx)audioCtx.close().catch(()=>{});btn.disabled=false;btn.textContent=old;draw(0,items[selected]);}
+
+  // Allow the final frames to reach the encoder.
+  await wait(1000);
+
+  if(rec.state!=='inactive'){
+   if(typeof rec.requestData==='function'){
+    try{rec.requestData()}catch(e){}
+   }
+
+   await wait(300);
+
+   if(rec.state!=='inactive')rec.stop();
+  }
+
+  const blob=await done;
+
+  if(!blob||blob.size<1024||frameCount<2){
+   throw Error('Export incomplete. Please retry.');
+  }
+
+  const ismp4=blob.type.includes('mp4');
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+
+  a.href=url;
+  a.download=ismp4
+   ?'property-studio-full-video.mp4'
+   :'property-studio-full-video.webm';
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+
+  status(
+   'Export complete: '+clips.length+
+   ' media items · '+(total/1000).toFixed(1)+
+   ' sec · 720p · 15 FPS · '+(ismp4?'MP4':'WebM')+'.'
+  );
+
+ }catch(e){
+  console.error(e);
+
+  if(rec&&rec.state!=='inactive'){
+   try{rec.stop()}catch(_){}
+  }
+
+  status('Export error: '+(e.message||'Unknown error')+'.');
+
+ }finally{
+  if(video)video.pause();
+  if(audioEl)audioEl.pause();
+
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+
+  if(audioCtx)audioCtx.close().catch(()=>{});
+
+  btn.disabled=false;
+  btn.textContent=old;
+  draw(0,items[selected]);
+ }
 };
+
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return status('Allow pop-ups to create brochure.');w.document.write('<!doctype html><html><meta charset="utf-8"><title>Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}p{line-height:1.5}</style><h1>'+esc($('title').value||$('business').value)+'</h1><h2>'+esc($('price').value)+'</h2><p>'+esc($('location').value)+'</p><p>'+esc($('feature').value)+'</p><p>'+esc($('details').value)+'</p><p>'+esc($('phone').value)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()};
 presets=buildPresets($('business').value,'photo');showPresets();timeline();draw();
