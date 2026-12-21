@@ -107,11 +107,11 @@ function getMotion(t,p){
 }
 function drawAsset(it,t){
  const W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),style=String(p.style||'').toLowerCase();
- const cover=Math.max(W/iw,H/ih),fit=Math.min(W/iw,H/ih),rw=iw*fit,rh=ih*fit;
+ const cover=Math.max(W/iw,H/ih),fit=it.kind==='image'?cover:Math.min(W/iw,H/ih),rw=iw*fit,rh=ih*fit;
  let filter='saturate(1.08) contrast(1.04)';if(style.includes('monochrome')||style.includes('black & white'))filter+=' grayscale(1)';if(style.includes('duotone'))filter+=' sepia(.45) saturate(1.5)';if(style.includes('blur')||style.includes('rack focus'))filter+=' blur('+Math.max(0,5*(1-m.u)).toFixed(1)+'px)';
- // Soft cover layer guarantees a full canvas even for tiny or landscape originals.
+ // Photo files are automatically enlarged to fill the selected canvas ratio (9:16 by default). Video framing remains unchanged.
  ctx.save();ctx.filter='blur(28px) brightness(.58) saturate(1.15)';try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}ctx.restore();
- // Main image receives actual camera transform. The background prevents exposed empty edges.
+ // Main photo fills the canvas; video keeps its original contain framing.
  ctx.save();ctx.translate(W/2+m.x,H/2+m.y);ctx.rotate(m.r);ctx.scale(m.z,m.z);ctx.filter=filter;try{ctx.drawImage(el,-rw/2,-rh/2,rw,rh)}catch(e){}ctx.restore();ctx.filter='none';
  // Animated style overlays for PDF motion/VFX families.
  const phase=(t/Math.max(.1,p.duration||6))*Math.PI*2,shine=((Math.sin(phase*.5)+1)*.5)*W;
