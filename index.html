@@ -23,7 +23,7 @@
 <section class="panel">
 <h3>2. Live Preview</h3><canvas id="stage" width="1080" height="1920"></canvas>
 <div class="row" style="margin-top:8px"><button id="play" class="primary">▶ Play Full Video</button><button id="pause">Pause</button><button id="reset">Reset</button></div>
-<p class="muted">सभी अपलोड मीडिया एक ही Main Video Clip में क्रम से जुड़ेंगे। Slow Motion चुने हुए Preset में पहले से शामिल है।</p>
+<p class="muted">सभी अपलोड मीडिया एक ही Main Video Clip में क्रम से जुड़ेंगे। Slow Motion चुने हुए Preset में पहले से शामिल है। Photo पूरी दिखाई जाएगी; animation के लिए सुरक्षित खाली जगह रखी जाएगी।</p>
 </section>
 <section class="panel">
 <h3>3. 500 Complete Video Presets</h3>
@@ -72,7 +72,7 @@ const categoryIdeas={
 'Events & Wedding':['Wedding Story','Couple Moments','Ceremony Reveal','Celebration Film','Venue Showcase'],
 'Hotel & Travel':['Destination Reveal','Luxury Stay','Room Tour','Travel Story','Resort Showcase']
 };
-const motions=['push-in','pull-out','pan-left','pan-right','tilt-up','tilt-down','orbit-left','orbit-right','diagonal-drift','slow-rotate','dolly-zoom','3d-parallax','crane-up','crane-down','whip-pan','handheld-float','focus-reveal','ken-burns','soft-bounce','cinematic-hold'];
+const motions=['push-in','pull-out','pan-left','pan-right','tilt-up','tilt-down','orbit-left','orbit-right','diagonal-drift','slow-rotate','dolly-zoom','3d-parallax','crane-up','crane-down','whip-pan','handheld-float','focus-reveal','ken-burns','soft-bounce','cinematic-hold','perspective-tilt','swing','zoom-pulse','slide-diagonal','vertical-float','micro-jitter','arc-pan','rack-focus','roll-in','3d-sway','bounce-settle','dolly-left','dolly-right','drift-up','drift-down'];
 const transitions=['crossfade','zoom-through','swipe-left','swipe-right','wipe','blur-dissolve','flash-cut','spin-transition','light-leak','dip-to-black','vertical-wipe','radial-reveal'];
 const vfxs=['vignette','warm-glow','cool-cinema','monochrome','flash-pulse','glow','particles','lens-flare','film-grain','chromatic','soft-bloom','none'];
 const textMotions=['fade-up','slide-left','slide-right','typewriter','scale-pop','wipe-reveal','glow-in','rise','tracking-reveal','fade-down'];
@@ -139,13 +139,31 @@ function getMotion(t,p){
  case'crane-up':z=1.2;y=(.1-.2*e)*H;break;case'crane-down':z=1.2;y=(-.1+.2*e)*H;break;
  case'whip-pan':z=1.22;x=Math.sin(u*6.28)*(1-e)*.08*W;break;case'handheld-float':z=1.18;x=w*.012*W;y=Math.cos(u*18)*.01*H;break;
  case'focus-reveal':z=1.08+.12*Math.sin(u*Math.PI);break;case'ken-burns':z=1.2;x=(-.06+.12*e)*W;y=(.03-.06*e)*H;break;
- case'soft-bounce':z=1.12+.1*e+.012*Math.sin(u*9.42);break;default:z=1.12+.03*Math.sin(u*Math.PI);
+ case'soft-bounce':z=1.12+.1*e+.012*Math.sin(u*9.42);break;
+ case'perspective-tilt':z=1.12;x=Math.sin(u*Math.PI)*.025*W;r=Math.sin(u*Math.PI*2)*.035;break;
+ case'swing':z=1.12;r=Math.sin(u*Math.PI*2)*.055;break;
+ case'zoom-pulse':z=1.08+.09*(.5-.5*Math.cos(u*Math.PI*4));break;
+ case'slide-diagonal':z=1.12;x=(.07-.14*e)*W;y=(.05-.1*e)*H;break;
+ case'vertical-float':z=1.12;y=Math.sin(u*Math.PI*2)*.035*H;break;
+ case'micro-jitter':z=1.1;x=Math.sin(u*38)*.006*W;y=Math.cos(u*31)*.006*H;r=Math.sin(u*27)*.008;break;
+ case'arc-pan':z=1.15;x=Math.sin(u*Math.PI)*.07*W;y=(.04-.08*e)*H;break;
+ case'rack-focus':z=1.08+.08*e;break;
+ case'roll-in':z=1.12;r=(1-e)*-.12;break;
+ case'3d-sway':z=1.16;x=Math.sin(u*Math.PI*2)*.04*W;r=Math.sin(u*Math.PI*2)*.025;break;
+ case'bounce-settle':z=1.08+.13*(1-Math.exp(-u*7)*Math.cos(u*13));break;
+ case'dolly-left':z=1.14;x=(.08-.16*e)*W;r=-.018*e;break;
+ case'dolly-right':z=1.14;x=(-.08+.16*e)*W;r=.018*e;break;
+ case'drift-up':z=1.12;y=(.08-.16*e)*H;break;
+ case'drift-down':z=1.12;y=(-.08+.16*e)*H;break;
+ default:z=1.12+.03*Math.sin(u*Math.PI);
  }return{z,x,y,r,u}
 }
 function drawAsset(it,t){
- const W=canvas.width,H=canvas.height,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,s=Math.max(W/iw,H/ih);
- ctx.save();ctx.translate(W/2+m.x,H/2+m.y);ctx.rotate(m.r);ctx.scale(m.z,m.z);ctx.translate(-W/2,-H/2);
- ctx.filter='saturate(1.08) contrast(1.04)';try{ctx.drawImage(el,(W-iw*s)/2,(H-ih*s)/2,iw*s,ih*s)}catch(e){}ctx.restore();ctx.filter='none';
+ const W=canvas.width,H=canvas.height,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H;
+ // Blurred cover fills the canvas; complete foreground photo stays visible inside safe margins.
+ const cover=Math.max(W/iw,H/ih);ctx.save();ctx.filter='blur(34px) brightness(.58) saturate(1.15)';try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}ctx.restore();ctx.filter='none';
+ const fit=Math.min(W/iw,H/ih)*.62;ctx.save();ctx.translate(W/2+m.x,H/2+m.y);ctx.rotate(m.r);ctx.scale(m.z,m.z);ctx.translate(-W/2,-H/2);
+ ctx.filter='saturate(1.08) contrast(1.04)';try{ctx.drawImage(el,(W-iw*fit)/2,(H-ih*fit)/2,iw*fit,ih*fit)}catch(e){}ctx.restore();ctx.filter='none';
  const v=$('vfx').value==='auto'?p.vfx:$('vfx').value;
  if(v==='vignette'){const g=ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.78);g.addColorStop(0,'#0000');g.addColorStop(1,'#000b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
  if(['warm-glow','cool-cinema','flash-pulse','glow','soft-bloom'].includes(v)){ctx.fillStyle=({'warm-glow':'#ff9d3225','cool-cinema':'#328cff25','flash-pulse':'#ffffff38','glow':'#fff5a525','soft-bloom':'#ffffff18'})[v];ctx.fillRect(0,0,W,H)}
@@ -175,13 +193,39 @@ function draw(t=0,it=items[selected]){
  if(!it){ctx.fillStyle='#dbeafe';ctx.font='42px system-ui';ctx.textAlign='center';ctx.fillText('Upload photos or video',W/2,H/2);return}
  drawAsset(it,t);drawText(t,it);
 }
+function renderFrame(index,localSec,list=items){
+ const it=list[index];if(!it){draw(0,null);return}
+ const transitionMs=720,localMs=localSec*1000,prev=list[index-1],p=it.preset||activePreset||{transition:'crossfade'};
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(index>0&&prev&&localMs<transitionMs){
+  const q=Math.max(0,Math.min(1,localMs/transitionMs)),tr=p.transition||'crossfade';
+  drawAsset(prev,prev.duration||6);
+  ctx.save();
+  if(['crossfade','blur-dissolve','light-leak','flash-cut','dip-to-black','radial-reveal','spin-transition','zoom-through'].includes(tr)){
+   ctx.globalAlpha=q;drawAsset(it,localSec);
+   if(tr==='flash-cut'||tr==='light-leak'){ctx.globalAlpha=(1-q)*.38;ctx.fillStyle=tr==='flash-cut'?'#fff':'#ffc36b';ctx.fillRect(0,0,canvas.width,canvas.height)}
+   if(tr==='dip-to-black'){ctx.globalAlpha=Math.sin(q*Math.PI)*.7;ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height)}
+   if(tr==='spin-transition'){ctx.globalAlpha=q;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate((1-q)*.35);ctx.translate(-canvas.width/2,-canvas.height/2);drawAsset(it,localSec)}
+  }else{
+   const W=canvas.width,H=canvas.height;ctx.beginPath();
+   if(tr==='vertical-wipe')ctx.rect(0,0,W,H*q);
+   else if(tr==='swipe-right')ctx.rect(W*(1-q),0,W*q,H);
+   else if(tr==='radial-reveal'){ctx.arc(W/2,H/2,Math.max(W,H)*q,0,Math.PI*2)}
+   else ctx.rect(0,0,W*q,H);
+   ctx.clip();drawAsset(it,localSec);
+  }
+  ctx.restore();
+  if(tr==='blur-dissolve'){ctx.save();ctx.globalAlpha=(1-q)*.18;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()}
+ }else drawAsset(it,localSec);
+ drawText(localSec,it);
+}
 function totalDuration(){return items.reduce((s,x)=>s+(x.duration||6),0)*1000}
 function frameAt(ms){let acc=0;for(let i=0;i<items.length;i++){const d=(items[i].duration||6)*1000;if(ms<acc+d)return{index:i,local:ms-acc};acc+=d}return{index:items.length-1,local:0}}
 function playLoop(now){
  if(!playing)return;const total=totalDuration(),elapsed=Math.min(total,now-playStart),pos=frameAt(elapsed),it=items[pos.index];selected=pos.index;
  if(it.kind==='video'){const p=it.preset||activePreset||{speed:1};it.el.playbackRate=p.speed||1;const sourceTime=pos.local/1000*(p.speed||1);if(Math.abs(it.el.currentTime-sourceTime)>.35)it.el.currentTime=sourceTime;it.el.play().catch(()=>{})}
  items.forEach((x,i)=>{if(i!==pos.index&&x.kind==='video')x.el.pause()});
- draw(pos.local/1000,it);
+ renderFrame(pos.index,pos.local/1000,items);
  if(elapsed>=total){playing=false;if(audioEl)audioEl.pause();return}
  raf=requestAnimationFrame(playLoop);
 }
@@ -202,7 +246,6 @@ $('export').onclick=async()=>{
   if(audioEl){
    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
    const dest=audioCtx.createMediaStreamDestination();
-   // Create one MediaElementSource per audio element; reuse it safely on future exports.
    if(!audioEl._studioSource){audioEl._studioSource=audioCtx.createMediaElementSource(audioEl)}
    audioSource=audioEl._studioSource;audioSource.connect(dest);audioSource.connect(audioCtx.destination);
    dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume();audioEl.currentTime=0;audioEl.play().catch(()=>{});
@@ -217,15 +260,7 @@ $('export').onclick=async()=>{
    const it=clips[idx];
    if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){const p=it.preset||activePreset||{speed:1};video.playbackRate=p.speed||1;video.currentTime=0;video.play().catch(()=>{})}last=idx}
    if(video){const p=it.preset||activePreset||{speed:1};video.playbackRate=p.speed||1;const sourceTime=local/1000*(p.speed||1);if(Math.abs(video.currentTime-sourceTime)>.4)video.currentTime=sourceTime}
-   draw(local/1000,it);
-   if(idx>0&&local<650){const p=it.preset||activePreset||{},tr=p.transition||'crossfade',a=1-local/650;ctx.save();ctx.globalAlpha=a;
-    if(tr==='dip-to-black'){ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height)}
-    else if(tr==='flash-cut'||tr==='light-leak'){ctx.fillStyle=tr==='flash-cut'?'#fff':'#ffbd6b';ctx.fillRect(0,0,canvas.width,canvas.height)}
-    else if(tr==='swipe-left'||tr==='swipe-right'||tr==='vertical-wipe'||tr==='wipe'){ctx.fillStyle='#05070c';if(tr==='vertical-wipe')ctx.fillRect(0,0,canvas.width,canvas.height*a);else ctx.fillRect(tr==='swipe-right'?canvas.width*(1-a):0,0,canvas.width*a,canvas.height)}
-    else if(tr==='zoom-through'||tr==='spin-transition'){ctx.fillStyle='#05070c';ctx.fillRect(0,0,canvas.width,canvas.height)}
-    else {ctx.fillStyle='#05070c';ctx.fillRect(0,0,canvas.width,canvas.height)}
-    ctx.restore();
-   }
+   renderFrame(idx,local/1000,clips);
    if(elapsed>=total){if(video)video.pause();rec.stop();resolve();return}
    requestAnimationFrame(step);
   }catch(e){reject(e);if(rec&&rec.state!=='inactive')rec.stop()}};requestAnimationFrame(step)});
