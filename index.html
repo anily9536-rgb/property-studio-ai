@@ -174,10 +174,11 @@ $('export').onclick=async()=>{
  let stream=null,rec=null,chunks=[],video=null,audioCtx=null,finished=false;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  try{
-  // Explicit 30 fps canvas capture where supported; fallback to browser-managed 30 fps.
+  // Low-load 15 fps capture for Android devices; keep 720p resolution.
+  const EXPORT_FPS=15, FRAME_INTERVAL=1000/EXPORT_FPS;
   stream=canvas.captureStream(0);
   const track=stream.getVideoTracks()[0],manualFrames=!!(track&&typeof track.requestFrame==='function');
-  if(!manualFrames){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(30)}
+  if(!manualFrames){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(EXPORT_FPS)}
   if(audioEl){
    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
    const dest=audioCtx.createMediaStreamDestination();
@@ -193,11 +194,15 @@ $('export').onclick=async()=>{
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
   rec.start(1000);
-  const begin=performance.now();let last=-1,frameCount=0;
+  const begin=performance.now();let last=-1,frameCount=0,lastCapturedAt=-Infinity;
   await new Promise((resolve,reject)=>{
    const step=now=>{
     try{
-     const elapsed=Math.min(total,now-begin);let acc=0,idx=clips.length-1,local=0;
+     const elapsed=Math.min(total,now-begin);
+     // Limit expensive canvas rendering and manual frame requests to 15 fps.
+     if(now-lastCapturedAt<FRAME_INTERVAL && elapsed<total){requestAnimationFrame(step);return}
+     lastCapturedAt=now;
+     let acc=0,idx=clips.length-1,local=0;
      for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){idx=i;local=elapsed-acc;break}acc+=durations[i]*1000}
      const it=clips[idx];
      if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.playbackRate=getVideoRate(it,0);const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.04));video.play().catch(()=>{})}last=idx}
@@ -215,7 +220,7 @@ $('export').onclick=async()=>{
   await wait(300);if(rec.state!=='inactive')rec.stop();
   const blob=await done;if(!blob||blob.size<1024||frameCount<2)throw Error('Export incomplete: browser did not capture enough video frames. Please retry with fewer media items or lower resolution.');
   const ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
-  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · '+(ismp4?'MP4':'WebM')+'.');
+  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 720p · 15 FPS · '+(ismp4?'MP4':'WebM')+'.');
  }catch(e){console.error(e);if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Try fewer clips or a smaller output size.');}
  finally{if(video)video.pause();if(audioEl)audioEl.pause();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioCtx)audioCtx.close().catch(()=>{});btn.disabled=false;btn.textContent=old;draw(0,items[selected]);}
 };
