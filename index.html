@@ -290,14 +290,124 @@ function switchStudio(mode){
 $('photoMode').onclick=()=>switchStudio('photo');
 $('videoMode').onclick=()=>switchStudio('video');
 
-$('audio').onchange=e=>{
- if(audioEl){audioEl.pause();audioEl.src='';if(audioUrl)URL.revokeObjectURL(audioUrl)}
- if(e.target.files[0]){
-  audioUrl=URL.createObjectURL(e.target.files[0]);
-  audioEl=new Audio(audioUrl);audioEl.loop=true;
-  status('Audio loaded. Export में audio जोड़ा जाएगा।');
+
+function audioTimeLabel(sec){
+ const s=Math.max(0,Number(sec)||0);
+ const m=Math.floor(s/60);
+ const r=Math.floor(s%60);
+ const d=Math.floor((s%1)*10);
+ return m+':'+String(r).padStart(2,'0')+'.'+d;
+}
+
+function updateAudioCropLabels(){
+ if(!audioEl||!audioDuration)return;
+
+ let start=Number($('audioStart').value);
+ let end=Number($('audioEnd').value);
+
+ if(end<=start){
+  end=Math.min(audioDuration,start+0.1);
+  $('audioEnd').value=end;
+ }
+
+ $('audioStartLabel').textContent=audioTimeLabel(start);
+ $('audioEndLabel').textContent=audioTimeLabel(end);
+
+ $('audioCropInfo').textContent=
+  'Selected: '+audioTimeLabel(end-start)+
+  ' | Video start: '+(Number($('audioOffset').value)||0)+' sec';
+}
+
+$('audio').onchange=async e=>{
+ if(audioEl){
+  audioEl.pause();
+  audioEl.ontimeupdate=null;
+  audioEl.src='';
+ }
+ if(audioUrl)URL.revokeObjectURL(audioUrl);
+
+ audioEl=null;
+ audioUrl=null;
+ audioDuration=0;
+
+ const file=e.target.files[0];
+ if(!file)return;
+
+ audioUrl=URL.createObjectURL(file);
+ audioEl=new Audio(audioUrl);
+ audioEl.loop=false;
+
+ audioEl.onloadedmetadata=()=>{
+  audioDuration=audioEl.duration;
+
+  $('audioStart').min=0;
+  $('audioStart').max=audioDuration;
+  $('audioStart').step=0.1;
+  $('audioStart').value=0;
+
+  $('audioEnd').min=0;
+  $('audioEnd').max=audioDuration;
+  $('audioEnd').step=0.1;
+  $('audioEnd').value=audioDuration;
+
+  $('audioEditor').style.display='block';
+  updateAudioCropLabels();
+
+  status('Audio loaded. Crop aur video start position set karo.');
+ };
+
+ audioEl.onerror=()=>{
+  status('Audio file load nahi hui. Dusri audio file try karo.');
+ };
+};
+
+$('audioStart').oninput=()=>{
+ if(Number($('audioStart').value)>=Number($('audioEnd').value)){
+  $('audioEnd').value=Math.min(
+   audioDuration,
+   Number($('audioStart').value)+0.1
+  );
+ }
+ updateAudioCropLabels();
+};
+
+$('audioEnd').oninput=()=>{
+ if(Number($('audioEnd').value)<=Number($('audioStart').value)){
+  $('audioStart').value=Math.max(
+   0,
+   Number($('audioEnd').value)-0.1
+  );
+ }
+ updateAudioCropLabels();
+};
+
+$('audioOffset').oninput=updateAudioCropLabels;
+
+$('previewAudio').onclick=()=>{
+ if(!audioEl)return status('Pehle audio select karo.');
+
+ const start=Number($('audioStart').value);
+ const end=Number($('audioEnd').value);
+
+ audioEl.pause();
+ audioEl.currentTime=start;
+ audioEl.ontimeupdate=()=>{
+  if(audioEl.currentTime>=end){
+   audioEl.pause();
+   audioEl.ontimeupdate=null;
+  }
+ };
+
+ audioEl.play().catch(()=>status('Audio preview play nahi ho paya.'));
+};
+
+$('stopAudio').onclick=()=>{
+ if(audioEl){
+  audioEl.pause();
+  audioEl.ontimeupdate=null;
  }
 };
+
 
 function timeline(){
  let el=$('timeline');el.innerHTML='';
