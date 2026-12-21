@@ -165,59 +165,75 @@ $('business').onchange=()=>{presets=buildPresets($('business').value,studio);act
 $('search').oninput=showPresets;$('size').onchange=resizeCanvas;
 $('remove').onclick=()=>{if(!items.length)return;let x=items.pop();if(x.kind==='video')x.el.pause();URL.revokeObjectURL(x.url);selected=Math.max(0,items.length-1);timeline();draw(0,items[selected])};
 ['title','price','location','feature','phone','details','placement','textcolor','red','green','blue','vfx'].forEach(id=>$(id).addEventListener('input',()=>draw(0,items[selected])));
+let studioAudioContext=null,studioAudioSource=null;
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
  $('pause').click();
  const clips=items.slice(),durations=clips.map(x=>Math.max(1,Math.min(180,Number(x.duration)||6))),total=durations.reduce((a,b)=>a+b,0)*1000;
- const btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Preparing export…';
- let stream=null,rec=null,chunks=[],video=null,audioCtx=null,finished=false;
+ const btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Preparing HD export…';
+ let stream=null,rec=null,chunks=[],video=null,audioDest=null,audioTrack=null,stopRequested=false,frameCount=0,blobUrl=null;
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const stopRecorder=()=>{if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}};
  try{
-  // Explicit 30 fps canvas capture where supported; fallback to browser-managed 30 fps.
-  stream=canvas.captureStream(0);
-  const track=stream.getVideoTracks()[0],manualFrames=!!(track&&typeof track.requestFrame==='function');
-  if(!manualFrames){stream.getTracks().forEach(t=>t.stop());stream=canvas.captureStream(30)}
+  // Keep the selected canvas dimensions unchanged: 1080p HD in the chosen aspect ratio.
+  // Use browser-paced 30 fps capture; this is more reliable on Android than requestFrame(0).
+  stream=canvas.captureStream(30);
   if(audioEl){
-   audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-   const dest=audioCtx.createMediaStreamDestination();
-   if(!audioEl._studioSource)audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
-   audioEl._studioSource.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-   await audioCtx.resume();audioEl.currentTime=0;await audioEl.play().catch(()=>{});
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(AC){
+    if(!studioAudioContext)studioAudioContext=new AC();
+    if(studioAudioContext.state==='suspended')await studioAudioContext.resume();
+    if(!studioAudioSource)studioAudioSource=studioAudioContext.createMediaElementSource(audioEl);
+    audioDest=studioAudioContext.createMediaStreamDestination();
+    studioAudioSource.connect(audioDest);
+    audioTrack=audioDest.stream.getAudioTracks()[0];if(audioTrack)stream.addTrack(audioTrack);
+    audioEl.currentTime=0;await audioEl.play().catch(()=>{});
+   }
   }
-  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
-  rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}: {videoBitsPerSecond:8000000});
+  const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  const mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
+  // 8 Mbps preserves crisp 1080p output while avoiding unnecessarily huge files.
+  const options={videoBitsPerSecond:8000000};if(mime)options.mimeType=mime;
+  rec=new MediaRecorder(stream,options);
   const done=new Promise((resolve,reject)=>{
    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-   rec.onerror=e=>reject(e.error||Error('Recorder error'));
+   rec.onerror=e=>reject(e.error||Error('Video encoder failed'));
    rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
   });
-  rec.start(1000);
-  const begin=performance.now();let last=-1,frameCount=0;
-  await new Promise((resolve,reject)=>{
+  // Paint the first frame before recording so the result can never be an empty 0-second file.
+  renderFrame(0,0,clips);await wait(120);rec.start(1000);
+  const begin=performance.now();let last=-1,lastProgress=-1;
+  const renderPromise=new Promise((resolve,reject)=>{
    const step=now=>{
     try{
      const elapsed=Math.min(total,now-begin);let acc=0,idx=clips.length-1,local=0;
      for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){idx=i;local=elapsed-acc;break}acc+=durations[i]*1000}
      const it=clips[idx];
-     if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.playbackRate=getVideoRate(it,0);const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.04));video.play().catch(()=>{})}last=idx}
-     if(video){video.playbackRate=getVideoRate(it,local/1000);const st=getVideoTime(it,local/1000);if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.45)video.currentTime=Math.min(st,Math.max(0,(video.duration||1)-.04))}
-     renderFrame(idx,local/1000,clips);if(manualFrames)track.requestFrame();frameCount++;
-     const pct=Math.min(100,Math.round(elapsed/total*100));btn.textContent='Rendering '+pct+'%';
+     if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){video.muted=true;video.playsInline=true;video.preload='auto';const first=getVideoTime(it,0);if(Number.isFinite(first))video.currentTime=Math.min(first,Math.max(0,(video.duration||1)-.05));video.play().catch(()=>{})}last=idx}
+     if(video){video.playbackRate=getVideoRate(it,local/1000);const st=getVideoTime(it,local/1000);if(Number.isFinite(st)&&Math.abs(video.currentTime-st)>.5)video.currentTime=Math.min(st,Math.max(0,(video.duration||1)-.05));if(video.paused)video.play().catch(()=>{})}
+     renderFrame(idx,local/1000,clips);frameCount++;
+     const pct=Math.min(100,Math.round(elapsed/total*100));if(pct!==lastProgress){btn.textContent='HD Export '+pct+'%';lastProgress=pct}
      if(elapsed>=total){if(video)video.pause();resolve();return}
      requestAnimationFrame(step);
     }catch(e){reject(e)}
    };
-   // Draw a real first frame before starting the recorder clock to avoid zero-second files.
-   renderFrame(0,0,clips);if(manualFrames)track.requestFrame();requestAnimationFrame(step);
+   requestAnimationFrame(step);
   });
-  // Give MediaRecorder time to flush the final encoded frame before stopping.
-  await wait(300);if(rec.state!=='inactive')rec.stop();
-  const blob=await done;if(!blob||blob.size<1024||frameCount<2)throw Error('Export incomplete: browser did not capture enough video frames. Please retry with fewer media items or lower resolution.');
-  const ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);
-  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · '+(ismp4?'MP4':'WebM')+'.');
- }catch(e){console.error(e);if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Try fewer clips or a smaller output size.');}
- finally{if(video)video.pause();if(audioEl)audioEl.pause();if(stream)stream.getTracks().forEach(t=>t.stop());if(audioCtx)audioCtx.close().catch(()=>{});btn.disabled=false;btn.textContent=old;draw(0,items[selected]);}
+  await renderPromise;
+  // Allow the last HD frames and final media chunk to flush before stopping.
+  await wait(700);stopRecorder();
+  const safety=await Promise.race([done,new Promise((_,reject)=>setTimeout(()=>reject(Error('Export encoder timed out. Please retry.')),20000))]);
+  if(!safety||safety.size<2048||frameCount<2)throw Error('Export incomplete: video frames were not encoded. Please retry.');
+  const ismp4=safety.type.includes('mp4');blobUrl=URL.createObjectURL(safety);
+  const a=document.createElement('a');a.href=blobUrl;a.download=ismp4?'property-studio-hd-video.mp4':'property-studio-hd-video.webm';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>{if(blobUrl)URL.revokeObjectURL(blobUrl)},180000);
+  status('HD export complete · '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 1080p · '+(ismp4?'MP4':'WebM')+'.');
+ }catch(e){console.error('HD export error:',e);stopRecorder();status('Export error: '+(e&&e.message?e.message:'Unknown error')+'. Your HD settings are unchanged. Close other apps and retry.');}
+ finally{
+  if(video)video.pause();if(audioEl)audioEl.pause();if(audioDest){try{studioAudioSource.disconnect(audioDest)}catch(_){}}
+  if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=old;draw(0,items[selected]);
+ }
 };
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return status('Allow pop-ups to create brochure.');w.document.write('<!doctype html><html><meta charset="utf-8"><title>Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}p{line-height:1.5}</style><h1>'+esc($('title').value||$('business').value)+'</h1><h2>'+esc($('price').value)+'</h2><p>'+esc($('location').value)+'</p><p>'+esc($('feature').value)+'</p><p>'+esc($('details').value)+'</p><p>'+esc($('phone').value)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()};
