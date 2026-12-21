@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="hi">
 <head>
@@ -316,7 +315,6 @@ function getMotion(t,p){
  return{z:Math.max(.955,Math.min(1,z)),x,y,r};
 }
 
-// Full-screen photo drawing remains unchanged.
 function drawAsset(it,t){
  let W=canvas.width,H=canvas.height,el=it.el;
  let iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H;
@@ -484,7 +482,7 @@ $('remove').onclick=()=>{
  $(id).addEventListener('input',()=>draw(0,items[selected]));
 });
 
-// MOBILE-SAFE HD FULL VIDEO EXPORT
+// FULL VIDEO EXPORT — recorder start and finalization improved
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
  if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
@@ -498,56 +496,51 @@ $('export').onclick=async()=>{
  const originalWidth=canvas.width,originalHeight=canvas.height;
 
  let stream=null,rec=null,video=null,audioCtx=null,chunks=[];
- let stopped=null,failed=false;
+ let stoppedPromise=null,startPromise=null;
 
  btn.disabled=true;
  btn.textContent='Preparing HD Export...';
 
- // Keep aspect ratio; output up to 720p HD.
- const scale=Math.min(
-  1,
-  1280/Math.max(originalWidth,originalHeight),
-  Math.sqrt(921600/(originalWidth*originalHeight))
- );
- const outW=Math.max(2,Math.floor(originalWidth*scale/2)*2);
- const outH=Math.max(2,Math.floor(originalHeight*scale/2)*2);
-
  try{
+  const scale=Math.min(
+   1,
+   1280/Math.max(originalWidth,originalHeight),
+   Math.sqrt(921600/(originalWidth*originalHeight))
+  );
+  const outW=Math.max(2,Math.floor(originalWidth*scale/2)*2);
+  const outH=Math.max(2,Math.floor(originalHeight*scale/2)*2);
+
   canvas.width=outW;
   canvas.height=outH;
   renderFrame(0,0,clips);
 
-  // Automatic 24 FPS capture works on more Android browsers.
   stream=canvas.captureStream(24);
 
   if(audioEl){
    audioCtx=audioEl._studioAudioContext;
-
    if(!audioCtx){
     audioCtx=new(window.AudioContext||window.webkitAudioContext)();
     audioEl._studioAudioContext=audioCtx;
    }
-
    let dest=audioEl._studioAudioDestination;
-
    if(!dest){
     dest=audioCtx.createMediaStreamDestination();
     audioEl._studioAudioDestination=dest;
-
     if(!audioEl._studioSource){
      audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
      audioEl._studioSource.connect(dest);
     }
    }
-
    dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
    await audioCtx.resume();
   }
 
   const types=[
+   'video/mp4;codecs=avc1.42E01E',
+   'video/mp4',
+   'video/webm;codecs=vp9',
    'video/webm;codecs=vp8',
-   'video/webm',
-   'video/mp4'
+   'video/webm'
   ];
   const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
 
@@ -558,20 +551,28 @@ $('export').onclick=async()=>{
     :{videoBitsPerSecond:3500000}
   );
 
-  stopped=new Promise((resolve,reject)=>{
+  startPromise=new Promise((resolve,reject)=>{
+   rec.onstart=resolve;
+   rec.onerror=e=>reject(e.error||new Error('Recorder failed'));
+  });
+
+  stoppedPromise=new Promise((resolve,reject)=>{
    rec.ondataavailable=e=>{
     if(e.data&&e.data.size)chunks.push(e.data);
-   };
-   rec.onerror=e=>{
-    failed=true;
-    reject(e.error||new Error('Recorder failed'));
    };
    rec.onstop=()=>{
     resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
    };
+   rec.onerror=e=>{
+    reject(e.error||new Error('Recorder failed'));
+   };
   });
 
   rec.start(1000);
+  await startPromise;
+
+  // Recorder ko initialize hone ka time do.
+  await new Promise(resolve=>setTimeout(resolve,500));
 
   if(audioEl){
    audioEl.currentTime=0;
@@ -583,7 +584,6 @@ $('export').onclick=async()=>{
 
   while(true){
    const elapsed=Math.min(totalMs,performance.now()-started);
-
    let acc=0,index=clips.length-1,localMs=0;
 
    for(let i=0;i<clips.length;i++){
@@ -600,7 +600,6 @@ $('export').onclick=async()=>{
 
    if(index!==lastIndex){
     if(video)video.pause();
-
     video=item.kind==='video'?item.el:null;
 
     if(video){
@@ -610,7 +609,6 @@ $('export').onclick=async()=>{
      video.playbackRate=p.speed||1;
      await video.play().catch(()=>{});
     }
-
     lastIndex=index;
    }
 
@@ -625,22 +623,25 @@ $('export').onclick=async()=>{
 
    if(elapsed>=totalMs)break;
 
-   // Controlled real-time pacing avoids premature stop.
    await new Promise(resolve=>setTimeout(resolve,40));
   }
 
   if(video)video.pause();
   if(audioEl)audioEl.pause();
 
-  // Allow the final frames to reach MediaRecorder.
-  await new Promise(resolve=>setTimeout(resolve,600));
+  // Final frames ko recorder tak pahunchne do.
+  renderFrame(clips.length-1,durations[durations.length-1],clips);
+  await new Promise(resolve=>setTimeout(resolve,1200));
+
+  if(rec.state!=='inactive'&&rec.requestData)rec.requestData();
+  await new Promise(resolve=>setTimeout(resolve,400));
 
   if(rec.state!=='inactive')rec.stop();
 
-  const blob=await stopped;
+  const blob=await stoppedPromise;
 
-  if(failed||!blob||!blob.size){
-   throw new Error('Video file create nahi hui.');
+  if(!blob||blob.size<10000){
+   throw new Error('Export file is empty or incomplete. Please try again.');
   }
 
   const isMp4=(blob.type||'').includes('mp4');
@@ -659,7 +660,7 @@ $('export').onclick=async()=>{
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 
   status(
-   'HD video complete: '+clips.length+
+   'Full video ready: '+clips.length+
    ' media items · '+Math.round(totalMs/1000)+' seconds.'
   );
 
