@@ -674,24 +674,295 @@ $('export').onclick=async()=>{
   a.href=url;
   a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';
   document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),120000);
 
-  status('Export complete: '+clips.length+' media items · '+(total/1000).toFixed(1)+' sec · 720p · 15 FPS · '+(ismp4?'MP4':'WebM')+'.');
+$('export').onclick=async()=>{
+ if(!items.length)return status('Upload media first.');
+ if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');
+
+ $('pause').click();
+
+ const clips=items.slice();
+ const durations=clips.map(x=>Math.max(1,Math.min(180,Number(x.duration)||6)));
+ const total=durations.reduce((a,b)=>a+b,0)*1000;
+
+ const btn=$('export');
+ const old=btn.textContent;
+
+ btn.disabled=true;
+ btn.textContent='Preparing export…';
+
+ let stream=null;
+ let rec=null;
+ let chunks=[];
+ let video=null;
+ let audioCtx=null;
+ let audioDestination=null;
+
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+ try{
+  const FPS=15;
+  const FRAME_MS=1000/FPS;
+
+  renderFrame(0,0,clips);
+  await wait(250);
+
+  // Automatic canvas capture for better Android compatibility
+  stream=canvas.captureStream(FPS);
+
+  // Audio track
+  if(audioEl){
+   audioCtx=audioEl._studioContext;
+
+   if(!audioCtx){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    audioCtx=new AC();
+    audioEl._studioContext=audioCtx;
+    audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);
+   }
+
+   audioDestination=audioCtx.createMediaStreamDestination();
+
+   try{audioEl._studioSource.disconnect()}catch(e){}
+
+   audioEl._studioSource.connect(audioDestination);
+
+   audioDestination.stream.getAudioTracks().forEach(t=>{
+    stream.addTrack(t);
+   });
+
+   await audioCtx.resume();
+   audioEl.currentTime=0;
+  }
+
+  const mime=[
+   'video/webm;codecs=vp8',
+   'video/webm',
+   'video/mp4'
+  ].find(x=>MediaRecorder.isTypeSupported(x))||'';
+
+  rec=new MediaRecorder(
+   stream,
+   mime
+    ?{mimeType:mime,videoBitsPerSecond:5000000}
+    :{videoBitsPerSecond:5000000}
+  );
+
+  const done=new Promise((resolve,reject)=>{
+   rec.ondataavailable=e=>{
+    if(e.data&&e.data.size)chunks.push(e.data);
+   };
+
+   rec.onerror=e=>{
+    reject(e.error||Error('Recorder error'));
+   };
+
+   rec.onstop=()=>{
+    resolve(new Blob(chunks,{
+     type:rec.mimeType||'video/webm'
+    }));
+   };
+  });
+
+  rec.start(1000);
+  await wait(300);
+
+  if(audioEl){
+   await audioEl.play().catch(()=>{});
+  }
+
+  const begin=performance.now();
+
+  let lastIndex=-1;
+  let lastVideo=null;
+  let lastFrameTime=-Infinity;
+  let frameCount=0;
+
+  await new Promise((resolve,reject)=>{
+
+   const step=now=>{
+    try{
+     const elapsed=Math.min(
+      total,
+      Math.max(0,now-begin)
+     );
+
+     let acc=0;
+     let idx=clips.length-1;
+     let local=durations[durations.length-1]*1000;
+
+     for(let i=0;i<clips.length;i++){
+      const d=durations[i]*1000;
+
+      if(elapsed<acc+d){
+       idx=i;
+       local=elapsed-acc;
+       break;
+      }
+
+      acc+=d;
+     }
+
+     const it=clips[idx];
+
+     // Switch video clip
+     if(idx!==lastIndex){
+
+      if(lastVideo)lastVideo.pause();
+
+      lastVideo=it.kind==='video'?it.el:null;
+
+      if(lastVideo){
+       lastVideo.muted=true;
+       lastVideo.playsInline=true;
+
+       const t=getVideoTime(it,0);
+
+       try{
+        lastVideo.currentTime=Math.min(
+         t,
+         Math.max(0,(lastVideo.duration||1)-.04)
+        );
+       }catch(e){}
+
+       lastVideo.play().catch(()=>{});
+      }
+
+      lastIndex=idx;
+     }
+
+     // Video speed and time
+     if(lastVideo){
+
+      lastVideo.playbackRate=
+       getVideoRate(it,local/1000);
+
+      const target=getVideoTime(it,local/1000);
+
+      if(
+       Number.isFinite(target)&&
+       Math.abs(lastVideo.currentTime-target)>.5
+      ){
+       try{
+        lastVideo.currentTime=Math.min(
+         target,
+         Math.max(0,(lastVideo.duration||1)-.04)
+        );
+       }catch(e){}
+      }
+     }
+
+     // Render at 15 FPS
+     if(now-lastFrameTime>=FRAME_MS){
+      renderFrame(idx,local/1000,clips);
+      lastFrameTime=now;
+      frameCount++;
+     }
+
+     btn.textContent=
+      'Rendering '+
+      Math.min(100,Math.floor(elapsed/total*100))+
+      '%';
+
+     if(elapsed>=total){
+      if(lastVideo)lastVideo.pause();
+      resolve();
+      return;
+     }
+
+     requestAnimationFrame(step);
+
+    }catch(err){
+     reject(err);
+    }
+   };
+
+   requestAnimationFrame(step);
+  });
+
+  if(lastVideo)lastVideo.pause();
+
+  renderFrame(
+   clips.length-1,
+   durations[durations.length-1],
+   clips
+  );
+
+  // Allow recorder to finalize last frames
+  await wait(1500);
+
+  if(rec.state!=='inactive'){
+   rec.stop();
+  }
+
+  const blob=await done;
+
+  if(!blob||blob.size<2048||frameCount<2){
+   throw Error('Export file incomplete. Please retry with screen awake.');
+  }
+
+  const ext=blob.type.includes('mp4')?'mp4':'webm';
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+
+  a.href=url;
+  a.download='property-studio-full-video.'+ext;
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>{
+   URL.revokeObjectURL(url);
+  },120000);
+
+  status(
+   'Export complete: '+
+   clips.length+
+   ' media items · '+
+   (total/1000).toFixed(1)+
+   ' sec · 720p · 15 FPS · '+
+   ext.toUpperCase()+
+   '. Keep this tab open and screen awake during export.'
+  );
 
  }catch(e){
+
   console.error(e);
-  if(rec&&rec.state!=='inactive'){try{rec.stop()}catch(_){}}
+
+  if(rec&&rec.state!=='inactive'){
+   try{rec.stop()}catch(_){}
+  }
+
   status('Export error: '+(e.message||'Unknown error')+'.');
+
  }finally{
+
   if(video)video.pause();
   if(audioEl)audioEl.pause();
-  if(audioEl&&audioDestination&&audioEl._studioSource){try{audioEl._studioSource.disconnect(audioDestination)}catch(e){}}
-  if(stream)stream.getTracks().forEach(t=>t.stop());
+
+  if(
+   audioEl&&
+   audioDestination&&
+   audioEl._studioSource
+  ){
+   try{
+    audioEl._studioSource.disconnect(audioDestination);
+   }catch(e){}
+  }
+
+  if(stream){
+   stream.getTracks().forEach(t=>t.stop());
+  }
+
   btn.disabled=false;
   btn.textContent=old;
+
   draw(0,items[selected]);
  }
 };
+
 
 function esc(s){
  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
