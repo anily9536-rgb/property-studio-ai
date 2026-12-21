@@ -797,21 +797,39 @@ let audioStartAt=0;
   await output.start();
 
 
-  // AAC audio encoder: 128 Kbps
-  if(audioBuffer&&audioStartAt<total){
-   if(!('AudioEncoder' in window)){
-    throw Error('This browser does not support AAC audio encoding.');
+  
+  // Add cropped music and repeat it until video ends
+  if(audioBuffer&&audioSource){
+   let remaining=total-audioStartAt;
+
+   while(remaining>0){
+    let part=audioBuffer;
+
+    if(audioBuffer.duration>remaining){
+     const length=Math.max(
+      1,
+      Math.floor(remaining*audioBuffer.sampleRate)
+     );
+
+     part=new AudioBuffer({
+      numberOfChannels:audioBuffer.numberOfChannels,
+      length,
+      sampleRate:audioBuffer.sampleRate
+     });
+
+     for(let ch=0;ch<audioBuffer.numberOfChannels;ch++){
+      part.copyToChannel(
+       audioBuffer.getChannelData(ch).slice(0,length),
+       ch
+      );
+     }
+    }
+
+    await audioSource.add(part);
+    remaining-=part.duration;
    }
-
-   audioSource=new AudioBufferSource({
-    codec:'aac',
-    quality:new Quality({bitrate:128000})
-   },{
-    startTimestamp:audioStartAt
-   });
-
-   output.addAudioTrack(audioSource);
   }
+
 
 
   // Render each clip into the MP4 canvas track
