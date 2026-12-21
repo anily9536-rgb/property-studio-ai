@@ -734,19 +734,64 @@ let audioStartAt=0;
 
   output.addVideoTrack(videoSource,{frameRate:FPS});
 
-  // AAC audio encoder: 128 Kbps
-  if(audioBuffer){
-   if(!('AudioEncoder' in window)){
-    throw Error('This browser does not support AAC audio encoding.');
+  
+  // Decode uploaded music/audio and apply crop
+  if(audioEl&&audioUrl){
+   btn.textContent='Preparing audio…';
+
+   const response=await fetch(audioUrl);
+   if(!response.ok)throw Error('Could not read the selected audio file.');
+
+   const audioBytes=await response.arrayBuffer();
+   const AC=window.AudioContext||window.webkitAudioContext;
+   const decodeContext=new AC();
+
+   try{
+    audioBuffer=await decodeContext.decodeAudioData(audioBytes);
+   }finally{
+    await decodeContext.close().catch(()=>{});
    }
 
-   audioSource=new AudioBufferSource({
-    codec:'aac',
-    quality:new Quality({bitrate:128000})
+   const startSec=Math.max(0,Number($('audioStart').value)||0);
+   const endSec=Math.min(
+    audioBuffer.duration,
+    Number($('audioEnd').value)||audioBuffer.duration
+   );
+
+   if(endSec<=startSec){
+    throw Error('Audio crop duration is invalid.');
+   }
+
+   const startSample=Math.floor(startSec*audioBuffer.sampleRate);
+   const endSample=Math.min(
+    audioBuffer.length,
+    Math.floor(endSec*audioBuffer.sampleRate)
+   );
+   const cropLength=endSample-startSample;
+
+   if(cropLength<=0)throw Error('Selected audio crop is empty.');
+
+   const croppedBuffer=new AudioBuffer({
+    numberOfChannels:audioBuffer.numberOfChannels,
+    length:cropLength,
+    sampleRate:audioBuffer.sampleRate
    });
 
-   output.addAudioTrack(audioSource);
+   for(let ch=0;ch<audioBuffer.numberOfChannels;ch++){
+    croppedBuffer.copyToChannel(
+     audioBuffer.getChannelData(ch).slice(startSample,endSample),
+     ch
+    );
+   }
+
+   audioBuffer=croppedBuffer;
+
+   audioStartAt=Math.max(
+    0,
+    Number($('audioOffset').value)||0
+   );
   }
+
 
   btn.textContent='Starting MP4 encoder…';
   await output.start();
