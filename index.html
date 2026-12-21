@@ -796,37 +796,23 @@ let audioStartAt=0;
   btn.textContent='Starting MP4 encoder…';
   await output.start();
 
-  // Add music and repeat it if it is shorter than the video
-  if(audioBuffer){
-   let remaining=total;
 
-   while(remaining>0){
-    let part=audioBuffer;
-
-    if(audioBuffer.duration>remaining){
-     const length=Math.max(
-      1,
-      Math.floor(remaining*audioBuffer.sampleRate)
-     );
-
-     part=new AudioBuffer({
-      numberOfChannels:audioBuffer.numberOfChannels,
-      length,
-      sampleRate:audioBuffer.sampleRate
-     });
-
-     for(let ch=0;ch<audioBuffer.numberOfChannels;ch++){
-      part.copyToChannel(
-       audioBuffer.getChannelData(ch).slice(0,length),
-       ch
-      );
-     }
-    }
-
-    await audioSource.add(part);
-    remaining-=part.duration;
+  // AAC audio encoder: 128 Kbps
+  if(audioBuffer&&audioStartAt<total){
+   if(!('AudioEncoder' in window)){
+    throw Error('This browser does not support AAC audio encoding.');
    }
+
+   audioSource=new AudioBufferSource({
+    codec:'aac',
+    quality:new Quality({bitrate:128000})
+   },{
+    startTimestamp:audioStartAt
+   });
+
+   output.addAudioTrack(audioSource);
   }
+
 
   // Render each clip into the MP4 canvas track
   let elapsed=0;
