@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="hi">
 <head>
@@ -59,8 +60,8 @@ function addMedia(file){let url=URL.createObjectURL(file);if(file.type.startsWit
 $('media').onchange=e=>{[...e.target.files].forEach(addMedia);e.target.value=''};
 $('audio').onchange=e=>{if(audioEl){audioEl.pause();audioEl.src='';if(audioUrl)URL.revokeObjectURL(audioUrl)}if(e.target.files[0]){audioUrl=URL.createObjectURL(e.target.files[0]);audioEl=new Audio(audioUrl);audioEl.loop=true;status('Audio loaded. Export में audio जोड़ा जाएगा।')}};
 function timeline(){let el=$('timeline');el.innerHTML='';if(items.length){let d=document.createElement('div');d.className='clip';d.textContent='▶ ONE MAIN VIDEO CLIP | '+items.length+' media items | '+items.reduce((s,x)=>s+x.duration,0).toFixed(1)+' sec | '+items.map(x=>x.name).join(' → ');el.append(d)}$('count').textContent=items.length?'1 Main Clip containing '+items.length+' photos/videos':'No media uploaded'}
+
 function getMotion(t,p){
- // Professional, continuous per-photo motion. A small safety margin keeps the complete photo visible.
  let duration=Math.max(.1,p.duration||6),u=Math.max(0,Math.min(1,t/duration)),ease=u*u*(3-2*u),wave=Math.sin(u*Math.PI*2),wave2=Math.cos(u*Math.PI*2),slow=Math.sin(u*Math.PI),z=1,x=0,y=0,r=0;
  const mx=canvas.width*.012,my=canvas.height*.012,rot=.006;
  switch(p.motion){
@@ -101,15 +102,50 @@ function getMotion(t,p){
  case'drift-down': z=.975;y=my*(-1+2*ease);break;
  default: z=.975+.025*ease;x=mx*.35*wave;y=my*.25*wave2;
  }
- // Clamp to a gentle range so the motion feels fluid and the image stays large.
  return{z:Math.max(.955,Math.min(1,z)),x,y,r};
 }
-function drawAsset(it,t){let W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p);
- // Full-canvas blurred background is only a fill layer.
- let cover=Math.max(W/iw,H/ih);ctx.save();ctx.filter='blur(30px) brightness(.58) saturate(1.12)';try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}ctx.restore();ctx.filter='none';
- // Foreground uses maximum contain size (NOT 62%). Tiny safe motion keeps every edge visible.
- let fit=Math.min(W/iw,H/ih);ctx.save();ctx.translate(W/2+m.x,H/2+m.y);ctx.rotate(m.r);ctx.scale(m.z,m.z);ctx.translate(-W/2,-H/2);ctx.filter='saturate(1.08) contrast(1.04)';try{ctx.drawImage(el,(W-iw*fit)/2,(H-ih*fit)/2,iw*fit,ih*fit)}catch(e){}ctx.restore();ctx.filter='none';
- let v=$('vfx').value==='auto'?p.vfx:$('vfx').value;if(v==='vignette'){let g=ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.78);g.addColorStop(0,'#0000');g.addColorStop(1,'#000b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}if(['warm-glow','cool-cinema','flash-pulse','glow','soft-bloom'].includes(v)){ctx.fillStyle=({'warm-glow':'#ff9d3225','cool-cinema':'#328cff25','flash-pulse':'#ffffff38','glow':'#fff5a525','soft-bloom':'#ffffff18'})[v];ctx.fillRect(0,0,W,H)}if(v==='monochrome'){let im=ctx.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){let yy=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=yy}ctx.putImageData(im,0,0)}if(['particles','film-grain','lens-flare','chromatic'].includes(v)){ctx.save();ctx.globalAlpha=.2;if(v==='lens-flare'){let g=ctx.createRadialGradient(W*.72,H*.2,2,W*.72,H*.2,W*.22);g.addColorStop(0,'#fff9d6aa');g.addColorStop(1,'#fff0');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}else for(let j=0;j<65;j++){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(((j*7919)%997)/997*W,((j*3571)%991)/991*H,v==='particles'?Math.max(2,W*.002):1,0,6.283);ctx.fill()}ctx.restore()}let rr=+$('red').value/100,gg=+$('green').value/100,bb=+$('blue').value/100;if(rr!==1||gg!==1||bb!==1){let im=ctx.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=Math.min(255,d[i]*rr);d[i+1]=Math.min(255,d[i+1]*gg);d[i+2]=Math.min(255,d[i+2]*bb)}ctx.putImageData(im,0,0)}}
+
+function drawAsset(it,t){
+ let W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p);
+
+ // Blurred background fills the canvas without changing foreground photo size.
+ let cover=Math.max(W/iw,H/ih);
+ ctx.save();ctx.filter='blur(30px) brightness(.58) saturate(1.12)';
+ try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}
+ ctx.restore();ctx.filter='none';
+
+ // Foreground photo: maximum contain size. Calculate a safe animation scale
+ // every frame so no edge of the original photo gets cropped.
+ const fit=Math.min(W/iw,H/ih);
+ const fw=iw*fit,fh=ih*fit;
+ const angle=m.r||0,cs=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle));
+ const dx=m.x||0,dy=m.y||0;
+ const rotatedW=fw*cs+fh*sn;
+ const rotatedH=fh*cs+fw*sn;
+ const safeW=Math.max(0,(W-2*Math.abs(dx))/Math.max(1,rotatedW));
+ const safeH=Math.max(0,(H-2*Math.abs(dy))/Math.max(1,rotatedH));
+ const safeScale=Math.min(1,safeW,safeH);
+ const requestedScale=Math.min(1,Math.max(.955,m.z||1));
+ const finalScale=fit*Math.min(requestedScale,safeScale);
+
+ ctx.save();
+ ctx.translate(W/2+dx,H/2+dy);
+ ctx.rotate(angle);
+ ctx.scale(finalScale,finalScale);
+ ctx.translate(-W/2,-H/2);
+ ctx.filter='saturate(1.08) contrast(1.04)';
+ try{ctx.drawImage(el,(W-iw)/2,(H-ih)/2,iw,ih)}catch(e){}
+ ctx.restore();ctx.filter='none';
+
+ let v=$('vfx').value==='auto'?p.vfx:$('vfx').value;
+ if(v==='vignette'){let g=ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.78);g.addColorStop(0,'#0000');g.addColorStop(1,'#000b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+ if(['warm-glow','cool-cinema','flash-pulse','glow','soft-bloom'].includes(v)){ctx.fillStyle=({'warm-glow':'#ff9d3225','cool-cinema':'#328cff25','flash-pulse':'#ffffff38','glow':'#fff5a525','soft-bloom':'#ffffff18'})[v];ctx.fillRect(0,0,W,H)}
+ if(v==='monochrome'){let im=ctx.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){let yy=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=yy}ctx.putImageData(im,0,0)}
+ if(['particles','film-grain','lens-flare','chromatic'].includes(v)){ctx.save();ctx.globalAlpha=.2;if(v==='lens-flare'){let g=ctx.createRadialGradient(W*.72,H*.2,2,W*.72,H*.2,W*.22);g.addColorStop(0,'#fff9d6aa');g.addColorStop(1,'#fff0');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}else for(let j=0;j<65;j++){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(((j*7919)%997)/997*W,((j*3571)%991)/991*H,v==='particles'?Math.max(2,W*.002):1,0,6.283);ctx.fill()}ctx.restore()}
+ let rr=+$('red').value/100,gg=+$('green').value/100,bb=+$('blue').value/100;
+ if(rr!==1||gg!==1||bb!==1){let im=ctx.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){d[i]=Math.min(255,d[i]*rr);d[i+1]=Math.min(255,d[i+1]*gg);d[i+2]=Math.min(255,d[i+2]*bb)}ctx.putImageData(im,0,0)}
+}
+
 function drawText(t,it){let W=canvas.width,H=canvas.height,p=it?.preset||activePreset||{textMotion:'fade-up',palette:palettes[0]},pal=p.palette||palettes[0],lines=[$('title').value,$('price').value,$('location').value,$('feature').value,$('phone').value,$('details').value].filter(Boolean);if(!lines.length)return;let u=Math.min(1,Math.max(0,t/.85)),move=p.textMotion||'fade-up',base=$('placement').value==='top'?H*.1:$('placement').value==='center'?H*.45:H*.72;ctx.save();ctx.textAlign='center';ctx.globalAlpha=.15+.85*u;lines.forEach((orig,i)=>{let line=orig,x=W/2,y=base+i*W*.052,off=(1-u)*W*.12;if(move==='slide-left')x+=off;else if(move==='slide-right')x-=off;else if(move==='fade-up'||move==='rise')y+=off;else if(move==='fade-down')y-=off;if(move==='typewriter')line=line.slice(0,Math.max(1,Math.floor(line.length*u)));ctx.font=(i===0?'800 ':'650 ')+Math.round(W*(i===0?.043:.031))+'px system-ui';ctx.lineWidth=Math.max(3,W*.004);ctx.strokeStyle='#000d';ctx.fillStyle=i===0?pal[0]:i===1?pal[1]:$('textcolor').value;if(move==='glow-in'){ctx.shadowColor=pal[1];ctx.shadowBlur=W*.025}ctx.strokeText(line,x,y,W*.9);ctx.fillText(line,x,y,W*.9);ctx.shadowBlur=0});ctx.restore()}
 function draw(t=0,it=items[selected]){ctx.clearRect(0,0,canvas.width,canvas.height);if(!it){ctx.fillStyle='#dbeafe';ctx.font='42px system-ui';ctx.textAlign='center';ctx.fillText('Upload photos or video',canvas.width/2,canvas.height/2);return}drawAsset(it,t);drawText(t,it)}
 function renderFrame(index,localSec,list=items){let it=list[index];if(!it){draw(0,null);return}let transMs=720,ms=localSec*1000,prev=list[index-1],p=it.preset||activePreset||{transition:'crossfade'};ctx.clearRect(0,0,canvas.width,canvas.height);if(index>0&&prev&&ms<transMs){let q=Math.max(0,Math.min(1,ms/transMs)),tr=p.transition||'crossfade';drawAsset(prev,prev.duration||6);ctx.save();if(['crossfade','blur-dissolve','light-leak','flash-cut','dip-to-black','zoom-through'].includes(tr)){ctx.globalAlpha=q;drawAsset(it,localSec);if(tr==='flash-cut'||tr==='light-leak'){ctx.globalAlpha=(1-q)*.35;ctx.fillStyle=tr==='flash-cut'?'#fff':'#ffc36b';ctx.fillRect(0,0,canvas.width,canvas.height)}if(tr==='dip-to-black'){ctx.globalAlpha=Math.sin(q*Math.PI)*.7;ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height)}if(tr==='zoom-through'){ctx.globalAlpha=q;ctx.fillStyle='#fff';ctx.globalAlpha=(1-q)*.08;ctx.fillRect(0,0,canvas.width,canvas.height)}}else{let W=canvas.width,H=canvas.height;ctx.beginPath();if(tr==='vertical-wipe')ctx.rect(0,0,W,H*q);else if(tr==='swipe-right')ctx.rect(W*(1-q),0,W*q,H);else if(tr==='radial-reveal'){ctx.arc(W/2,H/2,Math.max(W,H)*q,0,Math.PI*2)}else if(tr==='swipe-left')ctx.rect(0,0,W*q,H);else ctx.rect(0,0,W*q,H);ctx.clip();drawAsset(it,localSec)}ctx.restore();if(tr==='blur-dissolve'){ctx.save();ctx.globalAlpha=(1-q)*.18;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()}}else drawAsset(it,localSec);drawText(localSec,it)}
@@ -125,6 +161,6 @@ $('remove').onclick=()=>{if(!items.length)return;let x=items.pop();if(x.kind==='
 ['title','price','location','feature','phone','details','placement','textcolor','red','green','blue','vfx'].forEach(id=>$(id).addEventListener('input',()=>draw(0,items[selected])));
 $('export').onclick=async()=>{if(!items.length)return status('Upload media first.');if(!canvas.captureStream||!window.MediaRecorder)return status('This browser cannot record video.');$('pause').click();let clips=items.slice(),durations=clips.map(x=>Math.max(1,Math.min(180,x.duration||6))),total=durations.reduce((a,b)=>a+b,0)*1000,btn=$('export'),old=btn.textContent;btn.disabled=true;btn.textContent='Rendering…';let stream,rec,chunks=[],video=null;try{stream=canvas.captureStream(30);let audioCtx=null;if(audioEl){audioCtx=new(window.AudioContext||window.webkitAudioContext)();let dest=audioCtx.createMediaStreamDestination();if(!audioEl._studioSource)audioEl._studioSource=audioCtx.createMediaElementSource(audioEl);audioEl._studioSource.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await audioCtx.resume();audioEl.currentTime=0;audioEl.play().catch(()=>{})}let mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6000000}:undefined);let done=new Promise((resolve,reject)=>{rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onerror=e=>reject(e.error||Error('Recorder error'));rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'}))});rec.start(500);let begin=performance.now(),last=-1;await new Promise((resolve,reject)=>{let step=now=>{try{let elapsed=Math.min(total,now-begin),acc=0,idx=clips.length-1,local=0;for(let i=0;i<clips.length;i++){if(elapsed<acc+durations[i]*1000){idx=i;local=elapsed-acc;break}acc+=durations[i]*1000}let it=clips[idx];if(idx!==last){if(video)video.pause();video=it.kind==='video'?it.el:null;if(video){let p=it.preset||activePreset||{speed:1};video.playbackRate=p.speed||1;video.currentTime=0;video.play().catch(()=>{})}last=idx}if(video){let p=it.preset||activePreset||{speed:1};video.playbackRate=p.speed||1;let st=local/1000*(p.speed||1);if(Math.abs(video.currentTime-st)>.4)video.currentTime=st}renderFrame(idx,local/1000,clips);if(elapsed>=total){if(video)video.pause();rec.stop();resolve();return}requestAnimationFrame(step)}catch(e){reject(e);if(rec&&rec.state!=='inactive')rec.stop()}};requestAnimationFrame(step)});let blob=await done;if(!blob.size)throw Error('Empty export');let ismp4=blob.type.includes('mp4'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=ismp4?'property-studio-full-video.mp4':'property-studio-full-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status('One full video exported: '+clips.length+' media items.')}catch(e){console.error(e);status('Export error: '+(e.message||'Unknown error'))}finally{if(video)video.pause();if(audioEl)audioEl.pause();if(stream)stream.getTracks().forEach(t=>t.stop());btn.disabled=false;btn.textContent=old;draw(0,items[selected])}};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return status('Allow pop-ups to create brochure.');w.document.write('<!doctype html><html><meta charset="utf-8"><title>Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}p{line-height:1.5}</style><h1>'+esc($('title').value||$('business').value)+'</h1><h2>'+esc($('price').value)+'</h2><p>'+esc($('location').value)+'</p><p>'+esc($('feature').value)+'</p><p>'+esc($('details').value)+'</p><p>'+esc($('phone').value)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()};
+$('brochure').onclick=()=>{let w=window.open('','_blank');if(!w)return status('Allow pop-ups to create brochure.');w.document.write('<!doctype html><html><meta charset="utf-8"><title>Brochure</title><style>body{font:18px Arial;padding:40px;color:#172033}h1{font-size:32px}p{line-height:1.5}</style><h1>'+esc($('title').value||$('business').value)+'</h1><h2>'+esc($('price').value)+'</h2><p>'+esc($('location').value)+'</p><p>'+esc($('feature').value)+'</p><p>'+esc($('details').value)+'</p><p>'+esc($('phone').value)+'</p><script>window.onload=()=>window.print()<\/script></html>');w.document.close()};
 presets=buildPresets($('business').value);showPresets();timeline();draw();
 </script></body></html>
