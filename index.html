@@ -191,7 +191,9 @@ const textMotions=['fade-up','slide-left','slide-right','typewriter','scale-pop'
 const palettes=[['#fff2d0','#d6ad63'],['#ffffff','#9ee7ff'],['#f8e7c8','#c78b45'],['#f5f5f5','#ffcb66'],['#e9f0ff','#9db7ff'],['#ffffff','#8ee6c8'],['#ffe9ee','#ff8da1'],['#f5f0ff','#b8a0ff'],['#eafff7','#75d8b5'],['#fff4e6','#ff9b63'],['#f4f7ff','#a9a0ff'],['#fff','#ffdf70']];
 const speeds=[.4,.5,.6,.7,.8,.9,1];
 
-let photoItems=[],videoItems=[],studio='photo',items=photoItems,selected=0,presets=[],activePreset=null,raf=0,playing=false,playStart=0,audioEl=null,audioUrl=null;
+
+let photoItems=[],videoItems=[],studio='photo',items=photoItems,selected=0,presets=[],activePreset=null,raf=0,playing=false,playStart=0,audioEl=null,audioUrl=null,audioDuration=0;
+
 const canvas=$('stage'),ctx=canvas.getContext('2d');
 
 categories.forEach(c=>$('business').add(new Option(c,c)));
