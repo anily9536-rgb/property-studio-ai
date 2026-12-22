@@ -598,32 +598,68 @@ $('makeLyrics').onclick=async()=>{
    throw Error('AI ko is audio mein words nahi mile. Clear vocals wala crop try karo.');
   }
 
-  // Crop ke andar ke words aur unki exact returned timestamps
+
+  // ElevenLabs word timestamps ko normalize karo
+  const rawWords=words.map(item=>({
+   item,
+   word:String(item.text||'').replace(/\s+/g,' ').trim(),
+   start:Number(item.start),
+   end:Number(item.end)
+  })).filter(x=>
+   x.word &&
+   Number.isFinite(x.start) &&
+   Number.isFinite(x.end) &&
+   x.end>x.start &&
+   (!x.item.type || x.item.type==='word')
+  );
+
+  if(!rawWords.length){
+   throw Error('ElevenLabs se valid word timestamps nahi mile.');
+  }
+
+  // Seconds aur milliseconds dono support
+  const maxRawEnd=Math.max(...rawWords.map(x=>x.end));
+  const timeScale=(audioDuration>0 && maxRawEnd>audioDuration*10)?0.001:1;
+
+  rawWords.forEach(x=>{
+   x.start*=timeScale;
+   x.end*=timeScale;
+  });
+
+  const cropLength=cropEnd-cropStart;
+  const maxTime=Math.max(...rawWords.map(x=>x.end));
+
+  // Timestamp crop ke relative hain ya full audio ke?
+  const cropRelative=
+   cropStart>0.05 &&
+   maxTime<=cropLength+1.5;
+
   const entries=[];
 
-  for(const item of words){
-   if(item.type&&item.type!=='word')continue;
+  for(const x of rawWords){
+   let a,b;
 
-   const word=String(item.text||'').replace(/\s+/g,' ').trim();
-   const start=Number(item.start);
-   const end=Number(item.end);
-
-   if(!word||!Number.isFinite(start)||!Number.isFinite(end))continue;
-   if(end<=cropStart||start>=cropEnd||end<=start)continue;
-
-   const a=Math.max(cropStart,start)-cropStart;
-   const b=Math.min(cropEnd,end)-cropStart;
+   if(cropRelative){
+    if(x.end<=0 || x.start>=cropLength)continue;
+    a=Math.max(0,x.start);
+    b=Math.min(cropLength,x.end);
+   }else{
+    if(x.end<=cropStart || x.start>=cropEnd)continue;
+    a=Math.max(cropStart,x.start)-cropStart;
+    b=Math.min(cropEnd,x.end)-cropStart;
+   }
 
    if(b<=a)continue;
 
    entries.push({
     time:a,
     end:b,
-    word:word
+    word:x.word
    });
   }
 
   entries.sort((a,b)=>a.time-b.time);
+
 
   if(!entries.length){
    throw Error('Selected crop mein usable word timestamps nahi mile.');
