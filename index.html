@@ -89,13 +89,13 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
   <option value="gu">ગુજરાતી</option>
  </select>
  <div class="row">
-  <button id="makeLyrics" type="button">🎤 Generate Lyrics from Cropped Audio</button>
+  <button id="makeLyrics" type="button">🎧 Auto Listen + शुद्ध हिंदी Lyrics बनाएं</button>
   <button id="clearLyrics" type="button">Clear Lyrics</button>
  </div>
  <p id="lyricsStatus" class="tiny">Audio select karo, phir Generate Lyrics dabao.</p>
  <label for="lyricsText">Lyrics — Start Time | End Time | Word (cropped audio seconds)</label>
  <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | 0.45 | Welcome&#10;0.46 | 0.80 | to&#10;0.81 | 1.30 | Ahmedabad"></textarea>
- <p class="tiny">केवल Audio Start और Audio End के बीच का cropped audio process होगा। पहली बार AI model इंटरनेट से download होगा। Singing में शब्द गलत हो सकते हैं; timing नीचे edit कर सकते हो।</p>
+ <p class="tiny">बटन दबाते ही चुना हुआ Audio Start से Audio End तक अपने आप play होगा। उसी crop को AI सुनकर पहले शब्द पहचानेगा, फिर शुद्ध हिंदी में lyrics बनाएगा और video में जोड़ देगा। पहली बार AI model डाउनलोड होने में समय लग सकता है। Singing में शब्द गलत हो सकते हैं।</p>
 </div>
 
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
@@ -490,8 +490,24 @@ $('makeLyrics').onclick=async()=>{
  if(Number($('audioEnd').value)<=Number($('audioStart').value))return status('Lyrics ke liye valid Audio Start aur Audio End crop select karo.');
  const btn=$('makeLyrics'),old=btn.textContent;
  btn.disabled=true;
+ // Button press par selected crop ko turant play karo; isi uploaded file ke
+ // exact crop samples ko AI transcription ke liye process kiya jayega.
+ const playCropStart=Math.max(0,Number($('audioStart').value)||0);
+ const playCropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
  try{
-  $('lyricsStatus').textContent='Audio decode ho raha hai…';
+  if(audioEl&&playCropEnd>playCropStart){
+   audioEl.pause();
+   audioEl.ontimeupdate=null;
+   audioEl.currentTime=playCropStart;
+   audioEl.ontimeupdate=()=>{
+    if(audioEl&&audioEl.currentTime>=playCropEnd){
+     audioEl.pause();
+     audioEl.ontimeupdate=null;
+    }
+   };
+   audioEl.play().catch(()=>{ $('lyricsStatus').textContent='Audio background mein process ho raha hai; playback browser ne block kiya.'; });
+  }
+  $('lyricsStatus').textContent='Selected crop audio automatically play ho raha hai aur AI usi audio ko sun kar lyrics bana raha hai…';
   const response=await fetch(audioUrl);
   if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
   const bytes=await response.arrayBuffer();
@@ -524,8 +540,9 @@ $('makeLyrics').onclick=async()=>{
    whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
   }
   $('lyricsStatus').textContent='Cropped song ko sun kar asli words aur timing nikali ja rahi hai…';
-  // Source language is auto-detected. The selector controls the DISPLAY language.
-  const selectedLanguage=$('lyricsLanguage').value;
+  // Song ki asli language auto-detect hogi; final lyrics ko shuddh Hindi mein render karenge.
+  const selectedLanguage='hi';
+  $('lyricsLanguage').value='hi';
   const options={sampling_rate:sampleRate,task:'transcribe',return_timestamps:'word',chunk_length_s:30,stride_length_s:5};
   const result=await whisperPipeline(mono,options);
   const raw=[];
@@ -575,9 +592,10 @@ $('makeLyrics').onclick=async()=>{
   lyricsWords=entries;
   $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' lyrics entries ready — '+(selectedLanguage==='auto'?'original detected language':'selected language')+'. Original words use model timestamps; translated words use phrase-based estimated timing. Song ke saath preview karke zarurat ho to edit karo.';
+  $('lyricsStatus').textContent=entries.length+' शुद्ध हिंदी lyrics entries तैयार। चुने हुए crop से audio पहचानकर हिंदी में बदला गया है। अनुवादित शब्दों की timing phrase के अंदर अनुमानित है; गाने के साथ preview करके जाँचें।';
   draw(0,items[selected]);
  }catch(err){
+  if(audioEl){audioEl.pause();audioEl.ontimeupdate=null;}
   console.error('Lyrics transcription error:',err);
   $('lyricsStatus').textContent='Lyrics error: '+(err.message||'Transcription failed')+'. Manual lyrics bhi add kar sakte ho.';
  }finally{
