@@ -500,7 +500,7 @@ $('makeLyrics').onclick=async()=>{
    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    env.allowLocalModels=false;env.useBrowserCache=true;
    // Whisper Base q8 reduces memory pressure on Android compared with Whisper Small.
-   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-base',{dtype:'q8',device:'wasm'});
+   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-small',{dtype:'q8',device:'wasm'});
   }
   $('lyricsStatus').textContent='Audio crop decode ho raha hai…';
   const response=await fetch(audioUrl);
