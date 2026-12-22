@@ -89,13 +89,13 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
   <option value="gu">ગુજરાતી</option>
  </select>
  <div class="row">
-  <button id="makeLyrics" type="button">🎧 Auto Listen + शुद्ध हिंदी Lyrics बनाएं</button>
+  <button id="makeLyrics" type="button">🎧 Auto Listen + Lyrics बनाएं</button>
   <button id="clearLyrics" type="button">Clear Lyrics</button>
  </div>
  <p id="lyricsStatus" class="tiny">Audio select karo, phir Generate Lyrics dabao.</p>
  <label for="lyricsText">Lyrics — Start Time | End Time | Word (cropped audio seconds)</label>
  <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | 0.45 | Welcome&#10;0.46 | 0.80 | to&#10;0.81 | 1.30 | Ahmedabad"></textarea>
- <p class="tiny">बटन दबाते ही चुना हुआ crop play होगा। Whisper Base Hindi model उसी crop से सीधे हिंदी शब्द और उपलब्ध word timestamps निकालेगा। पहली बार बड़ा AI model डाउनलोड होगा। गाने के vocals/music के कारण 100% सही पहचान की गारंटी नहीं है; गलत शब्दों को नीचे edit कर सकते हैं।</p>
+ <p class="tiny">बटन दबाते ही चुना हुआ crop play होगा। Whisper Tiny multilingual model चुनी हुई भाषा में शब्द और उपलब्ध word timestamps निकालेगा। पहली बार मॉडल डाउनलोड होगा। गाने के vocals/music के कारण 100% सही पहचान की गारंटी नहीं है; गलत शब्दों को नीचे edit कर सकते हैं।</p>
 </div>
 
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
@@ -498,11 +498,11 @@ $('makeLyrics').onclick=async()=>{
   const cropStart=Math.max(0,Number($('audioStart').value)||0);
   const cropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
   if(cropEnd<=cropStart)throw Error('Audio crop range sahi select karo.');
-  $('lyricsStatus').textContent='Low-memory Hindi AI model load ho raha hai. Pehli baar internet aur samay lagega…';
+  $('lyricsStatus').textContent='छोटा multilingual AI model load हो रहा है। पहली बार डाउनलोड में समय लग सकता है…';
   if(!whisperPipeline){
    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    env.allowLocalModels=false;env.useBrowserCache=true;
-   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-base',{dtype:'q8',device:'wasm'});
+   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
   }
   $('lyricsStatus').textContent='Audio crop decode ho raha hai…';
   const response=await fetch(audioUrl);
@@ -547,10 +547,12 @@ $('makeLyrics').onclick=async()=>{
     const offset=part*chunkSeconds;
     const endSample=Math.min(mono.length,Math.floor((offset+chunkSeconds)*sampleRate));
     const segment=mono.subarray(Math.floor(offset*sampleRate),endSample);
-    $('lyricsStatus').textContent='Hindi AI recognition: part '+(part+1)+' / '+totalWindows+' process ho raha hai…';
+    $('lyricsStatus').textContent='AI recognition: part '+(part+1)+' / '+totalWindows+' process ho raha hai…';
     await new Promise(resolve=>setTimeout(resolve,120));
+    const selectedLanguage=$('lyricsLanguage').value;
+    const languageOption=selectedLanguage==='auto'?{}:{language:({hi:'hindi',en:'english',gu:'gujarati'}[selectedLanguage]||'hindi')};
     const result=await whisperPipeline(segment,{
-     sampling_rate:sampleRate,task:'transcribe',language:'hindi',
+     sampling_rate:sampleRate,task:'transcribe',...languageOption,
      return_timestamps:'word'
     });
     const chunks=Array.isArray(result?.chunks)?result.chunks:[];
@@ -565,10 +567,14 @@ $('makeLyrics').onclick=async()=>{
       const nextStart=Number(next[0]);
       b=Number.isFinite(nextStart)&&nextStart>a?nextStart:Math.min(segment.length/sampleRate,a+.55);
      }
-     const devanagari=(word.match(/[\u0900-\u097F]/g)||[]).length;
-     const latin=(word.match(/[A-Za-z]/g)||[]).length;
-     if(!word||!devanagari||latin>devanagari)continue;
-     word=word.replace(/[A-Za-z]+/g,'').replace(/\s+/g,' ').trim();
+     if(selectedLanguage==='hi'){
+      const devanagari=(word.match(/[\u0900-\u097F]/g)||[]).length;
+      const latin=(word.match(/[A-Za-z]/g)||[]).length;
+      if(!word||!devanagari||latin>devanagari)continue;
+      word=word.replace(/[A-Za-z]+/g,'').replace(/\s+/g,' ').trim();
+     }else if(selectedLanguage==='gu'){
+      if(!/[\u0A80-\u0AFF]/.test(word))continue;
+     }else if(!word)continue;
      if(!word)continue;
      a=Math.max(0,Math.min(totalDuration,a+offset));
      b=Math.max(a+.06,Math.min(totalDuration,b+offset));
@@ -593,10 +599,9 @@ $('makeLyrics').onclick=async()=>{
   }
   decoded=null;bytes=null;
   lyricsWords=entries;
-  $('lyricsLanguage').value='hi';
   $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' Hindi word entries mili. Audio ko '+totalWindows+' low-memory parts mein process kiya gaya. Singing ke kaaran kuch shabd galat ho sakte hain; neeche edit kar sakte ho.';
+  $('lyricsStatus').textContent=entries.length+' word entries mili ('+$('lyricsLanguage').selectedOptions[0].text+'). Audio ko '+totalWindows+' low-memory parts mein process kiya gaya. Singing ke kaaran kuch shabd galat ho sakte hain; neeche edit kar sakte ho.';
   draw(0,items[selected]);
  }catch(err){
   if(audioEl){audioEl.pause();audioEl.ontimeupdate=null;}
