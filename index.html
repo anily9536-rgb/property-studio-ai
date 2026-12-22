@@ -216,6 +216,7 @@ const speeds=[.4,.5,.6,.7,.8,.9,1];
 
 let photoItems=[],videoItems=[],studio='photo',items=photoItems,selected=0,presets=[],activePreset=null,raf=0,playing=false,playStart=0,audioEl=null,audioUrl=null,audioDuration=0;
 let lyricsWords=[],currentVideoTime=0,whisperPipeline=null,audioPlayTimer=null;
+let lyricSoundContext=null,lastPreviewLyricIndex=-1;
 
 const canvas=$('stage'),ctx=canvas.getContext('2d');
 
@@ -471,6 +472,9 @@ $('lyricsText').addEventListener('input',()=>{
  else $('lyricsStatus').textContent=lyricsWords.length+' timed lyric entries ready.';
  draw(0,items[selected]);
 });
+$('lyricsLanguage').onchange=()=>{
+ if(lyricsWords.length)$('lyricsStatus').textContent='Language badli hai. Nayi selected language ke lyrics ke liye Generate Lyrics dobara dabao.';
+};
 $('lyricsToggle').onchange=()=>{
  if($('lyricsToggle').checked&&!lyricsWords.length)parseLyricsEditor();
  $('lyricsStatus').textContent=$('lyricsToggle').checked?(lyricsWords.length+' lyric entries · Fire animation ON'):'Fire lyric animation OFF';
@@ -519,36 +523,59 @@ $('makeLyrics').onclick=async()=>{
    env.allowLocalModels=false;env.useBrowserCache=true;
    whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
   }
-  $('lyricsStatus').textContent='Cropped song ko sun kar word-level timing nikali ja rahi hai…';
-  const langMap={hi:'hindi',en:'english',gu:'gujarian'};
+  $('lyricsStatus').textContent='Cropped song ko sun kar asli words aur timing nikali ja rahi hai…';
+  // Source language is auto-detected. The selector controls the DISPLAY language.
   const selectedLanguage=$('lyricsLanguage').value;
   const options={sampling_rate:sampleRate,task:'transcribe',return_timestamps:'word',chunk_length_s:30,stride_length_s:5};
-  if(selectedLanguage!=='auto')options.language=langMap[selectedLanguage];
   const result=await whisperPipeline(mono,options);
-  const entries=[];
+  const raw=[];
   const chunks=Array.isArray(result?.chunks)?result.chunks:[];
   for(const chunk of chunks){
    const word=String(chunk.text||'').trim();
    const ts=chunk.timestamp||chunk.timestamps||[];
    const a=Number(ts[0]),b=Number(ts[1]);
    if(!word||!Number.isFinite(a)||!Number.isFinite(b)||b<=a)continue;
-   entries.push({time:Math.max(0,a),end:Math.min(cropEnd-cropStart,b),word});
+   raw.push({time:Math.max(0,a),end:Math.min(cropEnd-cropStart,b),word});
   }
-  if(!entries.length){
-   throw Error('Is model se word-level timestamps nahi mile. Isliye galat timing banane ke bajay lyrics generate nahi kiye. Dusra clear audio ya manual timing try karo.');
+  if(!raw.length)throw Error('Model se reliable word timestamps nahi mile. Audio clear rakho ya lyrics manually add karo.');
+  raw.sort((a,b)=>a.time-b.time);
+  for(let i=0;i<raw.length;i++)if(raw[i+1]&&raw[i].end>raw[i+1].time)raw[i].end=raw[i+1].time;
+  let entries=raw;
+  if(selectedLanguage!=='auto'){
+   $('lyricsStatus').textContent='Selected language mein lyrics translate ho rahe hain…';
+   // Group nearby recognized words into short phrases to preserve context during translation.
+   const groups=[];let group=[];
+   for(const w of raw){
+    const prev=group[group.length-1];
+    if(prev&&(w.time-prev.end>.65||/[.!?।]$/.test(prev.word))){groups.push(group);group=[];}
+    group.push(w);
+   }
+   if(group.length)groups.push(group);
+   entries=[];
+   for(const g of groups){
+    const phrase=g.map(x=>x.word).join(' ').trim();
+    let translated=phrase;
+    try{
+     const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(selectedLanguage)+'&dt=t&q='+encodeURIComponent(phrase);
+     const tr=await fetch(url);
+     if(!tr.ok)throw Error('Translation service unavailable');
+     const data=await tr.json();
+     translated=(data?.[0]||[]).map(x=>x?.[0]||'').join('').trim()||phrase;
+    }catch(e){throw Error('Selected language translation failed. Internet connection check karo aur dobara try karo.');}
+    const words=translated.match(/[\p{L}\p{N}]+(?:[’'\-][\p{L}\p{N}]+)*/gu)||[translated];
+    const startTime=g[0].time,endTime=g[g.length-1].end,duration=Math.max(.08,endTime-startTime);
+    // Translated words are timed across the recognized phrase; exact phoneme alignment
+    // requires a dedicated forced-aligner and is not falsely presented as source word timing.
+    const weights=words.map(w=>Math.max(1,w.length));const totalWeight=weights.reduce((a,b)=>a+b,0);let cursor=startTime;
+    words.forEach((word,i)=>{const a=cursor;cursor=i===words.length-1?endTime:cursor+duration*weights[i]/totalWeight;entries.push({time:a,end:Math.max(a+.04,i===words.length-1?endTime:cursor),word});});
+   }
   }
-  entries.sort((a,b)=>a.time-b.time);
-  // Remove overlapping/invalid timestamps while keeping model-provided word boundaries.
-  for(let i=0;i<entries.length;i++){
-   const next=entries[i+1];
-   if(next&&entries[i].end>next.time)entries[i].end=next.time;
-  }
-  if(!entries.length)throw Error('Lyrics detect nahi hue. Song clear rakho ya lyrics manually type karo.');
+  if(!entries.length)throw Error('Lyrics detect nahi hue. Song clear rakho ya manually type karo.');
   entries.sort((a,b)=>a.time-b.time);
   lyricsWords=entries;
   $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' word-timed entries ready — sirf selected crop. Song ke words/timing check karke edit kar sakte ho.';
+  $('lyricsStatus').textContent=entries.length+' lyrics entries ready — '+(selectedLanguage==='auto'?'original detected language':'selected language')+'. Original words use model timestamps; translated words use phrase-based estimated timing. Song ke saath preview karke zarurat ho to edit karo.';
   draw(0,items[selected]);
  }catch(err){
   console.error('Lyrics transcription error:',err);
@@ -810,10 +837,35 @@ function frameAt(ms){
  return{index:items.length-1,local:0};
 }
 
+function getActiveLyricIndex(videoTime){
+ if(!$('lyricsToggle').checked||!lyricsWords.length)return -1;
+ const songTime=videoTime-Math.max(0,Number($('audioOffset').value)||0);
+ if(songTime<0)return -1;
+ let idx=-1;
+ for(let i=0;i<lyricsWords.length;i++){if(lyricsWords[i].time<=songTime)idx=i;else break;}
+ if(idx<0)return -1;
+ const w=lyricsWords[idx];return songTime<=Number(w.end||w.time+.65)?idx:-1;
+}
+function playLyricZoomSound(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!lyricSoundContext)lyricSoundContext=new AC();
+  const ac=lyricSoundContext;if(ac.state==='suspended')ac.resume();
+  const now=ac.currentTime,osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();
+  osc.type='sine';osc.frequency.setValueAtTime(980,now);osc.frequency.exponentialRampToValueAtTime(180,now+.16);
+  filter.type='lowpass';filter.frequency.setValueAtTime(2600,now);filter.frequency.exponentialRampToValueAtTime(650,now+.17);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.12,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+.19);
+  osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start(now);osc.stop(now+.2);
+ }catch(e){console.warn('Lyrics zoom sound:',e);}
+}
+
 function playLoop(now){
  if(!playing)return;
  let total=totalDuration(),elapsed=Math.min(total,now-playStart),pos=frameAt(elapsed),it=items[pos.index];
  currentVideoTime=elapsed/1000;
+ const activeLyric=getActiveLyricIndex(currentVideoTime);
+ if(activeLyric>=0&&activeLyric!==lastPreviewLyricIndex)playLyricZoomSound();
+ lastPreviewLyricIndex=activeLyric;
  selected=pos.index;
  if(it.kind==='video'){
   let p=it.preset||activePreset||{speed:1};
@@ -830,7 +882,7 @@ function playLoop(now){
 
 $('play').onclick=()=>{
  if(!items.length)return status('Upload media first.');
- $('pause').click();playing=true;playStart=performance.now();currentVideoTime=0;
+ $('pause').click();playing=true;playStart=performance.now();currentVideoTime=0;lastPreviewLyricIndex=-1;
  if(audioEl){
   const cropStart=Math.max(0,Number($('audioStart').value)||0);
   const cropEnd=Math.min(audioDuration||audioEl.duration,Number($('audioEnd').value)||audioEl.duration);
@@ -975,7 +1027,7 @@ $('export').onclick=async()=>{
     }
 
     audioStartAt=Math.max(0,Number($('audioOffset').value)||0);
-    // Add a short zoom/whoosh sound exactly when each timed lyric word appears.
+    // Add the same short zoom/whoosh cue to the cropped music at every lyric word timestamp.
     addLyricsZoomSounds(audioBuffer);
 
    }finally{
