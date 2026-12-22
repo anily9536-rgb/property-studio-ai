@@ -550,7 +550,7 @@ $('makeLyrics').onclick=async()=>{
    const raw=[];
    for(let k=0;k<chunks.length;k++){
     const chunk=chunks[k];
-    let word=String(chunk.text||'').replace(/\\s+/g,' ').trim();
+    let word=String(chunk.text||'').replace(/\s+/g,' ').trim();
     const ts=chunk.timestamp||chunk.timestamps||[];
     let a=Number(ts[0]),b=Number(ts[1]);
     if(!Number.isFinite(a)||a<0)continue;
@@ -559,10 +559,10 @@ $('makeLyrics').onclick=async()=>{
      const nextStart=Number(next[0]);
      b=Number.isFinite(nextStart)&&nextStart>a?nextStart:Math.min(totalDuration,a+.55);
     }
-    const devanagari=(word.match(/[\\u0900-\\u097F]/g)||[]).length;
+    const devanagari=(word.match(/[\u0900-\u097F]/g)||[]).length;
     const latin=(word.match(/[A-Za-z]/g)||[]).length;
     if(!word||!devanagari||latin>devanagari)continue;
-    word=word.replace(/[A-Za-z]+/g,'').replace(/\\s+/g,' ').trim();
+    word=word.replace(/[A-Za-z]+/g,'').replace(/\s+/g,' ').trim();
     if(!word)continue;
     a=Math.max(0,Math.min(totalDuration,a));
     b=Math.max(a+.06,Math.min(totalDuration,b));
