@@ -76,6 +76,21 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
   <div id="audioCropInfo" class="tiny">Audio crop select करें।</div>
 </div>
 
+<div id="lyricsPanel" style="margin-top:12px;padding:12px;border:1px solid #293653;border-radius:12px">
+ <h3>Song Lyrics — Fire Motion Text</h3>
+ <label style="display:flex;align-items:center;gap:8px;color:#f4f7ff;font-size:14px">
+  <input id="lyricsToggle" type="checkbox" style="width:auto"> Lyrics Animation ON / OFF
+ </label>
+ <div class="row">
+  <button id="makeLyrics" type="button">🎤 Generate Lyrics from Song</button>
+  <button id="clearLyrics" type="button">Clear Lyrics</button>
+ </div>
+ <p id="lyricsStatus" class="tiny">Audio select karo, phir Generate Lyrics dabao.</p>
+ <label for="lyricsText">Lyrics — Time | Word (seconds)</label>
+ <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | Welcome&#10;0.60 | to&#10;1.00 | Ahmedabad"></textarea>
+ <p class="tiny">पहली बार speech model इंटरनेट से download होगा और फोन की memory लगेगी। गाने के lyrics गलत या approximate हो सकते हैं; timing और शब्द नीचे edit कर सकते हो।</p>
+</div>
+
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
 </section>
 
@@ -193,6 +208,7 @@ const speeds=[.4,.5,.6,.7,.8,.9,1];
 
 
 let photoItems=[],videoItems=[],studio='photo',items=photoItems,selected=0,presets=[],activePreset=null,raf=0,playing=false,playStart=0,audioEl=null,audioUrl=null,audioDuration=0;
+let lyricsWords=[],currentVideoTime=0,whisperPipeline=null,audioPlayTimer=null;
 
 const canvas=$('stage'),ctx=canvas.getContext('2d');
 
@@ -329,6 +345,10 @@ $('audio').onchange=async e=>{
  audioEl=null;
  audioUrl=null;
  audioDuration=0;
+ lyricsWords=[];
+ $('lyricsText').value='';
+ $('lyricsToggle').checked=false;
+ $('lyricsStatus').textContent='Naya audio select hua. Lyrics generate kar sakte ho.';
 
  const file=e.target.files[0];
  if(!file)return;
@@ -402,12 +422,147 @@ $('previewAudio').onclick=()=>{
 };
 
 $('stopAudio').onclick=()=>{
+ if(audioPlayTimer){clearTimeout(audioPlayTimer);audioPlayTimer=null;}
  if(audioEl){
   audioEl.pause();
   audioEl.ontimeupdate=null;
  }
 };
 
+function parseLyricsEditor(){
+ const rows=$('lyricsText').value.split(/\r?\n/);
+ const parsed=[];
+ for(const row of rows){
+  const m=row.match(/^\s*(\d+(?:\.\d+)?)\s*[|,;\t-]\s*(.+?)\s*$/);
+  if(!m)continue;
+  const time=Number(m[1]),word=m[2].trim();
+  if(Number.isFinite(time)&&word)parsed.push({time,word});
+ }
+ parsed.sort((a,b)=>a.time-b.time);
+ lyricsWords=parsed;
+ return parsed;
+}
+
+$('lyricsText').addEventListener('input',()=>{
+ parseLyricsEditor();
+ if(!lyricsWords.length)$('lyricsStatus').textContent='Format: 0.00 | word — har line mein ek timestamp aur word.';
+ else $('lyricsStatus').textContent=lyricsWords.length+' timed lyric entries ready.';
+ draw(0,items[selected]);
+});
+$('lyricsToggle').onchange=()=>{
+ if($('lyricsToggle').checked&&!lyricsWords.length)parseLyricsEditor();
+ $('lyricsStatus').textContent=$('lyricsToggle').checked?(lyricsWords.length+' lyric entries · Fire animation ON'):'Fire lyric animation OFF';
+ draw(0,items[selected]);
+};
+$('clearLyrics').onclick=()=>{
+ lyricsWords=[];$('lyricsText').value='';$('lyricsToggle').checked=false;
+ $('lyricsStatus').textContent='Lyrics cleared.';draw(0,items[selected]);
+};
+
+$('makeLyrics').onclick=async()=>{
+ if(!audioUrl||!audioEl)return status('Pehle Music / Audio select karo.');
+ const btn=$('makeLyrics'),old=btn.textContent;
+ btn.disabled=true;
+ try{
+  $('lyricsStatus').textContent='Audio decode ho raha hai…';
+  const response=await fetch(audioUrl);
+  if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
+  const bytes=await response.arrayBuffer();
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('Is browser mein AudioContext supported nahi hai.');
+  const decodeContext=new AC();
+  let decoded;
+  try{decoded=await decodeContext.decodeAudioData(bytes);}finally{}
+  const cropStart=Math.max(0,Number($('audioStart').value)||0);
+  const cropEnd=Math.min(decoded.duration,Number($('audioEnd').value)||decoded.duration);
+  if(cropEnd<=cropStart)throw Error('Audio crop range sahi select karo.');
+  const sampleRate=16000,count=Math.max(1,Math.floor((cropEnd-cropStart)*sampleRate));
+  const mono=new Float32Array(count);
+  const sourceStart=cropStart*decoded.sampleRate;
+  for(let i=0;i<count;i++){
+   const at=sourceStart+i*decoded.sampleRate/sampleRate;
+   const lo=Math.floor(at),hi=Math.min(decoded.length-1,lo+1),mix=at-lo;
+   let value=0;
+   for(let ch=0;ch<decoded.numberOfChannels;ch++){
+    const data=decoded.getChannelData(ch);
+    value+=(data[lo]||0)*(1-mix)+(data[hi]||0)*mix;
+   }
+   mono[i]=value/decoded.numberOfChannels;
+  }
+  await decodeContext.close().catch(()=>{});
+  $('lyricsStatus').textContent='AI speech model load ho raha hai. Pehli baar download mein time lag sakta hai…';
+  if(!whisperPipeline){
+   const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+   env.allowLocalModels=false;env.useBrowserCache=true;
+   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
+  }
+  $('lyricsStatus').textContent='Song sun kar words aur timing nikali ja rahi hai…';
+  const langMap={hi:'hindi',en:'english',gu:'gujarati'};
+  const result=await whisperPipeline(mono,{sampling_rate:sampleRate,language:langMap[$('lang').value]||'hindi',task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
+  const entries=[];
+  const chunks=Array.isArray(result?.chunks)?result.chunks:[];
+  if(chunks.length){
+   for(const chunk of chunks){
+    const words=String(chunk.text||'').trim().split(/\s+/).filter(Boolean);
+    if(!words.length)continue;
+    const ts=chunk.timestamp||chunk.timestamps||[];
+    const a=Number.isFinite(ts[0])?Math.max(0,ts[0]):0;
+    const b=Number.isFinite(ts[1])?Math.max(a+.25,ts[1]):Math.min(cropEnd-cropStart,a+words.length*.45);
+    words.forEach((word,i)=>entries.push({time:a+(b-a)*(i/Math.max(1,words.length)),word}));
+   }
+  }else{
+   const words=String(result?.text||'').trim().split(/\s+/).filter(Boolean);
+   words.forEach((word,i)=>entries.push({time:(cropEnd-cropStart)*i/Math.max(1,words.length),word}));
+  }
+  if(!entries.length)throw Error('Lyrics detect nahi hue. Song clear rakho ya lyrics manually type karo.');
+  entries.sort((a,b)=>a.time-b.time);
+  lyricsWords=entries;
+  $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.word).join('\n');
+  $('lyricsToggle').checked=true;
+  $('lyricsStatus').textContent=entries.length+' lyric words ready. Song ke words/timing check karke edit kar sakte ho.';
+  draw(0,items[selected]);
+ }catch(err){
+  console.error('Lyrics transcription error:',err);
+  $('lyricsStatus').textContent='Lyrics error: '+(err.message||'Transcription failed')+'. Manual lyrics bhi add kar sakte ho.';
+ }finally{
+  btn.disabled=false;btn.textContent=old;
+ }
+};
+
+function drawLyricsOverlay(){
+ if(!$('lyricsToggle').checked)return;
+ if(!lyricsWords.length)parseLyricsEditor();
+ if(!lyricsWords.length)return;
+ const songTime=currentVideoTime-(Number($('audioOffset').value)||0);
+ if(songTime<0)return;
+ let index=-1;
+ for(let i=0;i<lyricsWords.length;i++){if(lyricsWords[i].time<=songTime)index=i;else break;}
+ if(index<0)return;
+ const item=lyricsWords[index],next=lyricsWords[index+1];
+ const hold=next?Math.max(.28,Math.min(1.15,next.time-item.time)):.9;
+ const age=songTime-item.time;if(age>hold)return;
+ const W=canvas.width,H=canvas.height,fade=Math.min(1,age/.10,(hold-age)/.16),pulse=.5+.5*Math.sin(currentVideoTime*13);
+ const text=String(item.word||'').trim();if(!text)return;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ const fontSize=Math.max(25,Math.min(W*.105,W*.82/Math.max(4,text.length*.58)));
+ ctx.font='italic 900 '+fontSize+'px cursive';
+ ctx.globalAlpha=Math.max(0,Math.min(1,fade));
+ ctx.lineJoin='round';ctx.lineWidth=Math.max(4,W*.012);ctx.strokeStyle='#260700';ctx.shadowColor='#ff3b08';ctx.shadowBlur=W*(.035+.018*pulse);ctx.strokeText(text,W/2,H*.79,W*.9);
+ const grad=ctx.createLinearGradient(0,H*.75,0,H*.84);
+ grad.addColorStop(0,'#fffbd0');grad.addColorStop(.32,'#ffe45a');grad.addColorStop(.66,'#ff7a16');grad.addColorStop(1,'#e51b08');
+ ctx.fillStyle=grad;ctx.shadowColor='#ff7a18';ctx.shadowBlur=W*(.045+.025*pulse);ctx.fillText(text,W/2,H*.79,W*.9);
+ ctx.shadowBlur=0;
+ // Animated ember streaks around the active word.
+ for(let k=0;k<5;k++){
+  const phase=(currentVideoTime*1.8+k*.21)%1;
+  const x=W/2+(phase-.5)*W*.72;
+  const y=H*.79+Math.sin(currentVideoTime*7+k*2)*H*.012+(k%2?1:-1)*H*.035;
+  ctx.globalAlpha=Math.max(0,fade*(1-phase)*.8);
+  ctx.strokeStyle=k%2?'#ffd76a':'#ff4b12';ctx.lineWidth=Math.max(2,W*.004);
+  ctx.beginPath();ctx.moveTo(x-W*.025,y+H*.006);ctx.quadraticCurveTo(x,y-H*.012,x+W*.035,y-H*.002);ctx.stroke();
+ }
+ ctx.restore();
+}
 
 function timeline(){
  let el=$('timeline');el.innerHTML='';
@@ -560,6 +715,7 @@ function drawText(t,it){
 }
 
 function draw(t=0,it=items[selected]){
+ currentVideoTime=0;
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!it){ctx.fillStyle='#dbeafe';ctx.font='42px system-ui';ctx.textAlign='center';ctx.fillText('Upload photos or video',canvas.width/2,canvas.height/2);return}
  drawAsset(it,t);drawText(t,it);
@@ -589,6 +745,7 @@ function renderFrame(index,localSec,list=items){
   if(/glitch|rgb|vhs/.test(name)){ctx.save();ctx.globalAlpha=.18*(1-q);ctx.fillStyle='#ff234e';ctx.fillRect(W*.025,0,W,H);ctx.fillStyle='#18dfff';ctx.fillRect(-W*.02,H*.03,W,H);ctx.restore()}
  }else drawAsset(it,localSec);
  drawText(localSec,it);
+ drawLyricsOverlay();
 }
 
 function getVideoRate(it,localSec){
@@ -621,6 +778,7 @@ function frameAt(ms){
 function playLoop(now){
  if(!playing)return;
  let total=totalDuration(),elapsed=Math.min(total,now-playStart),pos=frameAt(elapsed),it=items[pos.index];
+ currentVideoTime=elapsed/1000;
  selected=pos.index;
  if(it.kind==='video'){
   let p=it.preset||activePreset||{speed:1};
@@ -637,12 +795,22 @@ function playLoop(now){
 
 $('play').onclick=()=>{
  if(!items.length)return status('Upload media first.');
- $('pause').click();playing=true;playStart=performance.now();
- if(audioEl){audioEl.currentTime=0;audioEl.play().catch(()=>{})}
+ $('pause').click();playing=true;playStart=performance.now();currentVideoTime=0;
+ if(audioEl){
+  const cropStart=Math.max(0,Number($('audioStart').value)||0);
+  const cropEnd=Math.min(audioDuration||audioEl.duration,Number($('audioEnd').value)||audioEl.duration);
+  const offset=Math.max(0,Number($('audioOffset').value)||0);
+  audioEl.currentTime=cropStart;
+  audioEl.ontimeupdate=()=>{if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.currentTime=cropStart;}};
+  const startAudio=()=>{if(playing&&audioEl)audioEl.play().catch(()=>{});};
+  if(offset>0)audioPlayTimer=setTimeout(()=>{audioPlayTimer=null;startAudio();},offset*1000);
+  else startAudio();
+ }
  raf=requestAnimationFrame(playLoop);
 };
 $('pause').onclick=()=>{
  playing=false;cancelAnimationFrame(raf);
+ if(audioPlayTimer){clearTimeout(audioPlayTimer);audioPlayTimer=null;}
  if(audioEl)audioEl.pause();
  items.forEach(x=>{if(x.kind==='video')x.el.pause()});
 };
@@ -882,6 +1050,7 @@ $('export').onclick=async()=>{
     }
    }
 
+   currentVideoTime=elapsed;
    renderFrame(idx,local,clips);
 
    await videoSource.add(
