@@ -482,134 +482,198 @@ $('clearLyrics').onclick=()=>{
  $('lyricsStatus').textContent='Lyrics cleared.';draw(0,items[selected]);
 };
 
+
 $('makeLyrics').onclick=async()=>{
- if(!audioUrl||!audioEl)return status('Pehle Music / Audio select karo.');
- if(Number($('audioEnd').value)<=Number($('audioStart').value))return status('Lyrics ke liye valid Audio Start aur Audio End crop select karo.');
- const btn=$('makeLyrics'),old=btn.textContent;
+ if(!audioUrl||!audioEl){
+  return status('Pehle Music / Audio select karo.');
+ }
+
+ const btn=$('makeLyrics');
+ const old=btn.textContent;
  btn.disabled=true;
  lyricsWords=[];
  $('lyricsText').value='';
  $('lyricsToggle').checked=false;
- let decodeContext=null,decoded=null,bytes=null,mono=null;
+
  try{
   const cropStart=Math.max(0,Number($('audioStart').value)||0);
-  const cropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
-  if(cropEnd<=cropStart)throw Error('Audio crop range sahi select karo.');
-  $('lyricsStatus').textContent='छोटा multilingual AI model load हो रहा है। पहली बार डाउनलोड में समय लग सकता है…';
-  if(!whisperPipeline){
-   const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-   env.allowLocalModels=false;env.useBrowserCache=true;
-   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
+  const cropEnd=Math.min(
+   audioDuration||Number($('audioEnd').value)||0,
+   Number($('audioEnd').value)||audioDuration||0
+  );
+
+  if(cropEnd<=cropStart){
+   throw Error('Audio crop range sahi select karo.');
   }
-  $('lyricsStatus').textContent='Audio crop decode ho raha hai…';
-  const response=await fetch(audioUrl);
-  if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
-  bytes=await response.arrayBuffer();
-  const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)throw Error('Is browser mein AudioContext supported nahi hai.');
-  decodeContext=new AC();
-  decoded=await decodeContext.decodeAudioData(bytes);
-  bytes=null;
-  const actualStart=Math.min(cropStart,decoded.duration);
-  const actualEnd=Math.min(cropEnd,decoded.duration);
-  if(actualEnd<=actualStart)throw Error('Audio crop range sahi select karo.');
-  await decodeContext.close().catch(()=>{});decodeContext=null;
-  const sampleRate=16000,chunkSeconds=20,chunkOverlap=1,chunkStep=chunkSeconds-chunkOverlap;
-  const totalDuration=actualEnd-actualStart;
-  const totalSamples=Math.max(1,Math.floor(totalDuration*sampleRate));
-  $('lyricsStatus').textContent='ऑडियो को छोटे हिस्सों में तैयार किया जा रहा है…';
-  mono=new Float32Array(totalSamples);
-  const sourceStart=actualStart*decoded.sampleRate;
-  for(let n=0;n<totalSamples;n++){
-   const at=sourceStart+n*decoded.sampleRate/sampleRate;
-   const lo=Math.min(decoded.length-1,Math.floor(at));
-   const hi=Math.min(decoded.length-1,lo+1),mix=at-lo;
-   let value=0;
-   for(let ch=0;ch<decoded.numberOfChannels;ch++){
-    const channel=decoded.getChannelData(ch);
-    value+=(channel[lo]||0)*(1-mix)+(channel[hi]||0)*mix;
-   }
-   mono[n]=value/decoded.numberOfChannels;
+
+  $('lyricsStatus').textContent='ElevenLabs se secure connection ban raha hai…';
+
+  // Server se single-use token
+  const tokenRes=await fetch('/api/scribe-token',{
+   method:'POST'
+  });
+
+  const tokenData=await tokenRes.json().catch(()=>({}));
+
+  if(!tokenRes.ok||!tokenData.token){
+   throw Error(tokenData.error||'ElevenLabs secure token nahi mila.');
   }
-  decoded=null;
-  const totalWindows=Math.max(1,Math.ceil(Math.max(0,totalDuration-chunkSeconds)/chunkStep)+1);
-  $('lyricsStatus').textContent='हिंदी पहचान शुरू हो रही है… कुल '+totalWindows+' हिस्से।';
-  audioEl.pause();audioEl.ontimeupdate=null;audioEl.currentTime=cropStart;
+
+  // Selected audio file read
+  $('lyricsStatus').textContent='Audio file ElevenLabs ko bheji ja rahi hai…';
+
+  const audioRes=await fetch(audioUrl);
+  if(!audioRes.ok){
+   throw Error('Selected audio file read nahi ho payi.');
+  }
+
+  const audioBlob=await audioRes.blob();
+
+  if(!audioBlob.size){
+   throw Error('Audio file empty hai.');
+  }
+
+  // Original audio upload; result mein sirf selected crop ke words rakhenge
+  const ext={
+   'audio/mpeg':'mp3',
+   'audio/mp3':'mp3',
+   'audio/wav':'wav',
+   'audio/x-wav':'wav',
+   'audio/mp4':'m4a',
+   'audio/aac':'aac',
+   'audio/ogg':'ogg',
+   'audio/webm':'webm',
+   'audio/flac':'flac'
+  }[audioBlob.type]||'mp3';
+
+  const form=new FormData();
+  form.append('file',audioBlob,'audio-upload.'+ext);
+  form.append('model_id','scribe_v3');
+  form.append('language_code','hin');
+  form.append('secondary_language_codes','eng');
+  form.append('timestamps_granularity','word');
+  form.append('tag_audio_events','false');
+  form.append('diarize','false');
+
+  // Crop preview play
+  audioEl.pause();
+  audioEl.ontimeupdate=null;
+  audioEl.currentTime=cropStart;
+
   audioEl.ontimeupdate=()=>{
-   if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.pause();audioEl.ontimeupdate=null;}
-  };
-  const transcriptionPromise=(async()=>{
-   const raw=[];
-   for(let part=0;part<totalWindows;part++){
-    const offset=part*chunkStep;
-    const endSample=Math.min(mono.length,Math.floor((offset+chunkSeconds)*sampleRate));
-    const segment=mono.subarray(Math.floor(offset*sampleRate),endSample);
-    $('lyricsStatus').textContent='हिंदी पहचान: हिस्सा '+(part+1)+' / '+totalWindows+' चल रहा है…';
-    await new Promise(resolve=>setTimeout(resolve,120));
-    const result=await whisperPipeline(segment,{
-     sampling_rate:sampleRate,task:'transcribe',language:'hindi',
-     return_timestamps:'word'
-    });
-    const chunks=Array.isArray(result?.chunks)?result.chunks:[];
-    for(let k=0;k<chunks.length;k++){
-     const chunk=chunks[k];
-     let word=String(chunk.text||'').replace(/\s+/g,' ').trim();
-     const ts=chunk.timestamp||chunk.timestamps||[];
-     let a=Number(ts[0]),b=Number(ts[1]);
-     if(!Number.isFinite(a)||a<0)continue;
-     if(!Number.isFinite(b)||b<=a){
-      const next=chunks[k+1]?.timestamp||chunks[k+1]?.timestamps||[];
-      const nextStart=Number(next[0]);
-      b=Number.isFinite(nextStart)&&nextStart>a?nextStart:Math.min(segment.length/sampleRate,a+.55);
-     }
-     // Accept Hindi in Devanagari OR Roman letters; never strip Roman Hindi words.
-     word=word.replace(/[^\p{L}\p{M}'’\-]+/gu,' ').replace(/\s+/g,' ').trim();
-     if(!word||!/[\p{L}]/u.test(word))continue;
-     a=Math.max(0,Math.min(totalDuration,a+offset));
-     b=Math.max(a+.06,Math.min(totalDuration,b+offset));
-     if(b>a)raw.push({time:a,end:b,word});
-    }
+   if(audioEl&&audioEl.currentTime>=cropEnd){
+    audioEl.pause();
+    audioEl.ontimeupdate=null;
    }
-   mono=null;
-   return raw;
-  })();
-  const playbackPromise=audioEl.play();
-  if(playbackPromise&&typeof playbackPromise.catch==='function')playbackPromise.catch(err=>console.warn('Audio preview playback could not start:',err));
-  const raw=await transcriptionPromise;
-  if(!raw.length)throw Error('इस ऑडियो में साफ़ हिंदी शब्द पहचान में नहीं आए। साफ़ vocals वाला crop चुनकर फिर कोशिश करें।');
-  raw.sort((a,b)=>a.time-b.time);
-  // Adjacent overlapping chunks can repeat a word; remove only close duplicates.
-  const deduped=[];
-  const normalizeWord=value=>String(value||'').toLocaleLowerCase().replace(/[^\p{L}\p{M}]/gu,'');
-     for(const item of raw){
-   const previous=deduped[deduped.length-1];
-   if(previous&&normalizeWord(previous.word)===normalizeWord(item.word)&&Math.abs(previous.time-item.time)<0.9)continue;
-   deduped.push(item);
+  };
+
+  const playAttempt=audioEl.play();
+  if(playAttempt&&typeof playAttempt.catch==='function'){
+   playAttempt.catch(err=>console.warn('Audio preview:',err));
   }
+
+  $('lyricsStatus').textContent='AI Hindi lyrics aur word timing process kar raha hai…';
+
+  const transcribeRes=await fetch(
+   'https://api.elevenlabs.io/v1/speech-to-text?token='+
+   encodeURIComponent(tokenData.token),
+   {
+    method:'POST',
+    body:form
+   }
+  );
+
+  const result=await transcribeRes.json().catch(()=>({}));
+
+  if(!transcribeRes.ok){
+   const detail=result.detail;
+   const message=
+    typeof detail==='string'?detail:
+    detail?.message||result.error||'ElevenLabs transcription error';
+   throw Error(message);
+  }
+
+  const words=Array.isArray(result.words)?result.words:[];
+  if(!words.length){
+   throw Error('AI ko is audio mein words nahi mile. Clear vocals wala crop try karo.');
+  }
+
+  // Crop ke andar ke words aur unki exact returned timestamps
   const entries=[];
-  for(let n=0;n<deduped.length;n++){
-   const item=deduped[n],next=deduped[n+1];
-   let finish=item.end;
-   if(next&&finish>next.time)finish=next.time;
-   if(finish<=item.time)finish=item.time+.08;
-   entries.push({time:item.time,end:finish,word:item.word});
+
+  for(const item of words){
+   if(item.type&&item.type!=='word')continue;
+
+   const word=String(item.text||'').replace(/\s+/g,' ').trim();
+   const start=Number(item.start);
+   const end=Number(item.end);
+
+   if(!word||!Number.isFinite(start)||!Number.isFinite(end))continue;
+   if(end<=cropStart||start>=cropEnd||end<=start)continue;
+
+   const a=Math.max(cropStart,start)-cropStart;
+   const b=Math.min(cropEnd,end)-cropStart;
+
+   if(b<=a)continue;
+
+   entries.push({
+    time:a,
+    end:b,
+    word:word
+   });
   }
-  decoded=null;bytes=null;
+
+  entries.sort((a,b)=>a.time-b.time);
+
+  if(!entries.length){
+   throw Error('Selected crop mein usable word timestamps nahi mile.');
+  }
+
+  // Overlapping word timings ko correct order mein rakho
+  for(let i=0;i<entries.length;i++){
+   const next=entries[i+1];
+   if(next&&entries[i].end>next.time){
+    entries[i].end=next.time;
+   }
+   if(entries[i].end<=entries[i].time){
+    entries[i].end=entries[i].time+0.08;
+   }
+  }
+
   lyricsWords=entries;
-  $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
+
+  $('lyricsText').value=entries.map(x=>
+   x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word
+  ).join('\n');
+
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' शब्द मिले। हिंदी पहचान पूरी हुई। ऑडियो के '+totalWindows+' overlapping हिस्से process हुए। गाने की आवाज़ के कारण कुछ शब्द गलत हो सकते हैं; नीचे edit कर सकते हैं।';
+
+  const confidence=Number(result.language_probability);
+  const confidenceText=Number.isFinite(confidence)
+   ?' | Language confidence: '+Math.round(confidence*100)+'%'
+   :'';
+
+  $('lyricsStatus').textContent=
+   entries.length+' word timings mile. Hindi transcription complete.'+
+   confidenceText+
+   ' गाने के vocals के कारण कुछ शब्द गलत हो सकते हैं; नीचे edit कर सकते हो।';
+
   draw(0,items[selected]);
+
  }catch(err){
-  if(audioEl){audioEl.pause();audioEl.ontimeupdate=null;}
-  console.error('Lyrics transcription error:',err);
-  $('lyricsStatus').textContent='Lyrics error: '+(err.message||'Transcription failed')+'. Chhota crop aur vocals-clear audio try karo.';
+  console.error('ElevenLabs lyrics error:',err);
+  $('lyricsStatus').textContent=
+   'Lyrics error: '+(err.message||'Transcription failed');
  }finally{
-  decoded=null;bytes=null;mono=null;
-  if(decodeContext)await decodeContext.close().catch(()=>{});
-  btn.disabled=false;btn.textContent=old;
+  if(audioEl){
+   audioEl.pause();
+   audioEl.ontimeupdate=null;
+  }
+  btn.disabled=false;
+  btn.textContent=old;
  }
 };
+
 function drawLyricsOverlay(){
  if(!$('lyricsToggle').checked)return;
  if(!lyricsWords.length)parseLyricsEditor();
