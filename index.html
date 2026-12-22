@@ -95,7 +95,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
  <p id="lyricsStatus" class="tiny">Audio select karo, phir Generate Lyrics dabao.</p>
  <label for="lyricsText">Lyrics — Start Time | End Time | Word (cropped audio seconds)</label>
  <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | 0.45 | Welcome&#10;0.46 | 0.80 | to&#10;0.81 | 1.30 | Ahmedabad"></textarea>
- <p class="tiny">बटन दबाते ही चुना हुआ crop play होगा। Whisper Small Hindi model उसी crop से सीधे हिंदी शब्द और उपलब्ध word timestamps निकालेगा। पहली बार बड़ा AI model डाउनलोड होगा। गाने के vocals/music के कारण 100% सही पहचान की गारंटी नहीं है; गलत शब्दों को नीचे edit कर सकते हैं।</p>
+ <p class="tiny">बटन दबाते ही चुना हुआ crop play होगा। Whisper Base Hindi model उसी crop से सीधे हिंदी शब्द और उपलब्ध word timestamps निकालेगा। पहली बार बड़ा AI model डाउनलोड होगा। गाने के vocals/music के कारण 100% सही पहचान की गारंटी नहीं है; गलत शब्दों को नीचे edit कर सकते हैं।</p>
 </div>
 
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
@@ -500,7 +500,7 @@ $('makeLyrics').onclick=async()=>{
    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    env.allowLocalModels=false;env.useBrowserCache=true;
    // Whisper Base q8 reduces memory pressure on Android compared with Whisper Small.
-   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-small',{dtype:'q8',device:'wasm'});
+   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-base',{dtype:'q8',device:'wasm'});
   }
   $('lyricsStatus').textContent='Audio crop decode ho raha hai…';
   const response=await fetch(audioUrl);
@@ -540,10 +540,16 @@ $('makeLyrics').onclick=async()=>{
    if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.pause();audioEl.ontimeupdate=null;}
   };
   const transcriptionPromise=(async()=>{
-   $('lyricsStatus').textContent='Poora crop ek recognition request mein process ho raha hai…';
+   $('lyricsStatus').textContent='Hindi AI recognition shuru ho rahi hai…';
+   await new Promise(resolve=>setTimeout(resolve,80));
+   let completedWindows=0;
    const result=await whisperPipeline(mono,{
     sampling_rate:sampleRate,task:'transcribe',language:'hindi',
-    return_timestamps:'word',chunk_length_s:chunkSeconds,stride_length_s:strideSeconds
+    return_timestamps:'word',chunk_length_s:chunkSeconds,stride_length_s:strideSeconds,
+    chunk_callback:()=>{
+     completedWindows++;
+     $('lyricsStatus').textContent='Hindi AI recognition chal rahi hai… audio window '+completedWindows+' process hui.';
+    }
    });
    mono=null;
    const chunks=Array.isArray(result?.chunks)?result.chunks:[];
