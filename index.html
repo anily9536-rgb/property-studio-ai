@@ -863,8 +863,35 @@ $('remove').onclick=()=>{
 };
 ['title','price','location','feature','phone','details','placement','textcolor','red','green','blue','vfx'].forEach(id=>$ (id).addEventListener('input',()=>draw(0,items[selected])));
 
+
+function addLyricsZoomSounds(buffer){
+ if(!buffer||!$('lyricsToggle').checked)return;
+ const words=parseLyricsEditor();
+ if(!words.length)return;
+ const rate=buffer.sampleRate,channels=buffer.numberOfChannels;
+ const duration=.22,total=buffer.length;
+ for(const entry of words){
+  const start=Math.max(0,Math.floor(entry.time*rate));
+  if(start>=total)continue;
+  const count=Math.min(Math.floor(duration*rate),total-start);
+  for(let i=0;i<count;i++){
+   const t=i/rate,progress=i/Math.max(1,count-1);
+   const envelope=Math.pow(1-progress,2.2);
+   const freq=1050-760*progress;
+   const tone=Math.sin(2*Math.PI*freq*t);
+   const noise=(Math.random()*2-1)*.22;
+   const sample=(tone*.72+noise)*envelope*.19;
+   for(let ch=0;ch<channels;ch++){
+    const data=buffer.getChannelData(ch);
+    data[start+i]=Math.max(-1,Math.min(1,data[start+i]+sample));
+   }
+  }
+ }
+}
+
 $('export').onclick=async()=>{
  if(!items.length)return status('Upload media first.');
+ if($('lyricsToggle').checked)parseLyricsEditor();
 
  const btn=$('export');
  const old=btn.textContent;
@@ -948,6 +975,8 @@ $('export').onclick=async()=>{
     }
 
     audioStartAt=Math.max(0,Number($('audioOffset').value)||0);
+    // Add a short zoom/whoosh sound exactly when each timed lyric word appears.
+    addLyricsZoomSounds(audioBuffer);
 
    }finally{
     await decodeContext.close().catch(()=>{});
