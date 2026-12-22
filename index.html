@@ -490,112 +490,115 @@ $('makeLyrics').onclick=async()=>{
  if(Number($('audioEnd').value)<=Number($('audioStart').value))return status('Lyrics ke liye valid Audio Start aur Audio End crop select karo.');
  const btn=$('makeLyrics'),old=btn.textContent;
  btn.disabled=true;
- let decodeContext=null;
+ let decodeContext=null,decoded=null,bytes=null;
  try{
   const cropStart=Math.max(0,Number($('audioStart').value)||0);
   const cropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
   if(cropEnd<=cropStart)throw Error('Audio crop range sahi select karo.');
-  // Prepare the complete selected crop and AI model FIRST. Do not start song playback yet.
-  // Playback and transcription are launched together below so neither starts late.
-  $('lyricsStatus').textContent='Selected crop aur AI model taiyar kiya ja raha hai. Audio abhi start nahi hoga…';
-  const response=await fetch(audioUrl);
-  if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
-  const bytes=await response.arrayBuffer();
-  const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)throw Error('Is browser mein AudioContext supported nahi hai.');
-  decodeContext=new AC();
-  const decoded=await decodeContext.decodeAudioData(bytes);
-  const actualStart=Math.min(cropStart,decoded.duration);
-  const actualEnd=Math.min(cropEnd,decoded.duration);
-  if(actualEnd<=actualStart)throw Error('Audio crop range sahi select karo.');
-  // Resample only the selected crop to 16 kHz mono for Whisper.
-  const sampleRate=16000,count=Math.max(1,Math.floor((actualEnd-actualStart)*sampleRate));
-  const mono=new Float32Array(count),sourceStart=actualStart*decoded.sampleRate;
-  for(let i=0;i<count;i++){
-   const at=sourceStart+i*decoded.sampleRate/sampleRate;
-   const lo=Math.min(decoded.length-1,Math.floor(at));
-   const hi=Math.min(decoded.length-1,lo+1),mix=at-lo;
-   let value=0;
-   for(let ch=0;ch<decoded.numberOfChannels;ch++){
-    const data=decoded.getChannelData(ch);
-    value+=(data[lo]||0)*(1-mix)+(data[hi]||0)*mix;
-   }
-   mono[i]=value/decoded.numberOfChannels;
-  }
-  await decodeContext.close().catch(()=>{});decodeContext=null;
-  $('lyricsStatus').textContent='Behtar Hindi recognition model download/load ho raha hai. Pehli baar zyada samay aur internet lag sakta hai…';
+  $('lyricsStatus').textContent='Low-memory Hindi AI model load ho raha hai. Pehli baar internet aur samay lagega…';
   if(!whisperPipeline){
    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
    env.allowLocalModels=false;env.useBrowserCache=true;
-   // Small multilingual model is more capable than Whisper Tiny for Hindi.
-   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-small',{dtype:'q8',device:'wasm'});
+   // Whisper Base q8 reduces memory pressure on Android compared with Whisper Small.
+   whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-base',{dtype:'q8',device:'wasm'});
   }
-  $('lyricsStatus').textContent='Ready! Song playback aur AI audio recognition ek saath start ho rahe hain…';
-  // Set exact crop start and stop boundary only after decoding + model loading are complete.
-  audioEl.pause();audioEl.ontimeupdate=null;
-  audioEl.currentTime=cropStart;
+  $('lyricsStatus').textContent='Audio crop decode ho raha hai…';
+  const response=await fetch(audioUrl);
+  if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
+  bytes=await response.arrayBuffer();
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('Is browser mein AudioContext supported nahi hai.');
+  decodeContext=new AC();
+  decoded=await decodeContext.decodeAudioData(bytes);
+  bytes=null;
+  const actualStart=Math.min(cropStart,decoded.duration);
+  const actualEnd=Math.min(cropEnd,decoded.duration);
+  if(actualEnd<=actualStart)throw Error('Audio crop range sahi select karo.');
+  await decodeContext.close().catch(()=>{});decodeContext=null;
+  const sampleRate=16000,segmentSeconds=12,strideSeconds=2;
+  const totalDuration=actualEnd-actualStart;
+  const segmentCount=Math.ceil(totalDuration/segmentSeconds);
+  $('lyricsStatus').textContent='Ready! Song playback aur AI recognition ek saath start ho rahe hain…';
+  audioEl.pause();audioEl.ontimeupdate=null;audioEl.currentTime=cropStart;
   audioEl.ontimeupdate=()=>{
    if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.pause();audioEl.ontimeupdate=null;}
   };
-  const transcriptionOptions={
-   sampling_rate:sampleRate,
-   task:'transcribe',
-   language:'hindi',
-   return_timestamps:'word',
-   chunk_length_s:20,
-   stride_length_s:5
-  };
-  // Start model inference and the same selected song crop in the same event-loop turn.
-  const transcriptionPromise=whisperPipeline(mono,transcriptionOptions);
-  const playbackPromise=audioEl.play();
-  if(playbackPromise&&typeof playbackPromise.catch==='function')playbackPromise.catch(err=>{
-   console.warn('Audio preview playback could not start:',err);
-  });
-  const result=await transcriptionPromise;
-  const chunks=Array.isArray(result?.chunks)?result.chunks:[];
-  const raw=[];
-  for(let i=0;i<chunks.length;i++){
-   const chunk=chunks[i];
-   let word=String(chunk.text||'').replace(/\s+/g,' ').trim();
-   const ts=chunk.timestamp||chunk.timestamps||[];
-   let a=Number(ts[0]),b=Number(ts[1]);
-   if(!Number.isFinite(a)||a<0)continue;
-   if(!Number.isFinite(b)||b<=a){
-    const next=chunks[i+1]?.timestamp||chunks[i+1]?.timestamps||[];
-    const nextStart=Number(next[0]);
-    b=Number.isFinite(nextStart)&&nextStart>a?nextStart:Math.min(actualEnd-actualStart,a+.55);
+  const transcriptionPromise=(async()=>{
+   const raw=[];
+   for(let part=0;part<segmentCount;part++){
+    const segmentStart=part*segmentSeconds;
+    const segmentEnd=Math.min(totalDuration,segmentStart+segmentSeconds);
+    const count=Math.max(1,Math.floor((segmentEnd-segmentStart)*sampleRate));
+    let mono=new Float32Array(count);
+    const sourceStart=(actualStart+segmentStart)*decoded.sampleRate;
+    for(let n=0;n<count;n++){
+     const at=sourceStart+n*decoded.sampleRate/sampleRate;
+     const lo=Math.min(decoded.length-1,Math.floor(at));
+     const hi=Math.min(decoded.length-1,lo+1),mix=at-lo;
+     let value=0;
+     for(let ch=0;ch<decoded.numberOfChannels;ch++){
+      const channel=decoded.getChannelData(ch);
+      value+=(channel[lo]||0)*(1-mix)+(channel[hi]||0)*mix;
+     }
+     mono[n]=value/decoded.numberOfChannels;
+    }
+    $('lyricsStatus').textContent='Hindi lyrics process ho rahe hain… '+(part+1)+' / '+segmentCount+' audio parts';
+    const result=await whisperPipeline(mono,{
+     sampling_rate:sampleRate,task:'transcribe',language:'hindi',
+     return_timestamps:'word',chunk_length_s:12,stride_length_s:strideSeconds
+    });
+    mono=null;
+    const chunks=Array.isArray(result?.chunks)?result.chunks:[];
+    for(let k=0;k<chunks.length;k++){
+     const chunk=chunks[k];
+     let word=String(chunk.text||'').replace(/\s+/g,' ').trim();
+     const ts=chunk.timestamp||chunk.timestamps||[];
+     let a=Number(ts[0]),b=Number(ts[1]);
+     if(!Number.isFinite(a)||a<0)continue;
+     if(!Number.isFinite(b)||b<=a){
+      const next=chunks[k+1]?.timestamp||chunks[k+1]?.timestamps||[];
+      const nextStart=Number(next[0]);
+      b=Number.isFinite(nextStart)&&nextStart>a?nextStart:Math.min(segmentEnd-segmentStart,a+.55);
+     }
+     const devanagari=(word.match(/[\u0900-\u097F]/g)||[]).length;
+     const latin=(word.match(/[A-Za-z]/g)||[]).length;
+     if(!word||!devanagari||latin>devanagari)continue;
+     word=word.replace(/[A-Za-z]+/g,'').replace(/\s+/g,' ').trim();
+     if(!word)continue;
+     a=Math.max(0,Math.min(segmentEnd-segmentStart,a))+segmentStart;
+     b=Math.max(a-segmentStart+.06,Math.min(segmentEnd-segmentStart,b))+segmentStart;
+     raw.push({time:a,end:b,word});
+    }
+    await new Promise(resolve=>setTimeout(resolve,0));
    }
-   // Hindi-only output guard: reject Latin alphabet noise such as "j k m l".
-   const devanagari=(word.match(/[\u0900-\u097F]/g)||[]).length;
-   const latin=(word.match(/[A-Za-z]/g)||[]).length;
-   if(!word||!devanagari||latin>devanagari)continue;
-   word=word.replace(/[A-Za-z]+/g,'').replace(/\s+/g,' ').trim();
-   if(!word)continue;
-   a=Math.max(0,Math.min(actualEnd-actualStart,a));
-   b=Math.max(a+.06,Math.min(actualEnd-actualStart,b));
-   raw.push({time:a,end:b,word});
-  }
-  if(!raw.length)throw Error('Is crop mein bharosemand Hindi shabd nahi mile. Music kam/vocals clear wala crop select karke dobara try karo. Galat letters ko lyrics mein nahi dala gaya.');
+   return raw;
+  })();
+  const playbackPromise=audioEl.play();
+  if(playbackPromise&&typeof playbackPromise.catch==='function')playbackPromise.catch(err=>console.warn('Audio preview playback could not start:',err));
+  const raw=await transcriptionPromise;
+  if(!raw.length)throw Error('Is crop mein bharosemand Hindi shabd nahi mile. Vocals-clear crop select karke dobara try karo.');
   raw.sort((a,b)=>a.time-b.time);
   const entries=[];
-  for(let i=0;i<raw.length;i++){
-   const item=raw[i],next=raw[i+1];
+  for(let n=0;n<raw.length;n++){
+   const item=raw[n],next=raw[n+1];
    let finish=item.end;
    if(next&&finish>next.time)finish=next.time;
-   if(finish<=item.time)finish=Math.min(actualEnd-actualStart,item.time+.08);
+   if(finish<=item.time)finish=item.time+.08;
    entries.push({time:item.time,end:finish,word:item.word});
   }
+  decoded=null;bytes=null;
   lyricsWords=entries;
   $('lyricsLanguage').value='hi';
   $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' Hindi word entries mili. Timing model ke audio word-timestamps se hai; gaane ke vocals/music ke kaaran kuch shabd ab bhi galat ho sakte hain—preview mein check kar lena.';
+  $('lyricsStatus').textContent=entries.length+' Hindi word entries mili. Audio chhote parts mein process hua, isse phone ki memory ka load kam hoga. Singing ke kaaran kuch shabd phir bhi galat ho sakte hain.';
   draw(0,items[selected]);
  }catch(err){
   if(audioEl){audioEl.pause();audioEl.ontimeupdate=null;}
   console.error('Lyrics transcription error:',err);
-  $('lyricsStatus').textContent='Lyrics error: '+(err.message||'Transcription failed')+'. Crop ko vocals-clear rakho aur dobara try karo.';
+  $('lyricsStatus').textContent='Lyrics error: '+(err.message||'Transcription failed')+'. Chhota crop aur vocals-clear audio try karo.';
  }finally{
+  decoded=null;bytes=null;
   if(decodeContext)await decodeContext.close().catch(()=>{});
   btn.disabled=false;btn.textContent=old;
  }
