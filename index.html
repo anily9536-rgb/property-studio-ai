@@ -711,6 +711,7 @@ $('makeLyrics').onclick=async()=>{
 };
 
 
+
 function drawLyricsOverlay(){
  if(!$('lyricsToggle').checked)return;
  if(!lyricsWords.length)parseLyricsEditor();
@@ -721,7 +722,6 @@ function drawLyricsOverlay(){
  const cropDuration=Math.max(0,cropEnd-cropStart);
  const offset=Math.max(0,Number($('audioOffset').value)||0);
  const songTime=currentVideoTime-offset;
-
  if(songTime<0||songTime>cropDuration)return;
 
  let index=-1;
@@ -743,27 +743,27 @@ function drawLyricsOverlay(){
  if(age>hold)return;
 
  const W=canvas.width,H=canvas.height;
- const fade=Math.max(0,Math.min(1,age/.07,(hold-age)/.10));
- const pulse=.5+.5*Math.sin(currentVideoTime*13);
+ const rawFade=Math.max(0,Math.min(1,age/.12,(hold-age)/.16));
+ const fade=rawFade*rawFade*(3-2*rawFade);
+ const pulse=.5+.5*Math.sin(currentVideoTime*10);
  const text=String(item.word||'').trim();
  if(!text)return;
 
- // Detect dominant colour from the current video frame.
- let hue=35,saturation=95,lightness=58;
+ // Sample current video colours and brightness.
+ let hue=35,saturation=90,brightness=90;
  try{
-  const image=ctx.getImageData(0,0,W,H).data;
+  const pixels=ctx.getImageData(0,0,W,H).data;
   let r=0,g=0,b=0,count=0;
 
   for(let gy=1;gy<=5;gy++){
    for(let gx=1;gx<=7;gx++){
     const x=Math.floor(W*gx/8);
     const y=Math.floor(H*(.12+gy*.105));
-    const pos=(y*W+x)*4;
-    const cr=image[pos],cg=image[pos+1],cb=image[pos+2];
-    const max=Math.max(cr,cg,cb),min=Math.min(cr,cg,cb);
-    const sat=max?((max-min)/max):0;
-
-    if(max>45&&max<248&&sat>.16){
+    const p=(y*W+x)*4;
+    const cr=pixels[p],cg=pixels[p+1],cb=pixels[p+2];
+    const mx=Math.max(cr,cg,cb);
+    const mn=Math.min(cr,cg,cb);
+    if(mx>25&&mx<250){
      r+=cr;g+=cg;b+=cb;count++;
     }
    }
@@ -771,8 +771,8 @@ function drawLyricsOverlay(){
 
   if(count){
    r/=count;g/=count;b/=count;
-   const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-   const d=mx-mn;
+   brightness=.299*r+.587*g+.114*b;
+   const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
    let h=0;
    if(d){
     if(mx===r)h=60*(((g-b)/d)%6);
@@ -780,113 +780,134 @@ function drawLyricsOverlay(){
     else h=60*((r-g)/d+4);
    }
    hue=(h+360)%360;
-   saturation=Math.max(72,Math.min(100,Math.round(d/(mx||1)*100)));
-   lightness=58;
+   saturation=Math.max(65,Math.min(100,Math.round(d/(mx||1)*100)));
   }
- }catch(e){
-  // Keep the default neon colour if frame sampling is unavailable.
- }
+ }catch(e){}
 
- const neon=`hsl(${hue},${saturation}%,${lightness}%)`;
- const bright=`hsl(${hue},100%,88%)`;
- const deep=`hsl(${hue},100%,35%)`;
+ // Opposite text contrast for dark and bright scenes.
+ const darkScene=brightness<145;
+ const neon=darkScene
+  ?`hsl(${hue},100%,68%)`
+  :`hsl(${hue},85%,23%)`;
+ const bright=darkScene
+  ?`hsl(${hue},100%,94%)`
+  :`hsl(${hue},75%,13%)`;
+ const deep=darkScene
+  ?`hsl(${hue},100%,48%)`
+  :`hsl(${hue},90%,8%)`;
 
  ctx.save();
  ctx.textAlign='center';
  ctx.textBaseline='middle';
  ctx.globalAlpha=fade;
 
- const fontSize=Math.max(25,Math.min(W*.105,W*.82/Math.max(4,text.length*.58)));
+ // Slightly larger, smoother typography.
+ const fontSize=Math.max(27,Math.min(
+  W*.116,W*.86/Math.max(4,text.length*.56)
+ ));
  ctx.font='italic 900 '+fontSize+'px cursive';
+ ctx.lineJoin='round';
+ ctx.lineCap='round';
 
  const metrics=ctx.measureText(text);
- const textWidth=Math.min(W*.88,metrics.width);
+ const textWidth=Math.min(W*.9,metrics.width);
  const left=W/2-textWidth/2;
  const right=W/2+textWidth/2;
  const cy=H*.74;
 
- // Dynamic light rays coming out from the letters.
+ // Stronger animated light rays.
  ctx.save();
  ctx.globalCompositeOperation='screen';
- ctx.globalAlpha=fade*(.22+.22*pulse);
+ ctx.globalAlpha=fade*(.38+.30*pulse);
  ctx.strokeStyle=neon;
- ctx.lineWidth=Math.max(2,W*.0025);
+ ctx.lineWidth=Math.max(3,W*.0035);
+ ctx.shadowColor=neon;
+ ctx.shadowBlur=W*.035;
 
- for(let k=0;k<20;k++){
-  const phase=(k/20)*Math.PI*2+currentVideoTime*.7;
-  const inner=textWidth*.22;
-  const outer=textWidth*(.42+.16*Math.sin(currentVideoTime*2+k));
-  const x1=W/2+Math.cos(phase)*inner;
-  const y1=cy+Math.sin(phase)*fontSize*.65;
-  const x2=W/2+Math.cos(phase)*outer;
-  const y2=cy+Math.sin(phase)*outer*.55;
-
+ for(let k=0;k<28;k++){
+  const phase=k/28*Math.PI*2+currentVideoTime*.65;
+  const inner=textWidth*.24;
+  const outer=textWidth*(.48+.18*Math.sin(currentVideoTime*2+k));
   ctx.beginPath();
-  ctx.moveTo(x1,y1);
-  ctx.lineTo(x2,y2);
+  ctx.moveTo(
+   W/2+Math.cos(phase)*inner,
+   cy+Math.sin(phase)*fontSize*.55
+  );
+  ctx.lineTo(
+   W/2+Math.cos(phase)*outer,
+   cy+Math.sin(phase)*outer*.55
+  );
   ctx.stroke();
  }
  ctx.restore();
 
- // Wide coloured glow behind the word.
+ // Large soft outer glow.
  ctx.save();
  ctx.globalCompositeOperation='screen';
  ctx.font='italic 900 '+fontSize+'px cursive';
  ctx.textAlign='center';
  ctx.shadowColor=neon;
- ctx.shadowBlur=W*(.09+.035*pulse);
+ ctx.shadowBlur=W*(.16+.055*pulse);
  ctx.fillStyle=neon;
- ctx.fillText(text,W/2,cy,W*.9);
+ ctx.fillText(text,W/2,cy,W*.92);
 
- ctx.shadowBlur=W*.055;
  ctx.shadowColor=bright;
- ctx.fillText(text,W/2,cy,W*.9);
+ ctx.shadowBlur=W*.095;
+ ctx.fillText(text,W/2,cy,W*.92);
  ctx.restore();
 
- // Dark outline for readability.
- ctx.lineJoin='round';
- ctx.lineWidth=Math.max(4,W*.012);
- ctx.strokeStyle='#080916';
- ctx.shadowBlur=0;
- ctx.strokeText(text,W/2,cy,W*.9);
+ // Contrast outline.
+ ctx.lineWidth=Math.max(3,W*.009);
+ ctx.strokeStyle=darkScene?'#101020':'#ffffff';
+ ctx.shadowColor=neon;
+ ctx.shadowBlur=W*.025;
+ ctx.strokeText(text,W/2,cy,W*.92);
 
- // Bright white core with dynamic neon edges.
- const grad=ctx.createLinearGradient(left,cy-fontSize/2,right,cy+fontSize/2);
- grad.addColorStop(0,bright);
- grad.addColorStop(.45,'#ffffff');
- grad.addColorStop(.72,neon);
- grad.addColorStop(1,deep);
+ // Opposite colour core.
+ const grad=ctx.createLinearGradient(
+  left,cy-fontSize/2,right,cy+fontSize/2
+ );
+ if(darkScene){
+  grad.addColorStop(0,'#ffffff');
+  grad.addColorStop(.35,bright);
+  grad.addColorStop(.72,neon);
+  grad.addColorStop(1,deep);
+ }else{
+  grad.addColorStop(0,bright);
+  grad.addColorStop(.5,deep);
+  grad.addColorStop(1,neon);
+ }
 
  ctx.fillStyle=grad;
  ctx.shadowColor=neon;
- ctx.shadowBlur=W*(.045+.025*pulse);
- ctx.fillText(text,W/2,cy,W*.9);
+ ctx.shadowBlur=W*(.09+.045*pulse);
+ ctx.fillText(text,W/2,cy,W*.92);
 
- // Fine bright edge.
- ctx.shadowColor=bright;
- ctx.shadowBlur=W*.018;
- ctx.lineWidth=Math.max(1.5,W*.002);
+ // Smooth bright/dark edge.
+ ctx.shadowBlur=W*.025;
+ ctx.lineWidth=Math.max(1.5,W*.0025);
  ctx.strokeStyle=bright;
- ctx.strokeText(text,W/2,cy,W*.9);
+ ctx.strokeText(text,W/2,cy,W*.92);
 
- // Small moving light streaks.
+ // Moving light streaks.
  ctx.shadowBlur=0;
- for(let k=0;k<8;k++){
-  const phase=(currentVideoTime*1.1+k*.137)%1;
+ ctx.globalAlpha=fade;
+ for(let k=0;k<10;k++){
+  const phase=(currentVideoTime*1.1+k*.1)%1;
   const x=left+phase*textWidth;
-  const y=cy+Math.sin(currentVideoTime*5+k)*fontSize*.45;
-
-  ctx.globalAlpha=fade*(1-phase)*.8;
+  const y=cy+Math.sin(currentVideoTime*5+k)*fontSize*.42;
+  ctx.globalAlpha=fade*(1-phase)*.9;
   ctx.strokeStyle=bright;
-  ctx.lineWidth=Math.max(2,W*.003);
+  ctx.lineWidth=Math.max(2,W*.0035);
   ctx.beginPath();
-  ctx.moveTo(x-W*.018,y+fontSize*.12);
-  ctx.lineTo(x+W*.018,y-fontSize*.12);
+  ctx.moveTo(x-W*.022,y+fontSize*.14);
+  ctx.lineTo(x+W*.022,y-fontSize*.14);
   ctx.stroke();
  }
 
  ctx.restore();
 }
+
 function timeline(){
  let el=$('timeline');el.innerHTML='';
  if(items.length){
