@@ -81,14 +81,21 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
  <label style="display:flex;align-items:center;gap:8px;color:#f4f7ff;font-size:14px">
   <input id="lyricsToggle" type="checkbox" style="width:auto"> Lyrics Animation ON / OFF
  </label>
+ <label for="lyricsLanguage">Lyrics Language — गाने की भाषा</label>
+ <select id="lyricsLanguage" style="width:100%">
+  <option value="auto">Auto Detect — खुद पहचानो</option>
+  <option value="hi">हिंदी</option>
+  <option value="en">English</option>
+  <option value="gu">ગુજરાતી</option>
+ </select>
  <div class="row">
-  <button id="makeLyrics" type="button">🎤 Generate Lyrics from Song</button>
+  <button id="makeLyrics" type="button">🎤 Generate Lyrics from Cropped Audio</button>
   <button id="clearLyrics" type="button">Clear Lyrics</button>
  </div>
  <p id="lyricsStatus" class="tiny">Audio select karo, phir Generate Lyrics dabao.</p>
- <label for="lyricsText">Lyrics — Time | Word (seconds)</label>
- <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | Welcome&#10;0.60 | to&#10;1.00 | Ahmedabad"></textarea>
- <p class="tiny">पहली बार speech model इंटरनेट से download होगा और फोन की memory लगेगी। गाने के lyrics गलत या approximate हो सकते हैं; timing और शब्द नीचे edit कर सकते हो।</p>
+ <label for="lyricsText">Lyrics — Start Time | End Time | Word (cropped audio seconds)</label>
+ <textarea id="lyricsText" rows="7" style="width:100%" placeholder="0.00 | 0.45 | Welcome&#10;0.46 | 0.80 | to&#10;0.81 | 1.30 | Ahmedabad"></textarea>
+ <p class="tiny">केवल Audio Start और Audio End के बीच का cropped audio process होगा। पहली बार AI model इंटरनेट से download होगा। Singing में शब्द गलत हो सकते हैं; timing नीचे edit कर सकते हो।</p>
 </div>
 
 <div class="status" id="status">Photos/videos upload करें, फिर preset चुनें।</div>
@@ -389,6 +396,7 @@ $('audioStart').oninput=()=>{
   );
  }
  updateAudioCropLabels();
+ invalidateCropLyrics();
 };
 
 $('audioEnd').oninput=()=>{
@@ -399,7 +407,17 @@ $('audioEnd').oninput=()=>{
   );
  }
  updateAudioCropLabels();
+ invalidateCropLyrics();
 };
+
+function invalidateCropLyrics(){
+ if(lyricsWords.length||$('lyricsText').value.trim()){
+  lyricsWords=[];
+  $('lyricsText').value='';
+  $('lyricsToggle').checked=false;
+  $('lyricsStatus').textContent='Audio crop badla hai. Ab naye selected crop ke lyrics generate karo.';
+ }
+}
 
 $('audioOffset').oninput=updateAudioCropLabels;
 
@@ -433,10 +451,14 @@ function parseLyricsEditor(){
  const rows=$('lyricsText').value.split(/\r?\n/);
  const parsed=[];
  for(const row of rows){
-  const m=row.match(/^\s*(\d+(?:\.\d+)?)\s*[|,;\t-]\s*(.+?)\s*$/);
-  if(!m)continue;
-  const time=Number(m[1]),word=m[2].trim();
-  if(Number.isFinite(time)&&word)parsed.push({time,word});
+  const parts=row.split(/[|,;\t]/).map(x=>x.trim());
+  if(parts.length>=3){
+   const time=Number(parts[0]),end=Number(parts[1]),word=parts.slice(2).join(' | ').trim();
+   if(Number.isFinite(time)&&Number.isFinite(end)&&end>time&&word)parsed.push({time,end,word});
+  }else{
+   const m=row.match(/^\s*(\d+(?:\.\d+)?)\s*[|,;\t-]\s*(.+?)\s*$/);
+   if(m){const time=Number(m[1]),word=m[2].trim();if(Number.isFinite(time)&&word)parsed.push({time,word});}
+  }
  }
  parsed.sort((a,b)=>a.time-b.time);
  lyricsWords=parsed;
@@ -461,6 +483,7 @@ $('clearLyrics').onclick=()=>{
 
 $('makeLyrics').onclick=async()=>{
  if(!audioUrl||!audioEl)return status('Pehle Music / Audio select karo.');
+ if(Number($('audioEnd').value)<=Number($('audioStart').value))return status('Lyrics ke liye valid Audio Start aur Audio End crop select karo.');
  const btn=$('makeLyrics'),old=btn.textContent;
  btn.disabled=true;
  try{
@@ -496,30 +519,36 @@ $('makeLyrics').onclick=async()=>{
    env.allowLocalModels=false;env.useBrowserCache=true;
    whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',device:'wasm'});
   }
-  $('lyricsStatus').textContent='Song sun kar words aur timing nikali ja rahi hai…';
-  const langMap={hi:'hindi',en:'english',gu:'gujarati'};
-  const result=await whisperPipeline(mono,{sampling_rate:sampleRate,language:langMap[$('lang').value]||'hindi',task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
+  $('lyricsStatus').textContent='Cropped song ko sun kar word-level timing nikali ja rahi hai…';
+  const langMap={hi:'hindi',en:'english',gu:'gujarian'};
+  const selectedLanguage=$('lyricsLanguage').value;
+  const options={sampling_rate:sampleRate,task:'transcribe',return_timestamps:'word',chunk_length_s:30,stride_length_s:5};
+  if(selectedLanguage!=='auto')options.language=langMap[selectedLanguage];
+  const result=await whisperPipeline(mono,options);
   const entries=[];
   const chunks=Array.isArray(result?.chunks)?result.chunks:[];
-  if(chunks.length){
-   for(const chunk of chunks){
-    const words=String(chunk.text||'').trim().split(/\s+/).filter(Boolean);
-    if(!words.length)continue;
-    const ts=chunk.timestamp||chunk.timestamps||[];
-    const a=Number.isFinite(ts[0])?Math.max(0,ts[0]):0;
-    const b=Number.isFinite(ts[1])?Math.max(a+.25,ts[1]):Math.min(cropEnd-cropStart,a+words.length*.45);
-    words.forEach((word,i)=>entries.push({time:a+(b-a)*(i/Math.max(1,words.length)),word}));
-   }
-  }else{
-   const words=String(result?.text||'').trim().split(/\s+/).filter(Boolean);
-   words.forEach((word,i)=>entries.push({time:(cropEnd-cropStart)*i/Math.max(1,words.length),word}));
+  for(const chunk of chunks){
+   const word=String(chunk.text||'').trim();
+   const ts=chunk.timestamp||chunk.timestamps||[];
+   const a=Number(ts[0]),b=Number(ts[1]);
+   if(!word||!Number.isFinite(a)||!Number.isFinite(b)||b<=a)continue;
+   entries.push({time:Math.max(0,a),end:Math.min(cropEnd-cropStart,b),word});
+  }
+  if(!entries.length){
+   throw Error('Is model se word-level timestamps nahi mile. Isliye galat timing banane ke bajay lyrics generate nahi kiye. Dusra clear audio ya manual timing try karo.');
+  }
+  entries.sort((a,b)=>a.time-b.time);
+  // Remove overlapping/invalid timestamps while keeping model-provided word boundaries.
+  for(let i=0;i<entries.length;i++){
+   const next=entries[i+1];
+   if(next&&entries[i].end>next.time)entries[i].end=next.time;
   }
   if(!entries.length)throw Error('Lyrics detect nahi hue. Song clear rakho ya lyrics manually type karo.');
   entries.sort((a,b)=>a.time-b.time);
   lyricsWords=entries;
-  $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.word).join('\n');
+  $('lyricsText').value=entries.map(x=>x.time.toFixed(2)+' | '+x.end.toFixed(2)+' | '+x.word).join('\n');
   $('lyricsToggle').checked=true;
-  $('lyricsStatus').textContent=entries.length+' lyric words ready. Song ke words/timing check karke edit kar sakte ho.';
+  $('lyricsStatus').textContent=entries.length+' word-timed entries ready — sirf selected crop. Song ke words/timing check karke edit kar sakte ho.';
   draw(0,items[selected]);
  }catch(err){
   console.error('Lyrics transcription error:',err);
@@ -533,30 +562,36 @@ function drawLyricsOverlay(){
  if(!$('lyricsToggle').checked)return;
  if(!lyricsWords.length)parseLyricsEditor();
  if(!lyricsWords.length)return;
- const songTime=currentVideoTime-(Number($('audioOffset').value)||0);
- if(songTime<0)return;
+ const cropStart=Math.max(0,Number($('audioStart').value)||0);
+ const cropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
+ const cropDuration=Math.max(0,cropEnd-cropStart);
+ const offset=Math.max(0,Number($('audioOffset').value)||0);
+ const songTime=currentVideoTime-offset;
+ if(songTime<0||songTime>cropDuration)return;
  let index=-1;
  for(let i=0;i<lyricsWords.length;i++){if(lyricsWords[i].time<=songTime)index=i;else break;}
  if(index<0)return;
  const item=lyricsWords[index],next=lyricsWords[index+1];
- const hold=next?Math.max(.28,Math.min(1.15,next.time-item.time)):.9;
+ const modelEnd=Number(item.end);
+ const naturalEnd=Number.isFinite(modelEnd)&&modelEnd>item.time?modelEnd:(next?next.time:item.time+.75);
+ const hold=Math.max(.12,Math.min(naturalEnd-item.time,next?next.time-item.time:naturalEnd-item.time));
  const age=songTime-item.time;if(age>hold)return;
- const W=canvas.width,H=canvas.height,fade=Math.min(1,age/.10,(hold-age)/.16),pulse=.5+.5*Math.sin(currentVideoTime*13);
+ const W=canvas.width,H=canvas.height,fade=Math.max(0,Math.min(1,age/.07,(hold-age)/.10)),pulse=.5+.5*Math.sin(currentVideoTime*13);
  const text=String(item.word||'').trim();if(!text)return;
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
  const fontSize=Math.max(25,Math.min(W*.105,W*.82/Math.max(4,text.length*.58)));
  ctx.font='italic 900 '+fontSize+'px cursive';
  ctx.globalAlpha=Math.max(0,Math.min(1,fade));
- ctx.lineJoin='round';ctx.lineWidth=Math.max(4,W*.012);ctx.strokeStyle='#260700';ctx.shadowColor='#ff3b08';ctx.shadowBlur=W*(.035+.018*pulse);ctx.strokeText(text,W/2,H*.79,W*.9);
+ ctx.lineJoin='round';ctx.lineWidth=Math.max(4,W*.012);ctx.strokeStyle='#260700';ctx.shadowColor='#ff3b08';ctx.shadowBlur=W*(.035+.018*pulse);ctx.strokeText(text,W/2,H*.74,W*.9);
  const grad=ctx.createLinearGradient(0,H*.75,0,H*.84);
  grad.addColorStop(0,'#fffbd0');grad.addColorStop(.32,'#ffe45a');grad.addColorStop(.66,'#ff7a16');grad.addColorStop(1,'#e51b08');
- ctx.fillStyle=grad;ctx.shadowColor='#ff7a18';ctx.shadowBlur=W*(.045+.025*pulse);ctx.fillText(text,W/2,H*.79,W*.9);
+ ctx.fillStyle=grad;ctx.shadowColor='#ff7a18';ctx.shadowBlur=W*(.045+.025*pulse);ctx.fillText(text,W/2,H*.74,W*.9);
  ctx.shadowBlur=0;
  // Animated ember streaks around the active word.
  for(let k=0;k<5;k++){
   const phase=(currentVideoTime*1.8+k*.21)%1;
   const x=W/2+(phase-.5)*W*.72;
-  const y=H*.79+Math.sin(currentVideoTime*7+k*2)*H*.012+(k%2?1:-1)*H*.035;
+  const y=H*.74+Math.sin(currentVideoTime*7+k*2)*H*.012+(k%2?1:-1)*H*.035;
   ctx.globalAlpha=Math.max(0,fade*(1-phase)*.8);
   ctx.strokeStyle=k%2?'#ffd76a':'#ff4b12';ctx.lineWidth=Math.max(2,W*.004);
   ctx.beginPath();ctx.moveTo(x-W*.025,y+H*.006);ctx.quadraticCurveTo(x,y-H*.012,x+W*.035,y-H*.002);ctx.stroke();
