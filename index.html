@@ -581,6 +581,7 @@ $('makeLyrics').onclick=async()=>{
   // Adjacent overlapping chunks can repeat a word; remove only close duplicates.
   const deduped=[];
   const normalizeWord=value=>String(value||'').toLocaleLowerCase().replace(/[^\p{L}\p{M}]/gu,'');
+     for(const item of raw){
    const previous=deduped[deduped.length-1];
    if(previous&&normalizeWord(previous.word)===normalizeWord(item.word)&&Math.abs(previous.time-item.time)<0.9)continue;
    deduped.push(item);
