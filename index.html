@@ -495,13 +495,9 @@ $('makeLyrics').onclick=async()=>{
   const cropStart=Math.max(0,Number($('audioStart').value)||0);
   const cropEnd=Math.min(audioDuration||Number($('audioEnd').value)||0,Number($('audioEnd').value)||audioDuration||0);
   if(cropEnd<=cropStart)throw Error('Audio crop range sahi select karo.');
-  // Play exactly the selected crop for the user while the same source bytes are analysed.
-  audioEl.pause();audioEl.ontimeupdate=null;audioEl.currentTime=cropStart;
-  audioEl.ontimeupdate=()=>{
-   if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.pause();audioEl.ontimeupdate=null;}
-  };
-  audioEl.play().catch(()=>{});
-  $('lyricsStatus').textContent='Selected crop play ho raha hai. Audio ko Hindi speech model se analyse kiya ja raha hai…';
+  // Prepare the complete selected crop and AI model FIRST. Do not start song playback yet.
+  // Playback and transcription are launched together below so neither starts late.
+  $('lyricsStatus').textContent='Selected crop aur AI model taiyar kiya ja raha hai. Audio abhi start nahi hoga…';
   const response=await fetch(audioUrl);
   if(!response.ok)throw Error('Selected audio file read nahi ho payi.');
   const bytes=await response.arrayBuffer();
@@ -534,16 +530,28 @@ $('makeLyrics').onclick=async()=>{
    // Small multilingual model is more capable than Whisper Tiny for Hindi.
    whisperPipeline=await pipeline('automatic-speech-recognition','Xenova/whisper-small',{dtype:'q8',device:'wasm'});
   }
-  $('lyricsStatus').textContent='Gaane ke Hindi shabd aur unke audio timestamps nikale ja rahe hain…';
-  // Direct Hindi transcription: do not translate grouped phrases or invent word timings.
-  const result=await whisperPipeline(mono,{
+  $('lyricsStatus').textContent='Ready! Song playback aur AI audio recognition ek saath start ho rahe hain…';
+  // Set exact crop start and stop boundary only after decoding + model loading are complete.
+  audioEl.pause();audioEl.ontimeupdate=null;
+  audioEl.currentTime=cropStart;
+  audioEl.ontimeupdate=()=>{
+   if(audioEl&&audioEl.currentTime>=cropEnd){audioEl.pause();audioEl.ontimeupdate=null;}
+  };
+  const transcriptionOptions={
    sampling_rate:sampleRate,
    task:'transcribe',
    language:'hindi',
    return_timestamps:'word',
    chunk_length_s:20,
    stride_length_s:5
+  };
+  // Start model inference and the same selected song crop in the same event-loop turn.
+  const transcriptionPromise=whisperPipeline(mono,transcriptionOptions);
+  const playbackPromise=audioEl.play();
+  if(playbackPromise&&typeof playbackPromise.catch==='function')playbackPromise.catch(err=>{
+   console.warn('Audio preview playback could not start:',err);
   });
+  const result=await transcriptionPromise;
   const chunks=Array.isArray(result?.chunks)?result.chunks:[];
   const raw=[];
   for(let i=0;i<chunks.length;i++){
