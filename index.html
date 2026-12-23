@@ -177,7 +177,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const categories=['Property & Real Estate','Café','Restaurant','Fashion & Clothing','Automobile','Retail & Shop','Beauty & Salon','Hotel & Travel','Gym & Fitness','Education','Healthcare','Furniture & Interior','Electronics','Events & Wedding','Professional Services','Travel & Tourism','Jewellery','Real Estate Construction','Grocery & Supermarket'];
+const categories=['Property & Real Estate','Café','Restaurant','Fashion & Clothing','Automobile','Retail & Shop','Beauty & Salon','Hotel & Travel','Gym & Fitness','Education','Healthcare','Furniture & Interior','Electronics','Events & Wedding','Professional Services','Travel & Tourism','Jewellery','Real Estate Construction','Grocery & Supermarket','Other Businesses'];
 const ideas={
 'Property & Real Estate':['Luxury Estate','Modern Residence','Penthouse Reveal','Villa Showcase','Dream Home','Premium Plot','Commercial Space','Interior Story','Investment Opportunity','Architectural Tour'],
 'Café':['Coffee Ritual','Cafe Atmosphere','Latte Art','Menu Spotlight','Cozy Corner','Cafe Launch'],
@@ -222,20 +222,60 @@ categories.forEach(c=>$('business').add(new Option(c,c)));
 function status(s){$('status').textContent=s}
 
 function buildPresets(cat,mode=studio){
+ const isPhoto=mode==='photo';
+ const key=String(cat||'').toLowerCase();
+ const property=/property|real estate|construction/.test(key);
+ const wedding=/wedding|event/.test(key);
+ const cafe=/café|cafe/.test(key);
+ const restaurant=/restaurant/.test(key);
+ const food=cafe||restaurant;
+ const baseOther=!property&&!wedding&&!food;
+ const profiles={
+  property:{
+   styles:['Halo Oblique Blur Clear Reveal','Diamond Lens Zoom Hook','Camera Shake Rebound Edge','3D Zoom Pro Parallax','Smooth Ken Burns Pan Zoom','Speed Ramp Push In','Handheld Micro Shake','AI Tracking Style Zoom','Whip Pan Swish','Match Cut Object Mask','Motion Blur Pull In','Motion Blur Pull Out','White Flash Exposure Beat','Luma Fade Push','Soft Glow Halation','Golden Light Leak Dust','Film Grain Vintage LUT','3D Text Behind Subject','Architectural Detail Macro Zoom','Luxury Golden Hour Sweep'],
+   motions:['push-in','pull-out','ken-burns','3d-parallax','whip-pan','handheld-float','micro-jitter','orbit-left','orbit-right','pan-left','pan-right','dolly-zoom','focus-reveal','diagonal-drift'],
+   transitions:['Whip Pan Swish','Match Cut Object Mask','Motion Blur Pull In','Motion Blur Pull Out','White Flash Exposure Beat','Luma Fade Push','Diamond Reveal','Cross Dissolve','Push Slide'],
+   vfx:['warm-glow','glow','film-grain','lens-flare','vignette','soft-bloom']
+  },
+  wedding:{
+   styles:['Dreamy Glow Halation','Royal Golden Light Leak','Romantic Bokeh Drift','Super 8mm Film Grain','Sparkle Glitter','4K Optical Flow Slow Motion Look','Beat Synced Speed Ramp','Slow Ken Burns Romance','Luma Fade Dream','Veil Match Cut','White Shutter Flash','Soft Focus Bridal Reveal','Golden Hour Couple Glow','Emotional Slow Push In','Cinematic Film Burn'],
+   motions:['ken-burns','push-in','pull-out','3d-parallax','orbit-left','vertical-float','soft-bounce','pan-left','pan-right','focus-reveal','cinematic-hold'],
+   transitions:['Luma Fade','Veil Match Cut','White Shutter Flash','Film Burn Light Leak','Cross Dissolve','Iris Wipe','Diamond Reveal','Push Slide'],
+   vfx:['warm-glow','glow','soft-bloom','film-grain','lens-flare','vignette']
+  },
+  cafe:{
+   styles:['Warm Golden Glow Halation','Coffee Steam Smoke Overlay','Cafe Clarity HDR Look','Vintage Cafe LUT Grain','Coffee Pour Slow Motion Look','Fast To Slow Speed Ramp','Macro Coffee Push Zoom','Whip Pan Cup Reveal','Cup Cover Match Cut','Spin Rotate Plate Transition','Latte Art Bokeh','Golden Cafe Light Leak','Steam Drift Closeup'],
+   motions:['push-in','ken-burns','macro-zoom','whip-pan','orbit-left','orbit-right','handheld-float','pan-left','pull-out','focus-reveal','zoom-pulse'],
+   transitions:['Whip Pan','Cup Cover Match Cut','Spin Rotate','Motion Blur Pull In','White Flash','Luma Fade','Push Slide','Cross Dissolve'],
+   vfx:['warm-glow','glow','soft-bloom','film-grain','particles','lens-flare']
+  },
+  restaurant:{
+   styles:['Warm Food Glow Halation','Steam Smoke Food Overlay','Food Clarity Sharp HDR Look','Vintage Restaurant LUT Grain','Cheese Pull Slow Motion Look','Sauce Pour Speed Ramp','Macro Dish Push Zoom','Plate Cover Match Cut','Whip Pan Dish Reveal','Spin Rotate Plate Transition','Golden Food Light Leak','Chef Action Motion','Menu Hero Closeup'],
+   motions:['push-in','ken-burns','macro-zoom','whip-pan','orbit-left','orbit-right','handheld-float','pan-left','pull-out','focus-reveal','zoom-pulse'],
+   transitions:['Whip Pan','Plate Cover Match Cut','Spin Rotate','Motion Blur Pull In','White Flash','Luma Fade','Push Slide','Cross Dissolve'],
+   vfx:['warm-glow','glow','soft-bloom','film-grain','particles','lens-flare']
+  },
+  other:{
+   styles:['3D Zoom Parallax','Oblique Blur Lens Zoom','3D Text Behind Product','Clean Slide Motion Blur','Zoom Through Reveal','Flash Beat Cut','Before After Flash','Ken Burns Product Story','Subtle Camera Shake','Split Screen Collage Motion','Premium Product Glow','Detail Macro Push','Brand Color Sweep','Clean Studio Reveal'],
+   motions:['3d-parallax','push-in','pull-out','ken-burns','whip-pan','handheld-float','micro-jitter','pan-left','pan-right','diagonal-drift','orbit-left','focus-reveal','zoom-pulse'],
+   transitions:['Clean Slide Motion Blur','Zoom Through','Flash Beat Cut','Before After Wipe','Whip Pan Swish','Push Slide','Luma Fade','Cross Dissolve','Diamond Reveal'],
+   vfx:['vignette','warm-glow','cool-cinema','glow','soft-bloom','film-grain','chromatic']
+  }
+ };
+ const profile=property?profiles.property:wedding?profiles.wedding:cafe?profiles.cafe:restaurant?profiles.restaurant:profiles.other;
  const names=ideas[cat]||['Brand Story','Premium Showcase','New Launch','Detail Story','Cinematic Feature'];
- const isPhoto=mode==='photo',styles=isPhoto?photoStyles:videoStyles,trans=isPhoto?photoTransitions:videoTransitions;
+ const styles=profile.styles,trans=profile.transitions;
  return Array.from({length:500},(_,i)=>{
-  let style=styles[(i*17+Math.floor(i/7))%styles.length],
-  mi=(i*7+Math.floor(i/20))%motions.length,
-  ti=(i*5+Math.floor(i/9))%trans.length,
-  vi=(i*7+Math.floor(i/13))%vfxs.length,
-  xi=(i*3+Math.floor(i/11))%textMotions.length,
-  pi=(i*5+Math.floor(i/17))%palettes.length,
-  speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
-  return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode};
+  const style=styles[(i*17+Math.floor(i/7))%styles.length],
+   mi=(i*7+Math.floor(i/20))%profile.motions.length,
+   ti=(i*5+Math.floor(i/9))%trans.length,
+   vi=(i*7+Math.floor(i/13))%profile.vfx.length,
+   xi=(i*3+Math.floor(i/11))%textMotions.length,
+   pi=(i*5+Math.floor(i/17))%palettes.length,
+   speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
+  return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:profile.motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:profile.vfx[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode};
  });
 }
-
 function showPresets(){
  let q=$('search').value.toLowerCase(),el=$('presets');el.innerHTML='';
  presets.filter(p=>p.name.toLowerCase().includes(q)).forEach(p=>{
@@ -954,6 +994,7 @@ function drawAsset(it,t){
  const W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),style=String(p.style||'').toLowerCase();
  const cover=Math.max(W/iw,H/ih),fit=it.kind==='image'?cover:Math.min(W/iw,H/ih),rw=iw*fit,rh=ih*fit;
  let filter='saturate(1.08) contrast(1.04)';
+  if(/clarity|sharp|hdr/.test(style))filter='saturate(1.18) contrast(1.12) brightness(1.025)';
  if(style.includes('monochrome')||style.includes('black & white'))filter+=' grayscale(1)';
  if(style.includes('duotone'))filter+=' sepia(.45) saturate(1.5)';
  if(style.includes('blur')||style.includes('rack focus'))filter+=' blur('+Math.max(0,5*(1-m.u)).toFixed(1)+'px)';
@@ -964,13 +1005,13 @@ function drawAsset(it,t){
  try{ctx.drawImage(el,-rw/2,-rh/2,rw,rh)}catch(e){}
  ctx.restore();ctx.filter='none';
  const phase=(t/Math.max(.1,p.duration||6))*Math.PI*2,shine=((Math.sin(phase*.5)+1)*.5)*W;
- if(/sunbeam|golden hour|sheen|glint|spotlight|reflection|light sweep/.test(style)){
+ if(/sunbeam|golden hour|sheen|glint|spotlight|reflection|light sweep|golden light leak|light leak|halation/.test(style)){
   ctx.save();ctx.globalCompositeOperation='screen';
   let g=ctx.createLinearGradient(shine-W*.3,0,shine+W*.3,H);
   g.addColorStop(0,'#fff0');g.addColorStop(.5,'#fff7');g.addColorStop(1,'#fff0');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();
  }
- if(/particle|bokeh|dust|smoke|fog|volumetric/.test(style)||p.vfx==='particles'||p.vfx==='lens-flare'){
+ if(/particle|bokeh|dust|smoke|steam|fog|volumetric|sparkle|glitter/.test(style)||p.vfx==='particles'||p.vfx==='lens-flare'){
   ctx.save();ctx.globalAlpha=.22;
   for(let j=0;j<42;j++){
    let xx=((j*7919/997+Math.sin(t*.5+j)*.025)%1)*W,yy=((j*3571/991+t*(.012+(j%5)*.002))%1)*H;
@@ -1060,13 +1101,13 @@ function renderFrame(index,localSec,list=items){
    ctx.clip();
   }
   else if(/vertical|barn|split|top|bottom/.test(name)){ctx.beginPath();ctx.rect(0,0,W,H*q);ctx.rect(0,H*(1-q),W,H*q);ctx.clip()}
-  else if(/push|slide|pan|whip/.test(name)){ctx.beginPath();ctx.rect(name.includes('right')?W*(1-q):0,0,W*q,H);ctx.clip()}
-  else if(/diamond|triangle|geometric/.test(name)){ctx.beginPath();ctx.moveTo(W/2,H/2-H*q);ctx.lineTo(W/2+W*q,H/2);ctx.lineTo(W/2,H/2+H*q);ctx.lineTo(W/2-W*q,H/2);ctx.closePath();ctx.clip()}
+  else if(/push|slide|pan|whip|motion blur|zoom through/.test(name)){ctx.beginPath();ctx.rect(name.includes('right')?W*(1-q):0,0,W*q,H);ctx.clip()}
+  else if(/diamond|triangle|geometric|match cut|object mask|veil|cover/.test(name)){ctx.beginPath();ctx.moveTo(W/2,H/2-H*q);ctx.lineTo(W/2+W*q,H/2);ctx.lineTo(W/2,H/2+H*q);ctx.lineTo(W/2-W*q,H/2);ctx.closePath();ctx.clip()}
   else if(/page peel|corner fold|torn paper/.test(name)){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*q,0);ctx.lineTo(0,H*q);ctx.closePath();ctx.rect(0,0,W*q,H);ctx.clip()}
   else{ctx.globalAlpha=q}
   drawAsset(it,localSec);ctx.restore();
   if(/black/.test(name)){ctx.save();ctx.globalAlpha=Math.sin(q*Math.PI)*.55;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.restore()}
-  if(/white|flash|burn|light leak/.test(name)){ctx.save();ctx.globalAlpha=(1-q)*.3;ctx.fillStyle='#fff4d8';ctx.fillRect(0,0,W,H);ctx.restore()}
+  if(/white|flash|burn|light leak|shutter/.test(name)){ctx.save();ctx.globalAlpha=(1-q)*.3;ctx.fillStyle='#fff4d8';ctx.fillRect(0,0,W,H);ctx.restore()}
   if(/glitch|rgb|vhs/.test(name)){ctx.save();ctx.globalAlpha=.18*(1-q);ctx.fillStyle='#ff234e';ctx.fillRect(W*.025,0,W,H);ctx.fillStyle='#18dfff';ctx.fillRect(-W*.02,H*.03,W,H);ctx.restore()}
  }else drawAsset(it,localSec);
  drawText(localSec,it);
