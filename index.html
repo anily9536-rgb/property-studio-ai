@@ -118,6 +118,19 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <div class="presetlist" id="presets"></div>
 </section>
 
+<section class="panel wide" id="aiEnginePanel">
+<h3>AI Engine — Mobile On-Device Processing</h3>
+<p class="tiny">AI models are loaded only when you tap a tool. First use needs internet/model download. Processing stays on this device where supported; performance depends on phone RAM, GPU and browser.</p>
+<div class="grid2">
+ <button id="aiTrack" type="button">AI Subject Tracking चालू करें</button>
+ <button id="aiDepth" type="button">AI Depth + 3D Photo बनाएं</button>
+ <button id="aiFlow" type="button">Optical Flow Slow Motion बनाएं</button>
+ <button id="aiClear" type="button">AI Effects Reset</button>
+</div>
+<div id="aiStatus" class="status" aria-live="polite">AI Engine तैयार है — कोई AI model अभी download नहीं हुआ।</div>
+<p class="tiny">Tracking: MediaPipe object detection. Depth: Depth Anything V2 Small. Optical Flow: OpenCV Farneback motion estimation + frame warping. Heavy models may not run on every phone.</p>
+</section>
+
 <section class="panel">
 <h3>4. Details & Text Design</h3>
 <label>Business / Property title</label><input id="title" placeholder="Luxury 3 BHK Apartment">
@@ -149,7 +162,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 </section>
 
 <section class="panel">
-<h3>5. Format & Export</h3>
+<h3>6. Format & Export</h3>
 <label>Output size</label>
 <select id="size">
 <option value="reel">Reels / Shorts 9:16 — 720×1280 HD</option>
@@ -165,7 +178,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 </section>
 
 <section class="panel wide">
-<h3>6. Main Video Timeline</h3>
+<h3>7. Main Video Timeline</h3>
 <div class="timeline" id="timeline"></div>
 <div class="row" style="margin-top:8px">
 <button id="remove">Remove last media</button>
@@ -177,7 +190,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const categories=['Property & Real Estate','Café','Restaurant','Fashion & Clothing','Automobile','Retail & Shop','Beauty & Salon','Hotel & Travel','Gym & Fitness','Education','Healthcare','Furniture & Interior','Electronics','Events & Wedding','Professional Services','Travel & Tourism','Jewellery','Real Estate Construction','Grocery & Supermarket','Other Businesses'];
+const categories=['Property & Real Estate','Café','Restaurant','Fashion & Clothing','Automobile','Retail & Shop','Beauty & Salon','Hotel & Travel','Gym & Fitness','Education','Healthcare','Furniture & Interior','Electronics','Events & Wedding','Professional Services','Travel & Tourism','Jewellery','Real Estate Construction','Grocery & Supermarket'];
 const ideas={
 'Property & Real Estate':['Luxury Estate','Modern Residence','Penthouse Reveal','Villa Showcase','Dream Home','Premium Plot','Commercial Space','Interior Story','Investment Opportunity','Architectural Tour'],
 'Café':['Coffee Ritual','Cafe Atmosphere','Latte Art','Menu Spotlight','Cozy Corner','Cafe Launch'],
@@ -222,60 +235,20 @@ categories.forEach(c=>$('business').add(new Option(c,c)));
 function status(s){$('status').textContent=s}
 
 function buildPresets(cat,mode=studio){
- const isPhoto=mode==='photo';
- const key=String(cat||'').toLowerCase();
- const property=/property|real estate|construction/.test(key);
- const wedding=/wedding|event/.test(key);
- const cafe=/café|cafe/.test(key);
- const restaurant=/restaurant/.test(key);
- const food=cafe||restaurant;
- const baseOther=!property&&!wedding&&!food;
- const profiles={
-  property:{
-   styles:['Halo Oblique Blur Clear Reveal','Diamond Lens Zoom Hook','Camera Shake Rebound Edge','3D Zoom Pro Parallax','Smooth Ken Burns Pan Zoom','Speed Ramp Push In','Handheld Micro Shake','AI Tracking Style Zoom','Whip Pan Swish','Match Cut Object Mask','Motion Blur Pull In','Motion Blur Pull Out','White Flash Exposure Beat','Luma Fade Push','Soft Glow Halation','Golden Light Leak Dust','Film Grain Vintage LUT','3D Text Behind Subject','Architectural Detail Macro Zoom','Luxury Golden Hour Sweep'],
-   motions:['push-in','pull-out','ken-burns','3d-parallax','whip-pan','handheld-float','micro-jitter','orbit-left','orbit-right','pan-left','pan-right','dolly-zoom','focus-reveal','diagonal-drift'],
-   transitions:['Whip Pan Swish','Match Cut Object Mask','Motion Blur Pull In','Motion Blur Pull Out','White Flash Exposure Beat','Luma Fade Push','Diamond Reveal','Cross Dissolve','Push Slide'],
-   vfx:['warm-glow','glow','film-grain','lens-flare','vignette','soft-bloom']
-  },
-  wedding:{
-   styles:['Dreamy Glow Halation','Royal Golden Light Leak','Romantic Bokeh Drift','Super 8mm Film Grain','Sparkle Glitter','4K Optical Flow Slow Motion Look','Beat Synced Speed Ramp','Slow Ken Burns Romance','Luma Fade Dream','Veil Match Cut','White Shutter Flash','Soft Focus Bridal Reveal','Golden Hour Couple Glow','Emotional Slow Push In','Cinematic Film Burn'],
-   motions:['ken-burns','push-in','pull-out','3d-parallax','orbit-left','vertical-float','soft-bounce','pan-left','pan-right','focus-reveal','cinematic-hold'],
-   transitions:['Luma Fade','Veil Match Cut','White Shutter Flash','Film Burn Light Leak','Cross Dissolve','Iris Wipe','Diamond Reveal','Push Slide'],
-   vfx:['warm-glow','glow','soft-bloom','film-grain','lens-flare','vignette']
-  },
-  cafe:{
-   styles:['Warm Golden Glow Halation','Coffee Steam Smoke Overlay','Cafe Clarity HDR Look','Vintage Cafe LUT Grain','Coffee Pour Slow Motion Look','Fast To Slow Speed Ramp','Macro Coffee Push Zoom','Whip Pan Cup Reveal','Cup Cover Match Cut','Spin Rotate Plate Transition','Latte Art Bokeh','Golden Cafe Light Leak','Steam Drift Closeup'],
-   motions:['push-in','ken-burns','macro-zoom','whip-pan','orbit-left','orbit-right','handheld-float','pan-left','pull-out','focus-reveal','zoom-pulse'],
-   transitions:['Whip Pan','Cup Cover Match Cut','Spin Rotate','Motion Blur Pull In','White Flash','Luma Fade','Push Slide','Cross Dissolve'],
-   vfx:['warm-glow','glow','soft-bloom','film-grain','particles','lens-flare']
-  },
-  restaurant:{
-   styles:['Warm Food Glow Halation','Steam Smoke Food Overlay','Food Clarity Sharp HDR Look','Vintage Restaurant LUT Grain','Cheese Pull Slow Motion Look','Sauce Pour Speed Ramp','Macro Dish Push Zoom','Plate Cover Match Cut','Whip Pan Dish Reveal','Spin Rotate Plate Transition','Golden Food Light Leak','Chef Action Motion','Menu Hero Closeup'],
-   motions:['push-in','ken-burns','macro-zoom','whip-pan','orbit-left','orbit-right','handheld-float','pan-left','pull-out','focus-reveal','zoom-pulse'],
-   transitions:['Whip Pan','Plate Cover Match Cut','Spin Rotate','Motion Blur Pull In','White Flash','Luma Fade','Push Slide','Cross Dissolve'],
-   vfx:['warm-glow','glow','soft-bloom','film-grain','particles','lens-flare']
-  },
-  other:{
-   styles:['3D Zoom Parallax','Oblique Blur Lens Zoom','3D Text Behind Product','Clean Slide Motion Blur','Zoom Through Reveal','Flash Beat Cut','Before After Flash','Ken Burns Product Story','Subtle Camera Shake','Split Screen Collage Motion','Premium Product Glow','Detail Macro Push','Brand Color Sweep','Clean Studio Reveal'],
-   motions:['3d-parallax','push-in','pull-out','ken-burns','whip-pan','handheld-float','micro-jitter','pan-left','pan-right','diagonal-drift','orbit-left','focus-reveal','zoom-pulse'],
-   transitions:['Clean Slide Motion Blur','Zoom Through','Flash Beat Cut','Before After Wipe','Whip Pan Swish','Push Slide','Luma Fade','Cross Dissolve','Diamond Reveal'],
-   vfx:['vignette','warm-glow','cool-cinema','glow','soft-bloom','film-grain','chromatic']
-  }
- };
- const profile=property?profiles.property:wedding?profiles.wedding:cafe?profiles.cafe:restaurant?profiles.restaurant:profiles.other;
  const names=ideas[cat]||['Brand Story','Premium Showcase','New Launch','Detail Story','Cinematic Feature'];
- const styles=profile.styles,trans=profile.transitions;
+ const isPhoto=mode==='photo',styles=isPhoto?photoStyles:videoStyles,trans=isPhoto?photoTransitions:videoTransitions;
  return Array.from({length:500},(_,i)=>{
-  const style=styles[(i*17+Math.floor(i/7))%styles.length],
-   mi=(i*7+Math.floor(i/20))%profile.motions.length,
-   ti=(i*5+Math.floor(i/9))%trans.length,
-   vi=(i*7+Math.floor(i/13))%profile.vfx.length,
-   xi=(i*3+Math.floor(i/11))%textMotions.length,
-   pi=(i*5+Math.floor(i/17))%palettes.length,
-   speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
-  return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:profile.motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:profile.vfx[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode};
+  let style=styles[(i*17+Math.floor(i/7))%styles.length],
+  mi=(i*7+Math.floor(i/20))%motions.length,
+  ti=(i*5+Math.floor(i/9))%trans.length,
+  vi=(i*7+Math.floor(i/13))%vfxs.length,
+  xi=(i*3+Math.floor(i/11))%textMotions.length,
+  pi=(i*5+Math.floor(i/17))%palettes.length,
+  speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
+  return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode};
  });
 }
+
 function showPresets(){
  let q=$('search').value.toLowerCase(),el=$('presets');el.innerHTML='';
  presets.filter(p=>p.name.toLowerCase().includes(q)).forEach(p=>{
@@ -297,6 +270,76 @@ function applyPreset(p){
  timeline();showPresets();draw(0,items[0]);
  status((studio==='photo'?'Photo':'Video')+' preset '+(p.id+1)+' applied: '+p.style+' | '+p.transitionName+' | '+p.speed+'×'+((/optical flow|twixtor/i.test(p.style))?' — AI interpolation model not installed; standard browser speed processing used.':''));
 }
+
+// ---------------- Mobile AI Processing Engine ----------------
+let aiVision=null,aiDetector=null,aiDepthPipeline=null,aiCvPromise=null;
+let aiSubject=null,aiTrackLast=0,aiTrackBusy=false;
+function aiStatus(message){$('aiStatus').textContent=message;status(message)}
+function setAiButton(id,busy,label){const b=$(id);b.disabled=busy;b.textContent=label}
+function loadScriptOnce(src,globalName){return new Promise((resolve,reject)=>{if(window[globalName])return resolve(window[globalName]);let old=document.querySelector('script[data-ai-src="'+src+'"]');if(old){old.addEventListener('load',()=>resolve(window[globalName]));old.addEventListener('error',reject);return}let s=document.createElement('script');s.src=src;s.async=true;s.dataset.aiSrc=src;s.onload=()=>window[globalName]?resolve(window[globalName]):reject(Error(globalName+' did not initialize'));s.onerror=()=>reject(Error('Could not load '+globalName));document.head.appendChild(s)})}
+async function getObjectDetector(){
+ if(aiDetector)return aiDetector;
+ aiStatus('MediaPipe AI model download हो रहा है…');
+ const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+ const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+ const detectorOptions={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite'},runningMode:'VIDEO',scoreThreshold:.35,maxResults:8};
+ try{aiDetector=await vision.ObjectDetector.createFromOptions(files,{...detectorOptions,baseOptions:{...detectorOptions.baseOptions,delegate:'GPU'}})}
+ catch(gpuError){console.warn('MediaPipe GPU delegate unavailable; trying CPU',gpuError);aiDetector=await vision.ObjectDetector.createFromOptions(files,detectorOptions)}
+ aiVision=vision;return aiDetector;
+}
+function getDetectSource(it){if(it.kind==='video')return it.el;let c=document.createElement('canvas');c.width=it.el.naturalWidth||it.el.width;c.height=it.el.naturalHeight||it.el.height;c.getContext('2d').drawImage(it.el,0,0,c.width,c.height);return c}
+function chooseDetection(result,w,h){let ds=result?.detections||[];if(!ds.length)return null;let best=ds.sort((a,b)=>(b.categories?.[0]?.score||0)-(a.categories?.[0]?.score||0))[0],bb=best.boundingBox;if(!bb)return null;return{x:(bb.originX+bb.width/2)/w,y:(bb.originY+bb.height/2)/h,w:bb.width/w,h:bb.height/h,label:best.categories?.[0]?.categoryName||'subject',score:best.categories?.[0]?.score||0}}
+$('aiTrack').onclick=async()=>{
+ const it=items[selected];if(!it)return aiStatus('Pehle current Studio mein photo ya video upload karo.');
+ setAiButton('aiTrack',true,'AI tracking model load हो रहा है…');
+ try{const detector=await getObjectDetector();const source=getDetectSource(it);const w=source.videoWidth||source.width,h=source.videoHeight||source.height;const result=detector.detectForVideo(source,Math.max(performance.now(),aiTrackLast+1));aiTrackLast=performance.now();aiSubject=chooseDetection(result,w,h);if(!aiSubject)throw Error('Is frame mein supported subject detect nahi hua. Clear frame ya doosra subject try karo.');it.aiTrackEnabled=true;it.aiSubject=aiSubject;draw(0,it);aiStatus('Subject track ho gaya: '+aiSubject.label+' · confidence '+Math.round(aiSubject.score*100)+'%. Video preview mein tracking update hoti rahegi.');}
+ catch(e){aiStatus('Tracking error: '+e.message)}finally{setAiButton('aiTrack',false,'AI Subject Tracking चालू करें')}
+};
+async function getDepthPipeline(){
+ if(aiDepthPipeline)return aiDepthPipeline;
+ aiStatus('Depth Anything V2 model load हो रहा है… (पहली बार बड़ा download हो सकता है)');
+ const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+ try{aiDepthPipeline=await mod.pipeline('depth-estimation','onnx-community/depth-anything-v2-small',{device:'webgpu'});}
+ catch(e){aiDepthPipeline=await mod.pipeline('depth-estimation','onnx-community/depth-anything-v2-small',{device:'wasm'});}
+ return aiDepthPipeline;
+}
+function makeDepthParallaxFrames(it,depth){
+ const src=it.el,iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
+ const w=Math.min(480,iw),h=Math.max(1,Math.round(ih*w/iw));
+ const base=document.createElement('canvas');base.width=w;base.height=h;base.getContext('2d').drawImage(src,0,0,w,h);
+ const dcv=document.createElement('canvas');dcv.width=depth.width;dcv.height=depth.height;
+ const di=dcv.getContext('2d').createImageData(depth.width,depth.height);
+ let vals=depth.data,min=Infinity,max=-Infinity;for(let i=0;i<vals.length;i++){let v=Number(vals[i]);if(Number.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v)}}
+ for(let i=0;i<vals.length;i++){let v=(Number(vals[i])-min)/(max-min||1);let q=Math.round(v*255),j=i*4;di.data[j]=di.data[j+1]=di.data[j+2]=q;di.data[j+3]=255}
+ dcv.getContext('2d').putImageData(di,0,0);
+ const depthSmall=document.createElement('canvas');depthSmall.width=w;depthSmall.height=h;depthSmall.getContext('2d').drawImage(dcv,0,0,w,h);
+ const map=depthSmall.getContext('2d').getImageData(0,0,w,h).data,original=base.getContext('2d').getImageData(0,0,w,h),frames=[];
+ // Five cached depth-displaced frames: no per-frame AI inference during playback.
+ for(const amount of [-10,-5,0,5,10]){const out=document.createElement('canvas');out.width=w;out.height=h;const od=out.getContext('2d').createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,z=map[i]/255,dx=Math.max(0,Math.min(w-1,Math.round(x+(z-.5)*amount))),j=(y*w+dx)*4;od.data[i]=original.data[j];od.data[i+1]=original.data[j+1];od.data[i+2]=original.data[j+2];od.data[i+3]=original.data[j+3]}out.getContext('2d').putImageData(od,0,0);frames.push(out)}
+ it.aiDepthFrames=frames;it.aiDepthReady=true;
+}
+$('aiDepth').onclick=async()=>{
+ const it=items[selected];if(!it||it.kind!=='image')return aiStatus('AI Depth + 3D ke liye Photo Studio mein ek photo select karo.');
+ setAiButton('aiDepth',true,'AI Depth processing…');
+ try{const pipe=await getDepthPipeline();const result=await pipe(it.el);const depth=result.depth;if(!depth?.data||!depth.width||!depth.height)throw Error('Depth model ne usable depth map return nahi kiya.');makeDepthParallaxFrames(it,depth);it.aiDepthEnabled=true;draw(0,it);aiStatus('AI depth map ready. 5 cached parallax views ban gaye — ab photo preview/export mein depth-based motion use hoga.');}
+ catch(e){aiStatus('Depth error: '+e.message)}finally{setAiButton('aiDepth',false,'AI Depth + 3D Photo बनाएं')}
+};
+async function getOpenCV(){if(window.cv&&window.cv.Mat)return window.cv;if(aiCvPromise)return aiCvPromise;aiCvPromise=new Promise((resolve,reject)=>{let s=document.createElement('script');s.src='https://docs.opencv.org/4.x/opencv.js';s.async=true;s.onload=()=>{let start=Date.now();const wait=()=>{if(window.cv&&window.cv.Mat){window.cv.onRuntimeInitialized=()=>resolve(window.cv);if(window.cv.Mat)resolve(window.cv)}else if(Date.now()-start>30000)reject(Error('OpenCV runtime timeout'));else setTimeout(wait,100)};wait()};s.onerror=()=>reject(Error('OpenCV.js download failed'));document.head.appendChild(s)});return aiCvPromise}
+function seekTo(video,time){return new Promise((resolve,reject)=>{let done=()=>{video.removeEventListener('seeked',done);resolve()};video.addEventListener('seeked',done,{once:true});try{video.currentTime=Math.min(Math.max(0,time),Math.max(0,(video.duration||1)-.04));setTimeout(()=>{video.removeEventListener('seeked',done);resolve()},1800)}catch(e){reject(e)}})}
+function flowMidpoint(cv,canvasA,canvasB){
+ const a=cv.imread(canvasA),b=cv.imread(canvasB),ga=new cv.Mat(),gb=new cv.Mat(),flow=new cv.Mat(),mapAX=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapAY=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapBX=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapBY=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),wa=new cv.Mat(),wb=new cv.Mat(),out=new cv.Mat();
+ try{cv.cvtColor(a,ga,cv.COLOR_RGBA2GRAY);cv.cvtColor(b,gb,cv.COLOR_RGBA2GRAY);cv.calcOpticalFlowFarneback(ga,gb,flow,.5,3,15,3,5,1.2,0);for(let y=0;y<a.rows;y++)for(let x=0;x<a.cols;x++){let k=y*a.cols+x,fx=flow.data32F[k*2],fy=flow.data32F[k*2+1];mapAX.data32F[k]=Math.max(0,Math.min(a.cols-1,x-fx*.5));mapAY.data32F[k]=Math.max(0,Math.min(a.rows-1,y-fy*.5));mapBX.data32F[k]=Math.max(0,Math.min(a.cols-1,x+fx*.5));mapBY.data32F[k]=Math.max(0,Math.min(a.rows-1,y+fy*.5))}cv.remap(a,wa,mapAX,mapAY,cv.INTER_LINEAR);cv.remap(b,wb,mapBX,mapBY,cv.INTER_LINEAR);cv.addWeighted(wa,.5,wb,.5,0,out);let c=document.createElement('canvas');c.width=out.cols;c.height=out.rows;cv.imshow(c,out);return c}
+ finally{[a,b,ga,gb,flow,mapAX,mapAY,mapBX,mapBY,wa,wb,out].forEach(m=>m.delete())}
+}
+$('aiFlow').onclick=async()=>{
+ const it=items[selected];if(!it||it.kind!=='video')return aiStatus('Optical Flow ke liye Video Studio mein ek video select karo.');
+ setAiButton('aiFlow',true,'Optical Flow frames बन रहे हैं…');const wasPlaying=playing;$('pause').click();
+ try{const cv=await getOpenCV(),v=it.el,duration=Math.min(v.duration||it.sourceDuration||4,8),fps=5,step=1/fps,w=320,h=Math.max(1,Math.round((v.videoHeight||720)*w/(v.videoWidth||1280)));let prev=null,frames=[];const grab=document.createElement('canvas');grab.width=w;grab.height=h;const g=grab.getContext('2d',{willReadFrequently:true});
+  for(let t=0;t+step<duration;t+=step){await seekTo(v,t);g.drawImage(v,0,0,w,h);let a=document.createElement('canvas');a.width=w;a.height=h;a.getContext('2d').drawImage(grab,0,0);await seekTo(v,t+step);g.drawImage(v,0,0,w,h);let b=document.createElement('canvas');b.width=w;b.height=h;b.getContext('2d').drawImage(grab,0,0);let mid=flowMidpoint(cv,a,b);frames.push({time:t+step/2,canvas:mid});aiStatus('Optical Flow processing '+Math.round((t+step)/duration*100)+'%');}
+  if(!frames.length)throw Error('Video is too short for interpolation.');it.aiFlowFrames=frames;it.aiFlowEnabled=true;it.aiFlowSourceDuration=duration;it.preset={...(it.preset||activePreset||{}),style:'Optical Flow 2x Slow Motion',speed:.5,duration:Math.max(1,(it.sourceDuration||duration)*2)};it.duration=it.preset.duration;v.pause();await seekTo(v,0);timeline();draw(0,it);aiStatus('Optical Flow complete: '+frames.length+' real motion-interpolated midpoint frames created for first '+duration.toFixed(1)+' seconds. Slow-motion export will use these cached frames where timestamps match.');
+ }catch(e){aiStatus('Optical Flow error: '+e.message)}finally{setAiButton('aiFlow',false,'Optical Flow Slow Motion बनाएं');if(wasPlaying)$('play').click()}
+};
+$('aiClear').onclick=()=>{items.forEach(it=>{it.aiTrackEnabled=false;it.aiSubject=null;it.aiDepthEnabled=false;it.aiDepthFrames=null;it.aiFlowEnabled=false;it.aiFlowFrames=null});aiSubject=null;draw(0,items[selected]);aiStatus('Current Studio ke AI effects reset ho gaye.')};
 
 function resizeCanvas(){
  let s=$('size').value;
@@ -992,26 +1035,29 @@ function getMotion(t,p){
 
 function drawAsset(it,t){
  const W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),style=String(p.style||'').toLowerCase();
+ let visualEl=el;
+ if(it.kind==='image'&&it.aiDepthEnabled&&it.aiDepthFrames?.length){let u=Math.max(0,Math.min(1,t/Math.max(.1,p.duration||6)));visualEl=it.aiDepthFrames[Math.min(4,Math.floor(u*5))]}
+ if(it.kind==='video'&&it.aiFlowEnabled&&it.aiFlowFrames?.length){let sourceTime=getVideoTime(it,t),near=it.aiFlowFrames.reduce((a,b)=>Math.abs(b.time-sourceTime)<Math.abs(a.time-sourceTime)?b:a,it.aiFlowFrames[0]);if(Math.abs(near.time-sourceTime)<.12)visualEl=near.canvas}
+ if(it.aiTrackEnabled&&it.aiSubject){m.x+=(.5-it.aiSubject.x)*W*.42;m.y+=(.5-it.aiSubject.y)*H*.42}
  const cover=Math.max(W/iw,H/ih),fit=it.kind==='image'?cover:Math.min(W/iw,H/ih),rw=iw*fit,rh=ih*fit;
  let filter='saturate(1.08) contrast(1.04)';
-  if(/clarity|sharp|hdr/.test(style))filter='saturate(1.18) contrast(1.12) brightness(1.025)';
  if(style.includes('monochrome')||style.includes('black & white'))filter+=' grayscale(1)';
  if(style.includes('duotone'))filter+=' sepia(.45) saturate(1.5)';
  if(style.includes('blur')||style.includes('rack focus'))filter+=' blur('+Math.max(0,5*(1-m.u)).toFixed(1)+'px)';
  ctx.save();ctx.filter='blur(28px) brightness(.58) saturate(1.15)';
- try{ctx.drawImage(el,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}
+ try{ctx.drawImage(visualEl,(W-iw*cover)/2,(H-ih*cover)/2,iw*cover,ih*cover)}catch(e){}
  ctx.restore();
  ctx.save();ctx.translate(W/2+m.x,H/2+m.y);ctx.rotate(m.r);ctx.scale(m.z,m.z);ctx.filter=filter;
- try{ctx.drawImage(el,-rw/2,-rh/2,rw,rh)}catch(e){}
+ try{ctx.drawImage(visualEl,-rw/2,-rh/2,rw,rh)}catch(e){}
  ctx.restore();ctx.filter='none';
  const phase=(t/Math.max(.1,p.duration||6))*Math.PI*2,shine=((Math.sin(phase*.5)+1)*.5)*W;
- if(/sunbeam|golden hour|sheen|glint|spotlight|reflection|light sweep|golden light leak|light leak|halation/.test(style)){
+ if(/sunbeam|golden hour|sheen|glint|spotlight|reflection|light sweep/.test(style)){
   ctx.save();ctx.globalCompositeOperation='screen';
   let g=ctx.createLinearGradient(shine-W*.3,0,shine+W*.3,H);
   g.addColorStop(0,'#fff0');g.addColorStop(.5,'#fff7');g.addColorStop(1,'#fff0');
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.restore();
  }
- if(/particle|bokeh|dust|smoke|steam|fog|volumetric|sparkle|glitter/.test(style)||p.vfx==='particles'||p.vfx==='lens-flare'){
+ if(/particle|bokeh|dust|smoke|fog|volumetric/.test(style)||p.vfx==='particles'||p.vfx==='lens-flare'){
   ctx.save();ctx.globalAlpha=.22;
   for(let j=0;j<42;j++){
    let xx=((j*7919/997+Math.sin(t*.5+j)*.025)%1)*W,yy=((j*3571/991+t*(.012+(j%5)*.002))%1)*H;
@@ -1101,13 +1147,13 @@ function renderFrame(index,localSec,list=items){
    ctx.clip();
   }
   else if(/vertical|barn|split|top|bottom/.test(name)){ctx.beginPath();ctx.rect(0,0,W,H*q);ctx.rect(0,H*(1-q),W,H*q);ctx.clip()}
-  else if(/push|slide|pan|whip|motion blur|zoom through/.test(name)){ctx.beginPath();ctx.rect(name.includes('right')?W*(1-q):0,0,W*q,H);ctx.clip()}
-  else if(/diamond|triangle|geometric|match cut|object mask|veil|cover/.test(name)){ctx.beginPath();ctx.moveTo(W/2,H/2-H*q);ctx.lineTo(W/2+W*q,H/2);ctx.lineTo(W/2,H/2+H*q);ctx.lineTo(W/2-W*q,H/2);ctx.closePath();ctx.clip()}
+  else if(/push|slide|pan|whip/.test(name)){ctx.beginPath();ctx.rect(name.includes('right')?W*(1-q):0,0,W*q,H);ctx.clip()}
+  else if(/diamond|triangle|geometric/.test(name)){ctx.beginPath();ctx.moveTo(W/2,H/2-H*q);ctx.lineTo(W/2+W*q,H/2);ctx.lineTo(W/2,H/2+H*q);ctx.lineTo(W/2-W*q,H/2);ctx.closePath();ctx.clip()}
   else if(/page peel|corner fold|torn paper/.test(name)){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*q,0);ctx.lineTo(0,H*q);ctx.closePath();ctx.rect(0,0,W*q,H);ctx.clip()}
   else{ctx.globalAlpha=q}
   drawAsset(it,localSec);ctx.restore();
   if(/black/.test(name)){ctx.save();ctx.globalAlpha=Math.sin(q*Math.PI)*.55;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.restore()}
-  if(/white|flash|burn|light leak|shutter/.test(name)){ctx.save();ctx.globalAlpha=(1-q)*.3;ctx.fillStyle='#fff4d8';ctx.fillRect(0,0,W,H);ctx.restore()}
+  if(/white|flash|burn|light leak/.test(name)){ctx.save();ctx.globalAlpha=(1-q)*.3;ctx.fillStyle='#fff4d8';ctx.fillRect(0,0,W,H);ctx.restore()}
   if(/glitch|rgb|vhs/.test(name)){ctx.save();ctx.globalAlpha=.18*(1-q);ctx.fillStyle='#ff234e';ctx.fillRect(W*.025,0,W,H);ctx.fillStyle='#18dfff';ctx.fillRect(-W*.02,H*.03,W,H);ctx.restore()}
  }else drawAsset(it,localSec);
  drawText(localSec,it);
@@ -1166,6 +1212,7 @@ function playLyricZoomSound(){
 function playLoop(now){
  if(!playing)return;
  let total=totalDuration(),elapsed=Math.min(total,now-playStart),pos=frameAt(elapsed),it=items[pos.index];
+ if(it?.kind==='video'&&it.aiTrackEnabled&&aiDetector&&!aiTrackBusy&&now-aiTrackLast>180){aiTrackBusy=true;try{const result=aiDetector.detectForVideo(it.el,now),w=it.el.videoWidth||1,h=it.el.videoHeight||1,next=chooseDetection(result,w,h);if(next){it.aiSubject=next;aiSubject=next}aiTrackLast=now}catch(e){console.warn('AI tracking frame:',e)}finally{aiTrackBusy=false}}
  currentVideoTime=elapsed/1000;
  const activeLyric=getActiveLyricIndex(currentVideoTime);
  if(activeLyric>=0&&activeLyric!==lastPreviewLyricIndex)playLyricZoomSound();
