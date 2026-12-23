@@ -712,6 +712,7 @@ $('makeLyrics').onclick=async()=>{
 
 
 
+
 function drawLyricsOverlay(){
  if(!$('lyricsToggle').checked)return;
  if(!lyricsWords.length)parseLyricsEditor();
@@ -745,165 +746,139 @@ function drawLyricsOverlay(){
  const W=canvas.width,H=canvas.height;
  const rawFade=Math.max(0,Math.min(1,age/.12,(hold-age)/.16));
  const fade=rawFade*rawFade*(3-2*rawFade);
- const pulse=.5+.5*Math.sin(currentVideoTime*10);
- const text=String(item.word||'').trim();
- if(!text)return;
-
- // Sample current video colours and brightness.
- let hue=35,saturation=90,brightness=90;
- try{
-  const pixels=ctx.getImageData(0,0,W,H).data;
-  let r=0,g=0,b=0,count=0;
-
-  for(let gy=1;gy<=5;gy++){
-   for(let gx=1;gx<=7;gx++){
-    const x=Math.floor(W*gx/8);
-    const y=Math.floor(H*(.12+gy*.105));
-    const p=(y*W+x)*4;
-    const cr=pixels[p],cg=pixels[p+1],cb=pixels[p+2];
-    const mx=Math.max(cr,cg,cb);
-    const mn=Math.min(cr,cg,cb);
-    if(mx>25&&mx<250){
-     r+=cr;g+=cg;b+=cb;count++;
-    }
-   }
-  }
-
-  if(count){
-   r/=count;g/=count;b/=count;
-   brightness=.299*r+.587*g+.114*b;
-   const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
-   let h=0;
-   if(d){
-    if(mx===r)h=60*(((g-b)/d)%6);
-    else if(mx===g)h=60*((b-r)/d+2);
-    else h=60*((r-g)/d+4);
-   }
-   hue=(h+360)%360;
-   saturation=Math.max(65,Math.min(100,Math.round(d/(mx||1)*100)));
-  }
- }catch(e){}
-
- // Opposite text contrast for dark and bright scenes.
- const darkScene=brightness<145;
- const neon=darkScene
-  ?`hsl(${hue},100%,68%)`
-  :`hsl(${hue},85%,23%)`;
- const bright=darkScene
-  ?`hsl(${hue},100%,94%)`
-  :`hsl(${hue},75%,13%)`;
- const deep=darkScene
-  ?`hsl(${hue},100%,48%)`
-  :`hsl(${hue},90%,8%)`;
+ const pulse=.5+.5*Math.sin(currentVideoTime*9);
+ const word=String(item.word||'').trim();
+ if(!word)return;
 
  ctx.save();
+ ctx.globalAlpha=fade;
  ctx.textAlign='center';
  ctx.textBaseline='middle';
- ctx.globalAlpha=fade;
 
- // Slightly larger, smoother typography.
- const fontSize=Math.max(27,Math.min(
-  W*.116,W*.86/Math.max(4,text.length*.56)
+ const fontSize=Math.max(28,Math.min(
+  W*.115,W*.84/Math.max(4,word.length*.56)
  ));
- ctx.font='italic 900 '+fontSize+'px cursive';
+ ctx.font='900 '+fontSize+'px system-ui,Arial,sans-serif';
  ctx.lineJoin='round';
  ctx.lineCap='round';
 
- const metrics=ctx.measureText(text);
- const textWidth=Math.min(W*.9,metrics.width);
+ const textWidth=Math.min(W*.9,ctx.measureText(word).width);
  const left=W/2-textWidth/2;
  const right=W/2+textWidth/2;
  const cy=H*.74;
 
- // Stronger animated light rays.
+ // GOLDEN-WHITE LIGHT BURST
  ctx.save();
  ctx.globalCompositeOperation='screen';
- ctx.globalAlpha=fade*(.38+.30*pulse);
- ctx.strokeStyle=neon;
- ctx.lineWidth=Math.max(3,W*.0035);
- ctx.shadowColor=neon;
- ctx.shadowBlur=W*.035;
 
- for(let k=0;k<28;k++){
-  const phase=k/28*Math.PI*2+currentVideoTime*.65;
-  const inner=textWidth*.24;
-  const outer=textWidth*(.48+.18*Math.sin(currentVideoTime*2+k));
+ const halo=ctx.createRadialGradient(
+  W/2,cy,2,W/2,cy,W*.62
+ );
+ halo.addColorStop(0,'rgba(255,255,245,.75)');
+ halo.addColorStop(.16,'rgba(255,224,155,.48)');
+ halo.addColorStop(.42,'rgba(255,183,65,.22)');
+ halo.addColorStop(1,'rgba(255,170,35,0)');
+
+ ctx.fillStyle=halo;
+ ctx.fillRect(0,0,W,H);
+
+ // WIDE LIGHT RAYS
+ for(let k=0;k<48;k++){
+  const angle=k/48*Math.PI*2+currentVideoTime*.035;
+  const inner=fontSize*.38;
+  const reach=Math.min(W,H)*(
+   .28+.25*(.5+.5*Math.sin(currentVideoTime*1.8+k*2))
+  );
+
+  ctx.globalAlpha=fade*(.18+.15*pulse);
+  ctx.strokeStyle=k%3===0?'#ffffff':'#ffd477';
+  ctx.lineWidth=k%5===0?Math.max(3,W*.004):Math.max(1,W*.0018);
+  ctx.shadowColor='#ffe2a0';
+  ctx.shadowBlur=W*.025;
+
   ctx.beginPath();
   ctx.moveTo(
-   W/2+Math.cos(phase)*inner,
-   cy+Math.sin(phase)*fontSize*.55
+   W/2+Math.cos(angle)*inner,
+   cy+Math.sin(angle)*inner*.65
   );
   ctx.lineTo(
-   W/2+Math.cos(phase)*outer,
-   cy+Math.sin(phase)*outer*.55
+   W/2+Math.cos(angle)*reach,
+   cy+Math.sin(angle)*reach*.65
   );
   ctx.stroke();
  }
  ctx.restore();
 
- // Large soft outer glow.
+ // 3D GOLD-SILVER DEPTH
  ctx.save();
- ctx.globalCompositeOperation='screen';
- ctx.font='italic 900 '+fontSize+'px cursive';
- ctx.textAlign='center';
- ctx.shadowColor=neon;
- ctx.shadowBlur=W*(.16+.055*pulse);
- ctx.fillStyle=neon;
- ctx.fillText(text,W/2,cy,W*.92);
+ ctx.globalCompositeOperation='source-over';
 
- ctx.shadowColor=bright;
- ctx.shadowBlur=W*.095;
- ctx.fillText(text,W/2,cy,W*.92);
+ for(let d=15;d>=1;d--){
+  ctx.fillStyle=d>10?'#78501f':d>5?'#b17a31':'#e4bd70';
+  ctx.shadowColor='#e1a94e';
+  ctx.shadowBlur=d===1?W*.02:0;
+  ctx.fillText(word,W/2+d*.7,cy+d*.7,W*.9);
+ }
  ctx.restore();
 
- // Contrast outline.
- ctx.lineWidth=Math.max(3,W*.009);
- ctx.strokeStyle=darkScene?'#101020':'#ffffff';
- ctx.shadowColor=neon;
- ctx.shadowBlur=W*.025;
- ctx.strokeText(text,W/2,cy,W*.92);
-
- // Opposite colour core.
- const grad=ctx.createLinearGradient(
-  left,cy-fontSize/2,right,cy+fontSize/2
+ // SILVER METALLIC FRONT FACE
+ const metal=ctx.createLinearGradient(
+  left,cy-fontSize*.65,right,cy+fontSize*.65
  );
- if(darkScene){
-  grad.addColorStop(0,'#ffffff');
-  grad.addColorStop(.35,bright);
-  grad.addColorStop(.72,neon);
-  grad.addColorStop(1,deep);
- }else{
-  grad.addColorStop(0,bright);
-  grad.addColorStop(.5,deep);
-  grad.addColorStop(1,neon);
- }
+ metal.addColorStop(0,'#fff9df');
+ metal.addColorStop(.16,'#c7cbd2');
+ metal.addColorStop(.32,'#ffffff');
+ metal.addColorStop(.48,'#aeb5c1');
+ metal.addColorStop(.62,'#fffdf3');
+ metal.addColorStop(.78,'#d6b46f');
+ metal.addColorStop(1,'#ffffff');
 
- ctx.fillStyle=grad;
- ctx.shadowColor=neon;
- ctx.shadowBlur=W*(.09+.045*pulse);
- ctx.fillText(text,W/2,cy,W*.92);
+ ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle=metal;
+ ctx.shadowColor='#fff0bd';
+ ctx.shadowBlur=W*(.07+.035*pulse);
+ ctx.fillText(word,W/2,cy,W*.9);
 
- // Smooth bright/dark edge.
+ // GOLDEN OUTER EDGE
+ ctx.lineWidth=Math.max(2,W*.004);
+ ctx.strokeStyle='#e9bd69';
+ ctx.shadowColor='#ffdc91';
+ ctx.shadowBlur=W*.035;
+ ctx.strokeText(word,W/2,cy,W*.9);
+
+ // WHITE SILVER HIGHLIGHT
+ ctx.lineWidth=Math.max(1,W*.0018);
+ ctx.strokeStyle='#ffffff';
+ ctx.shadowColor='#ffffff';
  ctx.shadowBlur=W*.025;
- ctx.lineWidth=Math.max(1.5,W*.0025);
- ctx.strokeStyle=bright;
- ctx.strokeText(text,W/2,cy,W*.92);
+ ctx.strokeText(word,W/2,cy,W*.9);
 
- // Moving light streaks.
- ctx.shadowBlur=0;
- ctx.globalAlpha=fade;
- for(let k=0;k<10;k++){
-  const phase=(currentVideoTime*1.1+k*.1)%1;
+ // MOVING SHINE REFLECTION
+ ctx.save();
+ ctx.globalCompositeOperation='screen';
+
+ for(let k=0;k<3;k++){
+  const phase=(currentVideoTime*.65+k*.37)%1;
   const x=left+phase*textWidth;
-  const y=cy+Math.sin(currentVideoTime*5+k)*fontSize*.42;
-  ctx.globalAlpha=fade*(1-phase)*.9;
-  ctx.strokeStyle=bright;
-  ctx.lineWidth=Math.max(2,W*.0035);
+
+  const shine=ctx.createLinearGradient(
+   x-fontSize*.2,cy-fontSize*.6,
+   x+fontSize*.2,cy+fontSize*.6
+  );
+  shine.addColorStop(0,'rgba(255,255,255,0)');
+  shine.addColorStop(.5,'rgba(255,255,255,.95)');
+  shine.addColorStop(1,'rgba(255,213,125,0)');
+
+  ctx.strokeStyle=shine;
+  ctx.lineWidth=Math.max(3,W*.006);
+  ctx.shadowColor='#fff4cf';
+  ctx.shadowBlur=W*.03;
   ctx.beginPath();
-  ctx.moveTo(x-W*.022,y+fontSize*.14);
-  ctx.lineTo(x+W*.022,y-fontSize*.14);
+  ctx.moveTo(x-fontSize*.14,cy-fontSize*.42);
+  ctx.lineTo(x+fontSize*.14,cy+fontSize*.42);
   ctx.stroke();
  }
+ ctx.restore();
 
  ctx.restore();
 }
