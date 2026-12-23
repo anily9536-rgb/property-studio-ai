@@ -19,7 +19,7 @@ input[type=file]{width:100%}
 input[type=range]{padding:0;width:100%}
 button{background:#223451;cursor:pointer}
 button.primary{background:#087e77;border-color:#16b8a7;font-weight:700}
-button:disabled{opacity:.45}
+button:disabled{opacity:.45}\n#aiFlowCancel{border-color:#b86b58;color:#ffd9ce}
 canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:block;max-height:72vh;object-fit:contain}
 .presetlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:380px;overflow:auto;margin-top:8px}
 .preset{font-size:11px;text-align:left;padding:9px}
@@ -112,7 +112,7 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <section class="panel">
 <h3 id="presetHeading">3. Photo Studio — 500 Professional Photo Presets</h3>
 <p class="muted" id="presetSub">PDF ke photo motion, camera movement, property, product, corporate aur photo-to-photo transition styles se curated combinations.</p>
-<p class="tiny" id="aiNote">Advanced note: Optical Flow/Twixtor-style frame interpolation aur real 3D depth ke liye dedicated AI model files + inference engine chahiye. Is browser-only build mein in effects ko fake AI kehkar show nahi kiya gaya; normal motion, speed, transitions aur VFX export mein apply hote hain.</p>
+<p class="tiny" id="aiNote">AI presets: selected AI preset sirf apna required on-device model chalata hai. Depth, Subject Tracking aur Optical Flow alag tools hain; mobile RAM bachane ke liye models ek saath load nahi hote.</p>
 <label>Search preset</label>
 <input id="search" placeholder="luxury, cinematic, pan, glow...">
 <div class="presetlist" id="presets"></div>
@@ -124,11 +124,11 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 <div class="grid2">
  <button id="aiTrack" type="button">AI Subject Tracking चालू करें</button>
  <button id="aiDepth" type="button">AI Depth + 3D Photo बनाएं</button>
- <button id="aiFlow" type="button">Optical Flow Slow Motion बनाएं</button>
+ <button id="aiFlow" type="button">Optical Flow Slow Motion बनाएं</button>\n <button id="aiFlowCancel" type="button" disabled>Cancel Optical Flow</button>
  <button id="aiClear" type="button">AI Effects Reset</button>
 </div>
 <div id="aiStatus" class="status" aria-live="polite">AI Engine तैयार है — कोई AI model अभी download नहीं हुआ।</div>
-<p class="tiny">Tracking: MediaPipe object detection. Depth: Depth Anything V2 Small. Optical Flow: OpenCV Farneback motion estimation + frame warping. Heavy models may not run on every phone.</p>
+<p class="tiny">Tracking: MediaPipe object detection. Depth: Depth Anything V2 Small. Optical Flow: OpenCV Farneback motion estimation + frame warping. Depth input is converted to a JPEG image before inference. Optical Flow is capped to a short low-resolution mobile-safe segment and can be cancelled. Heavy models may not run on every phone.</p>
 </section>
 
 <section class="panel">
@@ -245,7 +245,11 @@ function buildPresets(cat,mode=studio){
   xi=(i*3+Math.floor(i/11))%textMotions.length,
   pi=(i*5+Math.floor(i/17))%palettes.length,
   speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
-  return{id:i,name:names[i%names.length]+' · '+style+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode};
+  let aiFeature='none';
+  if(isPhoto){if(i%50===0)aiFeature='depth';else if(i%50===25)aiFeature='tracking';}
+  else{if(i%25===0)aiFeature='optical-flow';else if(i%25===12)aiFeature='tracking';}
+  const aiLabel=aiFeature==='depth'?' · AI DEPTH':aiFeature==='tracking'?' · AI TRACK':aiFeature==='optical-flow'?' · AI FLOW':'';
+  return{id:i,name:names[i%names.length]+' · '+style+aiLabel+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode,aiFeature};
  });
 }
 
@@ -268,7 +272,10 @@ function applyPreset(p){
   else x.duration=p.duration;
  });
  timeline();showPresets();draw(0,items[0]);
- status((studio==='photo'?'Photo':'Video')+' preset '+(p.id+1)+' applied: '+p.style+' | '+p.transitionName+' | '+p.speed+'×'+((/optical flow|twixtor/i.test(p.style))?' — AI interpolation model not installed; standard browser speed processing used.':''));
+ status((studio==='photo'?'Photo':'Video')+' preset '+(p.id+1)+' applied: '+p.style+' | '+p.transitionName+' | '+p.speed+'×'+(p.aiFeature&&p.aiFeature!=='none'?' | AI '+p.aiFeature+' selected':''));
+ if(p.aiFeature==='depth')$('aiDepth').click();
+ else if(p.aiFeature==='tracking')$('aiTrack').click();
+ else if(p.aiFeature==='optical-flow')$('aiFlow').click();
 }
 
 // ---------------- Mobile AI Processing Engine ----------------
@@ -292,7 +299,7 @@ function chooseDetection(result,w,h){let ds=result?.detections||[];if(!ds.length
 $('aiTrack').onclick=async()=>{
  const it=items[selected];if(!it)return aiStatus('Pehle current Studio mein photo ya video upload karo.');
  setAiButton('aiTrack',true,'AI tracking model load हो रहा है…');
- try{const detector=await getObjectDetector();const source=getDetectSource(it);const w=source.videoWidth||source.width,h=source.videoHeight||source.height;const result=detector.detectForVideo(source,Math.max(performance.now(),aiTrackLast+1));aiTrackLast=performance.now();aiSubject=chooseDetection(result,w,h);if(!aiSubject)throw Error('Is frame mein supported subject detect nahi hua. Clear frame ya doosra subject try karo.');it.aiTrackEnabled=true;it.aiSubject=aiSubject;draw(0,it);aiStatus('Subject track ho gaya: '+aiSubject.label+' · confidence '+Math.round(aiSubject.score*100)+'%. Video preview mein tracking update hoti rahegi.');}
+ try{const detector=await getObjectDetector();const source=getDetectSource(it);const w=source.videoWidth||source.width,h=source.videoHeight||source.height;const result=detector.detectForVideo(source,Math.max(performance.now(),aiTrackLast+1));aiTrackLast=performance.now();aiSubject=chooseDetection(result,w,h);if(!aiSubject)throw Error('Is frame mein supported subject detect nahi hua. Clear frame ya doosra subject try karo.');it.aiTrackEnabled=true;it.aiSubject=aiSubject;draw(0,it);aiStatus('Subject detect ho gaya: '+aiSubject.label+' · confidence '+Math.round(aiSubject.score*100)+'%. Video preview mein tracking update hoti rahegi.');}
  catch(e){aiStatus('Tracking error: '+e.message)}finally{setAiButton('aiTrack',false,'AI Subject Tracking चालू करें')}
 };
 async function getDepthPipeline(){
@@ -321,23 +328,84 @@ function makeDepthParallaxFrames(it,depth){
 $('aiDepth').onclick=async()=>{
  const it=items[selected];if(!it||it.kind!=='image')return aiStatus('AI Depth + 3D ke liye Photo Studio mein ek photo select karo.');
  setAiButton('aiDepth',true,'AI Depth processing…');
- try{const pipe=await getDepthPipeline();const result=await pipe(it.el);const depth=result.depth;if(!depth?.data||!depth.width||!depth.height)throw Error('Depth model ne usable depth map return nahi kiya.');makeDepthParallaxFrames(it,depth);it.aiDepthEnabled=true;draw(0,it);aiStatus('AI depth map ready. 5 cached parallax views ban gaye — ab photo preview/export mein depth-based motion use hoga.');}
+ try{
+  const pipe=await getDepthPipeline();
+  const src=it.el,sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+  if(!sw||!sh)throw Error('Photo dimensions unavailable.');
+  const inputCanvas=document.createElement('canvas');
+  const inputWidth=Math.min(768,sw),inputHeight=Math.max(1,Math.round(sh*inputWidth/sw));
+  inputCanvas.width=inputWidth;inputCanvas.height=inputHeight;
+  const inputCtx=inputCanvas.getContext('2d',{willReadFrequently:true});
+  inputCtx.drawImage(src,0,0,inputWidth,inputHeight);
+  const inputData=inputCanvas.toDataURL('image/jpeg',0.88);
+  const result=await pipe(inputData);const depth=result.depth;if(!depth?.data||!depth.width||!depth.height)throw Error('Depth model ne usable depth map return nahi kiya.');makeDepthParallaxFrames(it,depth);it.aiDepthEnabled=true;draw(0,it);aiStatus('AI depth map ready. 5 cached parallax views ban gaye — ab photo preview/export mein depth-based motion use hoga.');}
  catch(e){aiStatus('Depth error: '+e.message)}finally{setAiButton('aiDepth',false,'AI Depth + 3D Photo बनाएं')}
 };
 async function getOpenCV(){if(window.cv&&window.cv.Mat)return window.cv;if(aiCvPromise)return aiCvPromise;aiCvPromise=new Promise((resolve,reject)=>{let s=document.createElement('script');s.src='https://docs.opencv.org/4.x/opencv.js';s.async=true;s.onload=()=>{let start=Date.now();const wait=()=>{if(window.cv&&window.cv.Mat){window.cv.onRuntimeInitialized=()=>resolve(window.cv);if(window.cv.Mat)resolve(window.cv)}else if(Date.now()-start>30000)reject(Error('OpenCV runtime timeout'));else setTimeout(wait,100)};wait()};s.onerror=()=>reject(Error('OpenCV.js download failed'));document.head.appendChild(s)});return aiCvPromise}
-function seekTo(video,time){return new Promise((resolve,reject)=>{let done=()=>{video.removeEventListener('seeked',done);resolve()};video.addEventListener('seeked',done,{once:true});try{video.currentTime=Math.min(Math.max(0,time),Math.max(0,(video.duration||1)-.04));setTimeout(()=>{video.removeEventListener('seeked',done);resolve()},1800)}catch(e){reject(e)}})}
+function seekTo(video,time){
+ return new Promise((resolve,reject)=>{
+  const target=Math.min(Math.max(0,time),Math.max(0,(video.duration||1)-.04));
+  if(Math.abs(video.currentTime-target)<.025&&video.readyState>=2)return resolve();
+  let settled=false;
+  const cleanup=()=>{video.removeEventListener('seeked',done);video.removeEventListener('error',fail);clearTimeout(timer)};
+  const done=()=>{if(settled)return;settled=true;cleanup();resolve()};
+  const fail=()=>{if(settled)return;settled=true;cleanup();reject(Error('Video seek failed'))};
+  const timer=setTimeout(()=>{if(settled)return;settled=true;cleanup();reject(Error('Video seek timeout'))},7000);
+  video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});
+  try{video.currentTime=target}catch(e){settled=true;cleanup();reject(e)}
+ });
+}
 function flowMidpoint(cv,canvasA,canvasB){
  const a=cv.imread(canvasA),b=cv.imread(canvasB),ga=new cv.Mat(),gb=new cv.Mat(),flow=new cv.Mat(),mapAX=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapAY=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapBX=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),mapBY=new cv.Mat(a.rows,a.cols,cv.CV_32FC1),wa=new cv.Mat(),wb=new cv.Mat(),out=new cv.Mat();
- try{cv.cvtColor(a,ga,cv.COLOR_RGBA2GRAY);cv.cvtColor(b,gb,cv.COLOR_RGBA2GRAY);cv.calcOpticalFlowFarneback(ga,gb,flow,.5,3,15,3,5,1.2,0);for(let y=0;y<a.rows;y++)for(let x=0;x<a.cols;x++){let k=y*a.cols+x,fx=flow.data32F[k*2],fy=flow.data32F[k*2+1];mapAX.data32F[k]=Math.max(0,Math.min(a.cols-1,x-fx*.5));mapAY.data32F[k]=Math.max(0,Math.min(a.rows-1,y-fy*.5));mapBX.data32F[k]=Math.max(0,Math.min(a.cols-1,x+fx*.5));mapBY.data32F[k]=Math.max(0,Math.min(a.rows-1,y+fy*.5))}cv.remap(a,wa,mapAX,mapAY,cv.INTER_LINEAR);cv.remap(b,wb,mapBX,mapBY,cv.INTER_LINEAR);cv.addWeighted(wa,.5,wb,.5,0,out);let c=document.createElement('canvas');c.width=out.cols;c.height=out.rows;cv.imshow(c,out);return c}
- finally{[a,b,ga,gb,flow,mapAX,mapAY,mapBX,mapBY,wa,wb,out].forEach(m=>m.delete())}
+ try{
+  cv.cvtColor(a,ga,cv.COLOR_RGBA2GRAY);cv.cvtColor(b,gb,cv.COLOR_RGBA2GRAY);
+  cv.calcOpticalFlowFarneback(ga,gb,flow,.5,2,11,2,5,1.1,0);
+  const width=a.cols,height=a.rows,flowData=flow.data32F,ax=mapAX.data32F,ay=mapAY.data32F,bx=mapBX.data32F,by=mapBY.data32F;
+  for(let y=0;y<height;y++){
+   const row=y*width;
+   for(let x=0;x<width;x++){
+    const k=row+x,fx=flowData[k*2],fy=flowData[k*2+1];
+    ax[k]=Math.max(0,Math.min(width-1,x-fx*.5));ay[k]=Math.max(0,Math.min(height-1,y-fy*.5));
+    bx[k]=Math.max(0,Math.min(width-1,x+fx*.5));by[k]=Math.max(0,Math.min(height-1,y+fy*.5));
+   }
+  }
+  cv.remap(a,wa,mapAX,mapAY,cv.INTER_LINEAR);cv.remap(b,wb,mapBX,mapBY,cv.INTER_LINEAR);cv.addWeighted(wa,.5,wb,.5,0,out);
+  const c=document.createElement('canvas');c.width=out.cols;c.height=out.rows;cv.imshow(c,out);return c;
+ }finally{[a,b,ga,gb,flow,mapAX,mapAY,mapBX,mapBY,wa,wb,out].forEach(m=>{try{m.delete()}catch(e){}})}
 }
+let aiFlowCancelRequested=false;
+$('aiFlowCancel').onclick=()=>{aiFlowCancelRequested=true;aiStatus('Optical Flow cancel ho raha hai…')};
 $('aiFlow').onclick=async()=>{
  const it=items[selected];if(!it||it.kind!=='video')return aiStatus('Optical Flow ke liye Video Studio mein ek video select karo.');
- setAiButton('aiFlow',true,'Optical Flow frames बन रहे हैं…');const wasPlaying=playing;$('pause').click();
- try{const cv=await getOpenCV(),v=it.el,duration=Math.min(v.duration||it.sourceDuration||4,8),fps=5,step=1/fps,w=320,h=Math.max(1,Math.round((v.videoHeight||720)*w/(v.videoWidth||1280)));let prev=null,frames=[];const grab=document.createElement('canvas');grab.width=w;grab.height=h;const g=grab.getContext('2d',{willReadFrequently:true});
-  for(let t=0;t+step<duration;t+=step){await seekTo(v,t);g.drawImage(v,0,0,w,h);let a=document.createElement('canvas');a.width=w;a.height=h;a.getContext('2d').drawImage(grab,0,0);await seekTo(v,t+step);g.drawImage(v,0,0,w,h);let b=document.createElement('canvas');b.width=w;b.height=h;b.getContext('2d').drawImage(grab,0,0);let mid=flowMidpoint(cv,a,b);frames.push({time:t+step/2,canvas:mid});aiStatus('Optical Flow processing '+Math.round((t+step)/duration*100)+'%');}
-  if(!frames.length)throw Error('Video is too short for interpolation.');it.aiFlowFrames=frames;it.aiFlowEnabled=true;it.aiFlowSourceDuration=duration;it.preset={...(it.preset||activePreset||{}),style:'Optical Flow 2x Slow Motion',speed:.5,duration:Math.max(1,(it.sourceDuration||duration)*2)};it.duration=it.preset.duration;v.pause();await seekTo(v,0);timeline();draw(0,it);aiStatus('Optical Flow complete: '+frames.length+' real motion-interpolated midpoint frames created for first '+duration.toFixed(1)+' seconds. Slow-motion export will use these cached frames where timestamps match.');
- }catch(e){aiStatus('Optical Flow error: '+e.message)}finally{setAiButton('aiFlow',false,'Optical Flow Slow Motion बनाएं');if(wasPlaying)$('play').click()}
+ aiFlowCancelRequested=false;
+ setAiButton('aiFlow',true,'Optical Flow processing…');$('aiFlowCancel').disabled=false;
+ const wasPlaying=playing;$('pause').click();
+ try{
+  const cv=await getOpenCV(),v=it.el;
+  const duration=Math.min(v.duration||it.sourceDuration||4,4),fps=3,step=1/fps,w=Math.min(256,v.videoWidth||256),h=Math.max(1,Math.round((v.videoHeight||720)*w/(v.videoWidth||1280)));
+  let frames=[];const grab=document.createElement('canvas');grab.width=w;grab.height=h;
+  const g=grab.getContext('2d',{willReadFrequently:true});
+  for(let t=0;t+step<duration;t+=step){
+   if(aiFlowCancelRequested)throw Error('Cancelled by user.');
+   await seekTo(v,t);g.drawImage(v,0,0,w,h);
+   const a=document.createElement('canvas');a.width=w;a.height=h;a.getContext('2d').drawImage(grab,0,0);
+   await seekTo(v,t+step);g.drawImage(v,0,0,w,h);
+   const b=document.createElement('canvas');b.width=w;b.height=h;b.getContext('2d').drawImage(grab,0,0);
+   frames.push({time:t+step/2,canvas:flowMidpoint(cv,a,b)});
+   aiStatus('Optical Flow processing '+Math.min(99,Math.round((t+step)/duration*100))+'% · '+frames.length+' frames');
+   await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+  }
+  if(aiFlowCancelRequested)throw Error('Cancelled by user.');
+  if(!frames.length)throw Error('Video is too short for interpolation.');
+  it.aiFlowFrames=frames;it.aiFlowEnabled=true;it.aiFlowSourceDuration=duration;
+  it.preset={...(it.preset||activePreset||{}),style:'Optical Flow 2x Slow Motion',speed:.5,duration:Math.max(1,(it.sourceDuration||duration)*2),aiFeature:'optical-flow'};
+  it.duration=it.preset.duration;v.pause();await seekTo(v,0);timeline();draw(0,it);
+  aiStatus('Optical Flow complete: '+frames.length+' midpoint frames cached at mobile-safe resolution. Preview/export uses cached frames where timestamps match.');
+ }catch(e){aiStatus('Optical Flow '+(aiFlowCancelRequested?'cancelled':'error')+': '+e.message)}
+ finally{
+  setAiButton('aiFlow',false,'Optical Flow Slow Motion बनाएं');$('aiFlowCancel').disabled=true;aiFlowCancelRequested=false;
+  if(wasPlaying&&!/cancelled/i.test($('aiStatus').textContent))$('play').click();
+ }
 };
 $('aiClear').onclick=()=>{items.forEach(it=>{it.aiTrackEnabled=false;it.aiSubject=null;it.aiDepthEnabled=false;it.aiDepthFrames=null;it.aiFlowEnabled=false;it.aiFlowFrames=null});aiSubject=null;draw(0,items[selected]);aiStatus('Current Studio ke AI effects reset ho gaye.')};
 
