@@ -110,8 +110,8 @@ canvas{width:100%;height:auto;background:#05070c;border-radius:10px;display:bloc
 </section>
 
 <section class="panel">
-<h3 id="presetHeading">3. Photo Studio — 500 Professional Photo Presets</h3>
-<p class="muted" id="presetSub">PDF ke photo motion, camera movement, property, product, corporate aur photo-to-photo transition styles se curated combinations.</p>
+<h3 id="presetHeading">3. Photo Studio — 500 Professional Photo Presets — 102 integrated animation recipes</h3>
+<p class="muted" id="presetSub">204 integrated animation recipes (102 Photo + 102 Video) are combined inside the existing 500 presets per business category. Photo and Video Studio use separate motion and transition sets.</p>
 <p class="tiny" id="aiNote">AI presets: selected AI preset sirf apna required on-device model chalata hai. Depth, Subject Tracking aur Optical Flow alag tools hain; mobile RAM bachane ke liye models ek saath load nahi hote.</p>
 <label>Search preset</label>
 <input id="search" placeholder="luxury, cinematic, pan, glow...">
@@ -223,6 +223,30 @@ const textMotions=['fade-up','slide-left','slide-right','typewriter','scale-pop'
 const palettes=[['#fff2d0','#d6ad63'],['#ffffff','#9ee7ff'],['#f8e7c8','#c78b45'],['#f5f5f5','#ffcb66'],['#e9f0ff','#9db7ff'],['#ffffff','#8ee6c8'],['#ffe9ee','#ff8da1'],['#f5f0ff','#b8a0ff'],['#eafff7','#75d8b5'],['#fff4e6','#ff9b63'],['#f4f7ff','#a9a0ff'],['#fff','#ffdf70']];
 const speeds=[.4,.5,.6,.7,.8,.9,1];
 
+// 204 integrated animation recipes: 102 Photo + 102 Video.
+// These are combinations of the existing render engines, transitions, VFX and text motion.
+// They live inside the 500 presets; there is no separate animation library.
+function makeAnimationRecipes(mode){
+ const isPhoto=mode==='photo';
+ const styles=isPhoto?photoStyles:videoStyles;
+ const transitions=isPhoto?photoTransitions:videoTransitions;
+ return Array.from({length:102},(_,i)=>{
+  const style=styles[i%styles.length];
+  const motion=motions[(i*7+Math.floor(i/3)+(isPhoto?0:11))%motions.length];
+  const transition=transitions[(i*5+Math.floor(i/4)+(isPhoto?0:7))%transitions.length];
+  const vfx=vfxs[(i*7+Math.floor(i/5)+(isPhoto?1:5))%vfxs.length];
+  const textMotion=textMotions[(i*3+Math.floor(i/6)+(isPhoto?0:4))%textMotions.length];
+  const palette=palettes[(i*5+Math.floor(i/8)+(isPhoto?0:6))%palettes.length];
+  const variation=['IN','OUT','LOOP','DIRECTIONAL'][i%4];
+  const direction=['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4];
+  const speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
+  return {id:mode+'-anim-'+String(i+1).padStart(3,'0'),mode,style,motion,transition,vfx,textMotion,palette,variation,direction,speed,duration:5+((i*11)%8)*.4};
+ });
+}
+const photoAnimationRecipes=makeAnimationRecipes('photo');
+const videoAnimationRecipes=makeAnimationRecipes('video');
+
+
 
 let photoItems=[],videoItems=[],studio='photo',items=photoItems,selected=0,presets=[],activePreset=null,raf=0,playing=false,playStart=0,audioEl=null,audioUrl=null,audioDuration=0;
 let lyricsWords=[],currentVideoTime=0,whisperPipeline=null,audioPlayTimer=null;
@@ -236,20 +260,44 @@ function status(s){$('status').textContent=s}
 
 function buildPresets(cat,mode=studio){
  const names=ideas[cat]||['Brand Story','Premium Showcase','New Launch','Detail Story','Cinematic Feature'];
- const isPhoto=mode==='photo',styles=isPhoto?photoStyles:videoStyles,trans=isPhoto?photoTransitions:videoTransitions;
+ const isPhoto=mode==='photo';
+ const recipes=isPhoto?photoAnimationRecipes:videoAnimationRecipes;
  return Array.from({length:500},(_,i)=>{
-  let style=styles[(i*17+Math.floor(i/7))%styles.length],
-  mi=(i*7+Math.floor(i/20))%motions.length,
-  ti=(i*5+Math.floor(i/9))%trans.length,
-  vi=(i*7+Math.floor(i/13))%vfxs.length,
-  xi=(i*3+Math.floor(i/11))%textMotions.length,
-  pi=(i*5+Math.floor(i/17))%palettes.length,
-  speed=isPhoto?1:speeds[(i*3+Math.floor(i/7))%speeds.length];
+  const recipe=recipes[i%recipes.length];
   let aiFeature='none';
   if(isPhoto){if(i%50===0)aiFeature='depth';else if(i%50===25)aiFeature='tracking';}
   else{if(i%25===0)aiFeature='optical-flow';else if(i%25===12)aiFeature='tracking';}
   const aiLabel=aiFeature==='depth'?' · AI DEPTH':aiFeature==='tracking'?' · AI TRACK':aiFeature==='optical-flow'?' · AI FLOW':'';
-  return{id:i,name:names[i%names.length]+' · '+style+aiLabel+' · '+String(i+1).padStart(3,'0'),style,motion:motions[mi],transition:trans[ti],transitionName:trans[ti],vfx:vfxs[vi],textMotion:textMotions[xi],palette:palettes[pi],speed,duration:5+((i*11)%8)*.4,variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],category:cat,mode,aiFeature};
+  // Every preset receives a complete recipe; the 204 recipes are embedded in these 500 presets.
+  // Small deterministic offsets keep later presets varied without changing the 500-preset count.
+  const offset=Math.floor(i/recipes.length);
+  const motion=motions[(motions.indexOf(recipe.motion)+offset*3)%motions.length];
+  const transition=(isPhoto?photoTransitions:videoTransitions)[
+   ((isPhoto?photoTransitions:videoTransitions).indexOf(recipe.transition)+offset*2)%
+   (isPhoto?photoTransitions:videoTransitions).length
+  ];
+  const vfx=vfxs[(vfxs.indexOf(recipe.vfx)+offset)%vfxs.length];
+  const textMotion=textMotions[(textMotions.indexOf(recipe.textMotion)+offset)%textMotions.length];
+  const palette=palettes[(palettes.indexOf(recipe.palette)+offset)%palettes.length];
+  return {
+   id:i,
+   animationId:recipe.id,
+   name:names[i%names.length]+' · '+recipe.style+aiLabel+' · '+String(i+1).padStart(3,'0'),
+   style:recipe.style,
+   motion,
+   transition,
+   transitionName:transition,
+   vfx,
+   textMotion,
+   palette,
+   speed:isPhoto?1:recipe.speed,
+   duration:recipe.duration,
+   variation:['IN','OUT','LOOP','DIRECTIONAL'][(i+Math.floor(i/recipes.length))%4],
+   direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],
+   category:cat,
+   mode,
+   aiFeature
+  };
  });
 }
 
@@ -453,7 +501,7 @@ function switchStudio(mode){
  presets=buildPresets($('business').value,studio);
  $('photoMode').classList.toggle('primary',studio==='photo');
  $('videoMode').classList.toggle('primary',studio==='video');
- $('presetHeading').textContent=studio==='photo'?'3. Photo Studio — 500 Professional Photo Presets':'3. Video Studio — 500 Professional Video Presets';
+ $('presetHeading').textContent=studio==='photo'?'3. Photo Studio — 500 Professional Photo Presets — 102 integrated animation recipes':'3. Video Studio — 500 Professional Video Presets';
  $('presetSub').textContent=studio==='photo'?'PDF ke photo motion, property, product, corporate effects aur photo-to-photo transitions.':'Slow motion, speed control, camera movement, video effects aur video-to-video transitions.';
  showPresets();timeline();draw(0,items[selected]);
  status(studio==='photo'?'Photo Studio active — '+photoItems.length+' photos':'Video Studio active — '+videoItems.length+' videos');
