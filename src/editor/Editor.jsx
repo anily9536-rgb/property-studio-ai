@@ -92,6 +92,8 @@ export function Editor() {
               title={title}
               subtitle={subtitle}
               presetId={preset.id}
+              
+              durationSeconds={preset.durationSeconds}
             />
           </div>
 
