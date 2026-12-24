@@ -38,14 +38,14 @@ export function WeddingFilm({
 
   const fadeIn = interpolate(
     frame,
-    [0, 24],
+    [0, durationInFrames * 0.08],
     [0, 1],
     { extrapolateRight: "clamp" }
   );
 
   const fadeOut = interpolate(
     frame,
-    [durationInFrames - 20, durationInFrames],
+    [durationInFrames * 0.93, durationInFrames],
     [1, 0],
     { extrapolateLeft: "clamp" }
   );
@@ -101,7 +101,7 @@ export function WeddingFilm({
 
   const titleProgress = interpolate(
     frame,
-    [12, 52],
+    [durationInFrames * 0.04, durationInFrames * 0.17],
     [0, 1],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
@@ -139,7 +139,7 @@ export function WeddingFilm({
 
   const transitionProgress = interpolate(
     frame,
-    [0, 18],
+    [0, durationInFrames * 0.06],
     [1, 0],
     { extrapolateRight: "clamp" }
   );
