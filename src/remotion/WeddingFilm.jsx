@@ -2,6 +2,7 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Audio,
   Img,
   useCurrentFrame,
   useVideoConfig,
@@ -29,7 +30,9 @@ export function WeddingFilm({
   photo,
   title = "Your Story",
   subtitle = "",
-  presetId
+  presetId,
+  audioUrl = "",
+  volume = 0.8
 }) {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
@@ -196,6 +199,13 @@ export function WeddingFilm({
         opacity: fadeIn * fadeOut
       }}
     >
+      {audioUrl ? (
+        <Audio
+          src={audioUrl}
+          volume={volume}
+        />
+      ) : null}
+
       {photo ? (
         <AbsoluteFill
           style={{
