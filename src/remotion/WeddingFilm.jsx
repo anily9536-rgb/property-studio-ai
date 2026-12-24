@@ -2,7 +2,6 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Audio,
   Img,
   Video,
   useCurrentFrame,
@@ -67,7 +66,77 @@ function getCropPosition(crop) {
     "smart-center": "50% 50%",
     "full-frame": "50% 50%"
   };
+
   return positions[crop] || "50% 50%";
+}
+
+function getBeatMotion(beatData, absoluteSeconds, bpm) {
+  const beats = beatData?.beats;
+
+  if (!Array.isArray(beats) || !beats.length) {
+    return {
+      pulse: 0,
+      strongBeat: 0,
+      beatPhase: 0,
+      intensity: 0
+    };
+  }
+
+  let nearestDistance = Infinity;
+  let nearestBeat = null;
+
+  for (const beat of beats) {
+    const distance = Math.abs(absoluteSeconds - beat);
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestBeat = beat;
+    }
+
+    if (beat > absoluteSeconds + 0.5) {
+      break;
+    }
+  }
+
+  const safeBpm = Math.max(60, Math.min(180, bpm || 110));
+  const beatDuration = 60 / safeBpm;
+
+  const decay = Math.exp(
+    -nearestDistance / Math.max(.08, beatDuration * .24)
+  );
+
+  const pulse =
+    nearestDistance < beatDuration * .28
+      ? Math.max(0, decay)
+      : 0;
+
+  const energy = Math.max(
+    0,
+    Math.min(1, Number(beatData.energy || 0.12) * 4)
+  );
+
+  const intensity =
+    safeBpm >= 125 ? 1 :
+    safeBpm <= 85 ? 0.55 :
+    0.78;
+
+  const strongBeat =
+    nearestBeat !== null &&
+    nearestDistance < 0.065
+      ? pulse * intensity
+      : 0;
+
+  const beatPhase =
+    nearestBeat === null
+      ? 0
+      : (absoluteSeconds - nearestBeat) / beatDuration;
+
+  return {
+    pulse: pulse * intensity,
+    strongBeat,
+    beatPhase,
+    intensity: Math.max(0.4, Math.min(1, intensity + energy * 0.15))
+  };
 }
 
 export function WeddingFilm({
@@ -78,16 +147,31 @@ export function WeddingFilm({
   title = "Your Story",
   subtitle = "",
   presetId,
-  audioUrl = "",
-  volume = 0.8
+  beatData = null,
+  sequenceStartSeconds = 0
 }) {
   const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
 
   const preset = findPreset(presetId);
+
   const safeTitle = String(title || "");
   const progress = frame / Math.max(1, durationInFrames);
   const motionProgress = Easing.inOut(Easing.ease)(progress);
+
+  const absoluteSeconds =
+    Number(sequenceStartSeconds || 0) + frame / fps;
+
+  const beat = getBeatMotion(
+    beatData,
+    absoluteSeconds,
+    beatData?.bpm
+  );
+
+  const hasBeatSync =
+    Boolean(beatData?.analyzed) &&
+    Array.isArray(beatData?.beats) &&
+    beatData.beats.length > 0;
 
   const hasVideo =
     Boolean(videoUrl) &&
@@ -117,7 +201,7 @@ export function WeddingFilm({
     { extrapolateLeft: "clamp" }
   );
 
-  // CAMERA MOVEMENTS
+  // BASE CAMERA MOVEMENT
   let scale = 1;
   let moveX = 0;
   let moveY = 0;
@@ -199,11 +283,7 @@ export function WeddingFilm({
       break;
 
     case "dynamic-zoom":
-      scale = interpolate(
-        motionProgress,
-        [0, 0.5, 1],
-        [1, 1.3, 1.12]
-      );
+      scale = interpolate(motionProgress, [0, 0.5, 1], [1, 1.3, 1.12]);
       break;
 
     case "reveal-zoom":
@@ -234,6 +314,7 @@ export function WeddingFilm({
 
   // PHOTO MOVEMENT
   const photoMovement = preset.photoMovement;
+
   if (photoMovement === "ken-burns-out") {
     scale = interpolate(motionProgress, [0, 1], [1.22, 1.02]);
   } else if (photoMovement === "ken-burns-in") {
@@ -257,10 +338,34 @@ export function WeddingFilm({
     rotate = Math.sin(progress * Math.PI) * 1.2;
   }
 
+  // MUSIC-SYNC CAMERA MOVEMENT
+  // Zoom pulse on every detected beat.
+  const cameraPulse = hasBeatSync
+    ? beat.pulse * 0.085
+    : 0;
+
+  scale += cameraPulse;
+
+  // Subtle impact movement on strong beats.
+  if (hasBeatSync) {
+    const direction = Math.sin(absoluteSeconds * 17);
+
+    moveX += direction * beat.strongBeat * 9;
+    moveY += Math.cos(absoluteSeconds * 19) * beat.strongBeat * 7;
+
+    rotate += Math.sin(absoluteSeconds * 13) * beat.strongBeat * 0.35;
+  }
+
   // COLOR AND PHOTO FIX
   const lookFilter = LOOK_FILTERS[preset.look] || "none";
   const fixFilter = FIX_FILTERS[preset.photoFix] || "none";
-  const imageFilter = `${lookFilter} ${fixFilter}`;
+
+  const beatBrightness = hasBeatSync
+    ? 1 + beat.strongBeat * 0.09
+    : 1;
+
+  const imageFilter =
+    `${lookFilter} ${fixFilter} brightness(${beatBrightness})`;
 
   // TEXT ANIMATION
   const titleProgress = interpolate(
@@ -354,10 +459,16 @@ export function WeddingFilm({
     "3d-depth": "2px 3px 0 rgba(0,0,0,.4), 4px 6px 15px #000"
   };
 
-  const textShadow = textEffects[preset.textEffect] || textEffects["soft-shadow"];
+  const textShadow =
+    textEffects[preset.textEffect] || textEffects["soft-shadow"];
 
   const isGlitch = preset.glitch && preset.glitch !== "none";
   const glitchPulse = isGlitch && frame % 23 < 3;
+
+  // BEAT-SYNC TEXT PULSE
+  const textBeatScale = hasBeatSync
+    ? 1 + beat.pulse * 0.045
+    : 1;
 
   // TRANSITIONS
   const transitionProgress = interpolate(
@@ -367,25 +478,39 @@ export function WeddingFilm({
     { extrapolateRight: "clamp" }
   );
 
-  let transitionStyle = {};
+  const transitionStyle = {};
 
   if (preset.transition === "vertical-wipe") {
-    transitionStyle.clipPath = `inset(${transitionProgress * 100}% 0 0 0)`;
+    transitionStyle.clipPath =
+      `inset(${transitionProgress * 100}% 0 0 0)`;
   } else if (preset.transition === "radial-wipe") {
-    transitionStyle.clipPath = `circle(${(1 - transitionProgress) * 100}% at 50% 50%)`;
+    transitionStyle.clipPath =
+      `circle(${(1 - transitionProgress) * 100}% at 50% 50%)`;
   } else if (preset.transition === "mask-reveal") {
-    transitionStyle.clipPath = `inset(0 ${transitionProgress * 100}% 0 0)`;
+    transitionStyle.clipPath =
+      `inset(0 ${transitionProgress * 100}% 0 0)`;
   } else if (preset.transition === "push-slide") {
-    transitionStyle.transform += ` translateX(${transitionProgress * 100}%)`;
+    transitionStyle.transform =
+      `translateX(${transitionProgress * 100}%)`;
   } else if (preset.transition === "spin-blur") {
-    transitionStyle.filter = `blur(${transitionProgress * 18}px)`;
+    transitionStyle.filter =
+      `blur(${transitionProgress * 18}px)`;
   }
 
-  const isFlash = ["flash-cut", "zoom-blur", "film-burn"].includes(preset.transition);
+  const isFlash = [
+    "flash-cut",
+    "zoom-blur",
+    "film-burn"
+  ].includes(preset.transition);
 
   // VFX
   const vfx = preset.vfx;
   const showParticles = vfx && vfx !== "none";
+
+  // MUSIC-SYNC FLASH
+  const beatFlashOpacity = hasBeatSync
+    ? beat.strongBeat * 0.22
+    : 0;
 
   return (
     <AbsoluteFill
@@ -395,12 +520,11 @@ export function WeddingFilm({
         opacity: fadeIn * fadeOut
       }}
     >
-      {audioUrl ? <Audio src={audioUrl} volume={volume} /> : null}
-
       {(hasVideo || photo) ? (
         <AbsoluteFill
           style={{
-            transform: `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
+            transform:
+              `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
             ...transitionStyle
           }}
         >
@@ -440,10 +564,11 @@ export function WeddingFilm({
         />
       )}
 
-      {/* CINEMATIC LIGHT AND COLOR OVERLAY */}
+      {/* CINEMATIC LIGHT OVERLAY */}
       <AbsoluteFill
         style={{
-          background: "linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.18) 45%,rgba(0,0,0,.65))"
+          background:
+            "linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.18) 45%,rgba(0,0,0,.65))"
         }}
       />
 
@@ -454,12 +579,29 @@ export function WeddingFilm({
         }}
       />
 
+      {/* MUSIC BEAT FLASH */}
+      {beatFlashOpacity > 0.005 && (
+        <AbsoluteFill
+          style={{
+            background: "#fff",
+            opacity: beatFlashOpacity,
+            pointerEvents: "none"
+          }}
+        />
+      )}
+
       {/* CATEGORY VFX PARTICLES */}
       {showParticles && (
         <AbsoluteFill>
           {particles.map((particle, index) => {
-            const wave = Math.max(0, Math.sin((frame + particle.delay) / 12));
-            const floatY = Math.sin((frame + particle.delay) / 30) * 35;
+            const wave = Math.max(
+              0,
+              Math.sin((frame + particle.delay) / 12)
+            );
+
+            const floatY =
+              Math.sin((frame + particle.delay) / 30) * 35;
+
             const isBokeh = vfx === "bokeh";
             const isDust = vfx === "floating-dust";
             const isConfetti = vfx === "confetti";
@@ -476,9 +618,14 @@ export function WeddingFilm({
                   width: isBokeh ? particle.size * 4 : particle.size,
                   height: isBokeh ? particle.size * 4 : particle.size,
                   borderRadius: isConfetti ? "2px" : "50%",
-                  background: isGold ? "#e9cf80" : isStreak ? preset.accent : "#fff",
+                  background: isGold
+                    ? "#e9cf80"
+                    : isStreak
+                      ? preset.accent
+                      : "#fff",
                   opacity: wave * (isDust ? 0.35 : 0.65),
-                  transform: `translateY(${floatY}px) rotate(${frame * 3}deg)`,
+                  transform:
+                    `translateY(${floatY - beat.pulse * 12}px) rotate(${frame * 3}deg)`,
                   filter: isBokeh ? "blur(5px)" : "none",
                   boxShadow: "0 0 14px rgba(255,255,255,.65)"
                 }}
@@ -488,7 +635,7 @@ export function WeddingFilm({
         </AbsoluteFill>
       )}
 
-      {/* GLITCH / RGB SPLIT ACCENT */}
+      {/* GLITCH / RGB SPLIT */}
       {glitchPulse && (
         <>
           <AbsoluteFill
@@ -498,6 +645,7 @@ export function WeddingFilm({
               mixBlendMode: "screen"
             }}
           />
+
           <AbsoluteFill
             style={{
               background: "rgba(0,220,255,.1)",
@@ -505,23 +653,26 @@ export function WeddingFilm({
               mixBlendMode: "screen"
             }}
           />
+
           {preset.glitch === "scan-lines" && (
             <AbsoluteFill
               style={{
-                background: "repeating-linear-gradient(0deg,transparent 0px,transparent 5px,rgba(255,255,255,.16) 6px)"
+                background:
+                  "repeating-linear-gradient(0deg,transparent 0px,transparent 5px,rgba(255,255,255,.16) 6px)"
               }}
             />
           )}
         </>
       )}
 
-      {/* FLASH / FILM BURN ACCENT */}
+      {/* PRESET FLASH */}
       {isFlash && (
         <AbsoluteFill
           style={{
-            background: preset.transition === "film-burn"
-              ? "linear-gradient(90deg,rgba(255,90,0,.5),rgba(255,220,120,.35))"
-              : "#fff",
+            background:
+              preset.transition === "film-burn"
+                ? "linear-gradient(90deg,rgba(255,90,0,.5),rgba(255,220,120,.35))"
+                : "#fff",
             opacity: interpolate(
               frame,
               [0, 3, 12],
@@ -536,7 +687,10 @@ export function WeddingFilm({
       {preset.speedRamp && preset.speedRamp !== "constant" && (
         <AbsoluteFill
           style={{
-            opacity: preset.speedRamp === "impact-ramp" && frame % 30 < 3 ? 0.2 : 0,
+            opacity:
+              preset.speedRamp === "impact-ramp" && frame % 30 < 3
+                ? 0.2
+                : 0,
             background: "#fff"
           }}
         />
@@ -556,7 +710,8 @@ export function WeddingFilm({
           style={{
             width: "100%",
             opacity: titleOpacity,
-            transform: `translateY(${titleY}px) scale(${titleScale}) rotate(${titleRotation}deg)`,
+            transform:
+              `translateY(${titleY}px) scale(${titleScale * textBeatScale}) rotate(${titleRotation}deg)`,
             clipPath: titleClip,
             filter: `blur(${titleBlur}px)`
           }}
@@ -575,11 +730,18 @@ export function WeddingFilm({
               letterSpacing: tracking,
               lineHeight: 1.15,
               textShadow,
-              background: preset.textEffect === "gradient-fill"
-                ? "linear-gradient(90deg,#fff,#d8bd86,#fff)"
-                : "none",
-              WebkitBackgroundClip: preset.textEffect === "gradient-fill" ? "text" : "border-box",
-              WebkitTextFillColor: preset.textEffect === "gradient-fill" ? "transparent" : preset.accent
+              background:
+                preset.textEffect === "gradient-fill"
+                  ? "linear-gradient(90deg,#fff,#d8bd86,#fff)"
+                  : "none",
+              WebkitBackgroundClip:
+                preset.textEffect === "gradient-fill"
+                  ? "text"
+                  : "border-box",
+              WebkitTextFillColor:
+                preset.textEffect === "gradient-fill"
+                  ? "transparent"
+                  : preset.accent
             }}
           >
             {titleText}
