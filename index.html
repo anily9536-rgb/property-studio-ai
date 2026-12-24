@@ -561,6 +561,7 @@ function switchStudio(mode){
  selected=Math.max(0,Math.min(selected,items.length-1));
  activePreset=null;
  presets=buildPresets($('business').value,studio);
+  psaiAssignProfiles();
  $('photoMode').classList.toggle('primary',studio==='photo');
  $('videoMode').classList.toggle('primary',studio==='video');
  $('presetHeading').textContent=studio==='photo'?'3. Photo Studio — 500 Professional Photo Presets — 102 integrated animation recipes':'3. Video Studio — 500 Professional Video Presets';
@@ -1830,7 +1831,7 @@ $('pause').onclick=()=>{
  items.forEach(x=>{if(x.kind==='video')x.el.pause()});
 };
 $('reset').onclick=()=>{$('pause').click();selected=0;draw(0,items[0])};
-$('business').onchange=()=>{presets=buildPresets($('business').value,studio);activePreset=null;showPresets();status('500 '+studio+' presets loaded for '+$('business').value)};
+$('business').onchange=()=>{presets=buildPresets($('business').value,studio);psaiAssignProfiles();activePreset=null;showPresets();status('500 '+studio+' presets loaded for '+$('business').value)};
 $('search').oninput=showPresets;
 $('size').onchange=resizeCanvas;
 $('remove').onclick=()=>{
@@ -2607,7 +2608,7 @@ console.log('Preset-specific animation profiles loaded.');
 // ===== END PRESET PROFILE UPGRADE =====
 
 presets=buildPresets($('business').value,'photo');
-  
+  psaiAssignProfiles();
 function psaiAssignProfiles(){
  presets.forEach((p,i)=>{
   const wedding=p.category==='Events & Wedding';
