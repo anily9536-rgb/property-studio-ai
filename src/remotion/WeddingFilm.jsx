@@ -12,7 +12,7 @@ import {
 } from "remotion";
 import { PRESET_LIBRARY } from "../presets/library.js";
 
-const particles = Array.from({ length: 35 }, (_, i) => ({
+const particles = Array.from({ length: 48 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,
   top: `${(i * 61) % 100}%`,
   delay: i * 7,
@@ -24,8 +24,50 @@ function findPreset(presetId) {
     const match = presets.find((item) => item.id === presetId);
     if (match) return match;
   }
-
   return PRESET_LIBRARY.wedding[0];
+}
+
+const LOOK_FILTERS = {
+  "warm-cinema": "contrast(1.08) saturate(1.08) sepia(.12)",
+  "clean-luxe": "contrast(1.12) saturate(.96) brightness(1.04)",
+  moody: "contrast(1.2) saturate(.82) brightness(.86)",
+  vibrant: "contrast(1.08) saturate(1.3)",
+  "soft-film": "contrast(.96) saturate(.92) brightness(1.06)",
+  "dark-cinematic": "contrast(1.2) saturate(.85) brightness(.78)",
+  natural: "contrast(1.02) saturate(1.02)",
+  editorial: "contrast(1.12) saturate(.9)",
+  "high-contrast": "contrast(1.35) saturate(1.08)"
+};
+
+const FIX_FILTERS = {
+  auto: "contrast(1.04) saturate(1.04)",
+  brighten: "brightness(1.16)",
+  "shadow-recovery": "brightness(1.12) contrast(.94)",
+  "detail-enhance": "contrast(1.16) saturate(1.06)",
+  "warm-balance": "sepia(.13) saturate(1.12)",
+  "cool-balance": "saturate(.94) hue-rotate(8deg)",
+  "skin-natural": "brightness(1.05) saturate(.94)",
+  "architecture-correct": "contrast(1.12) saturate(.94)",
+  "food-enhance": "saturate(1.3) contrast(1.08)",
+  "product-clean": "brightness(1.08) contrast(1.12)",
+  "contrast-boost": "contrast(1.28)",
+  vibrant: "saturate(1.35) contrast(1.08)"
+};
+
+function getCropPosition(crop) {
+  const positions = {
+    "face-focus": "50% 30%",
+    "top-focus": "50% 20%",
+    "bottom-focus": "50% 80%",
+    "wide-cover": "50% 50%",
+    "vertical-cover": "50% 50%",
+    "cinematic-letterbox": "50% 50%",
+    "subject-focus": "50% 45%",
+    "product-focus": "50% 50%",
+    "smart-center": "50% 50%",
+    "full-frame": "50% 50%"
+  };
+  return positions[crop] || "50% 50%";
 }
 
 export function WeddingFilm({
@@ -45,6 +87,7 @@ export function WeddingFilm({
   const preset = findPreset(presetId);
   const safeTitle = String(title || "");
   const progress = frame / Math.max(1, durationInFrames);
+  const motionProgress = Easing.inOut(Easing.ease)(progress);
 
   const hasVideo =
     Boolean(videoUrl) &&
@@ -62,79 +105,167 @@ export function WeddingFilm({
 
   const fadeIn = interpolate(
     frame,
-    [0, durationInFrames * 0.08],
+    [0, durationInFrames * 0.06],
     [0, 1],
     { extrapolateRight: "clamp" }
   );
 
   const fadeOut = interpolate(
     frame,
-    [durationInFrames * 0.93, durationInFrames],
+    [durationInFrames * 0.94, durationInFrames],
     [1, 0],
     { extrapolateLeft: "clamp" }
   );
 
-  const motionProgress = Easing.inOut(Easing.ease)(progress);
-
+  // CAMERA MOVEMENTS
   let scale = 1;
   let moveX = 0;
   let moveY = 0;
+  let rotate = 0;
 
-  switch (preset.motion) {
+  switch (preset.cameraMovement || preset.motion) {
     case "slow-pull-out":
-      scale = interpolate(motionProgress, [0, 1], [1.2, 1]);
+    case "dolly-out":
+      scale = interpolate(motionProgress, [0, 1], [1.24, 1]);
       break;
 
     case "pan-left":
-      scale = 1.12;
-      moveX = interpolate(motionProgress, [0, 1], [45, -45]);
+      scale = 1.15;
+      moveX = interpolate(motionProgress, [0, 1], [65, -65]);
       break;
 
     case "pan-right":
-      scale = 1.12;
-      moveX = interpolate(motionProgress, [0, 1], [-45, 45]);
+      scale = 1.15;
+      moveX = interpolate(motionProgress, [0, 1], [-65, 65]);
       break;
 
     case "tilt-up":
-      scale = 1.12;
-      moveY = interpolate(motionProgress, [0, 1], [45, -45]);
+    case "crane-up":
+      scale = 1.15;
+      moveY = interpolate(motionProgress, [0, 1], [65, -65]);
       break;
 
     case "tilt-down":
-      scale = 1.12;
-      moveY = interpolate(motionProgress, [0, 1], [-45, 45]);
+    case "crane-down":
+      scale = 1.15;
+      moveY = interpolate(motionProgress, [0, 1], [-65, 65]);
       break;
 
     case "orbit-left":
-      scale = 1.15;
-      moveX = interpolate(motionProgress, [0, 1], [25, -25]);
-      moveY = interpolate(motionProgress, [0, 1], [15, -15]);
+    case "arc-shot":
+      scale = 1.2;
+      moveX = interpolate(motionProgress, [0, 1], [45, -45]);
+      moveY = interpolate(motionProgress, [0, 1], [18, -18]);
+      rotate = interpolate(motionProgress, [0, 1], [1.5, -1.5]);
       break;
 
     case "orbit-right":
-      scale = 1.15;
-      moveX = interpolate(motionProgress, [0, 1], [-25, 25]);
-      moveY = interpolate(motionProgress, [0, 1], [-15, 15]);
+      scale = 1.2;
+      moveX = interpolate(motionProgress, [0, 1], [-45, 45]);
+      moveY = interpolate(motionProgress, [0, 1], [-18, 18]);
+      rotate = interpolate(motionProgress, [0, 1], [-1.5, 1.5]);
       break;
 
     case "handheld-drift":
-      scale = 1.1;
-      moveX = Math.sin(frame / 13) * 7;
-      moveY = Math.cos(frame / 17) * 7;
+      scale = 1.13;
+      moveX = Math.sin(frame / 13) * 8;
+      moveY = Math.cos(frame / 17) * 8;
+      rotate = Math.sin(frame / 20) * 0.5;
       break;
 
     case "parallax-depth":
-      scale = interpolate(motionProgress, [0, 1], [1.08, 1.24]);
-      moveX = Math.sin(frame / 35) * 12;
+      scale = interpolate(motionProgress, [0, 1], [1.08, 1.28]);
+      moveX = Math.sin(frame / 35) * 15;
+      moveY = Math.cos(frame / 40) * 10;
+      break;
+
+    case "whip-pan":
+      scale = 1.2;
+      moveX = interpolate(
+        frame % Math.max(1, Math.round(fps * 2)),
+        [0, fps, fps * 2],
+        [70, -70, 0]
+      );
+      break;
+
+    case "tracking-shot":
+    case "dolly-in":
+    case "slow-push-in":
+      scale = interpolate(motionProgress, [0, 1], [1, 1.23]);
+      break;
+
+    case "macro-push":
+      scale = interpolate(motionProgress, [0, 1], [1.15, 1.42]);
+      break;
+
+    case "dynamic-zoom":
+      scale = interpolate(
+        motionProgress,
+        [0, 0.5, 1],
+        [1, 1.3, 1.12]
+      );
+      break;
+
+    case "reveal-zoom":
+      scale = interpolate(motionProgress, [0, 1], [1.35, 1]);
+      break;
+
+    case "pan-horizontal":
+      scale = 1.15;
+      moveX = interpolate(motionProgress, [0, 1], [-55, 55]);
+      break;
+
+    case "pan-vertical":
+      scale = 1.15;
+      moveY = interpolate(motionProgress, [0, 1], [45, -45]);
+      break;
+
+    case "ken-burns-out":
+      scale = interpolate(motionProgress, [0, 1], [1.22, 1.04]);
+      break;
+
+    case "static-reveal":
+      scale = interpolate(motionProgress, [0, 1], [1.15, 1]);
       break;
 
     default:
       scale = interpolate(motionProgress, [0, 1], [1, 1.2]);
   }
 
+  // PHOTO MOVEMENT
+  const photoMovement = preset.photoMovement;
+  if (photoMovement === "ken-burns-out") {
+    scale = interpolate(motionProgress, [0, 1], [1.22, 1.02]);
+  } else if (photoMovement === "ken-burns-in") {
+    scale = interpolate(motionProgress, [0, 1], [1.02, 1.24]);
+  } else if (photoMovement === "diagonal-drift") {
+    scale = 1.2;
+    moveX = interpolate(motionProgress, [0, 1], [-35, 35]);
+    moveY = interpolate(motionProgress, [0, 1], [30, -30]);
+  } else if (photoMovement === "depth-drift") {
+    scale = 1.18;
+    moveX = Math.sin(frame / 30) * 18;
+    moveY = Math.cos(frame / 35) * 12;
+  } else if (photoMovement === "focus-pull") {
+    scale = interpolate(motionProgress, [0, 1], [1.3, 1.12]);
+  } else if (photoMovement === "3d-zoom") {
+    scale = interpolate(
+      motionProgress,
+      [0, 0.5, 1],
+      [1.08, 1.3, 1.16]
+    );
+    rotate = Math.sin(progress * Math.PI) * 1.2;
+  }
+
+  // COLOR AND PHOTO FIX
+  const lookFilter = LOOK_FILTERS[preset.look] || "none";
+  const fixFilter = FIX_FILTERS[preset.photoFix] || "none";
+  const imageFilter = `${lookFilter} ${fixFilter}`;
+
+  // TEXT ANIMATION
   const titleProgress = interpolate(
     frame,
-    [durationInFrames * 0.04, durationInFrames * 0.17],
+    [durationInFrames * 0.04, durationInFrames * 0.2],
     [0, 1],
     {
       extrapolateLeft: "clamp",
@@ -150,18 +281,14 @@ export function WeddingFilm({
   let titleBlur = 0;
   let tracking = 2;
 
-  switch (preset.textEntrance) {
+  switch (preset.textAnimation || preset.textEntrance) {
     case "fade-up":
       titleY = interpolate(titleProgress, [0, 1], [65, 0]);
       titleBlur = interpolate(titleProgress, [0, 1], [8, 0]);
       break;
 
     case "scale-pop":
-      titleScale = interpolate(
-        titleProgress,
-        [0, 0.7, 1],
-        [0.5, 1.12, 1]
-      );
+      titleScale = interpolate(titleProgress, [0, 0.7, 1], [0.5, 1.12, 1]);
       break;
 
     case "tracking-reveal":
@@ -176,32 +303,66 @@ export function WeddingFilm({
     case "type-on":
       break;
 
+    case "split-reveal":
+      titleY = interpolate(titleProgress, [0, 1], [90, 0]);
+      titleClip = `inset(${(1 - titleProgress) * 50}% 0)`;
+      break;
+
+    case "blur-in":
+      titleBlur = interpolate(titleProgress, [0, 1], [25, 0]);
+      break;
+
+    case "kinetic-slide":
+      titleY = interpolate(titleProgress, [0, 1], [-100, 0]);
+      titleRotation = interpolate(titleProgress, [0, 1], [-8, 0]);
+      break;
+
+    case "character-stagger":
+    case "word-by-word":
+      titleY = interpolate(titleProgress, [0, 1], [45, 0]);
+      tracking = interpolate(titleProgress, [0, 1], [10, 2]);
+      break;
+
+    case "glitch-reveal":
+      titleY = interpolate(titleProgress, [0, 1], [25, 0]);
+      titleBlur = interpolate(titleProgress, [0, 1], [5, 0]);
+      break;
+
     default:
       titleY = interpolate(titleProgress, [0, 1], [35, 0]);
       titleBlur = interpolate(titleProgress, [0, 1], [12, 0]);
   }
 
   const titleText =
+    preset.textAnimation === "type-on" ||
     preset.textEntrance === "type-on"
-      ? safeTitle.slice(
-          0,
-          Math.ceil(safeTitle.length * titleProgress)
-        )
+      ? safeTitle.slice(0, Math.ceil(safeTitle.length * titleProgress))
       : safeTitle;
 
-  const lookFilters = {
-    "warm-cinema": "contrast(1.08) saturate(1.08) sepia(0.12)",
-    "clean-luxe": "contrast(1.12) saturate(0.96) brightness(1.04)",
-    moody: "contrast(1.2) saturate(0.82) brightness(0.86)",
-    vibrant: "contrast(1.08) saturate(1.3)",
-    "soft-film": "contrast(0.96) saturate(0.92) brightness(1.06)"
+  // TEXT EFFECTS
+  const textEffects = {
+    clean: "none",
+    "soft-shadow": "0 4px 18px rgba(0,0,0,.55)",
+    "neon-glow": `0 0 8px ${preset.accent}, 0 0 25px ${preset.accent}`,
+    "gold-foil": "0 2px 12px rgba(212,175,55,.8)",
+    "gradient-fill": "0 3px 18px rgba(255,255,255,.3)",
+    outline: "0 0 2px #fff, 0 3px 15px #000",
+    chrome: "0 2px 14px rgba(180,220,255,.8)",
+    emboss: "2px 2px 0 rgba(0,0,0,.6), -1px -1px 0 rgba(255,255,255,.4)",
+    "blur-shadow": "0 8px 25px rgba(0,0,0,.8)",
+    "light-sweep": "0 0 20px rgba(255,255,255,.7)",
+    "3d-depth": "2px 3px 0 rgba(0,0,0,.4), 4px 6px 15px #000"
   };
 
-  const filter = lookFilters[preset.look] || "none";
+  const textShadow = textEffects[preset.textEffect] || textEffects["soft-shadow"];
 
+  const isGlitch = preset.glitch && preset.glitch !== "none";
+  const glitchPulse = isGlitch && frame % 23 < 3;
+
+  // TRANSITIONS
   const transitionProgress = interpolate(
     frame,
-    [0, durationInFrames * 0.06],
+    [0, durationInFrames * 0.09],
     [1, 0],
     { extrapolateRight: "clamp" }
   );
@@ -209,18 +370,22 @@ export function WeddingFilm({
   let transitionStyle = {};
 
   if (preset.transition === "vertical-wipe") {
-    transitionStyle = {
-      clipPath: `inset(${transitionProgress * 100}% 0 0 0)`
-    };
+    transitionStyle.clipPath = `inset(${transitionProgress * 100}% 0 0 0)`;
   } else if (preset.transition === "radial-wipe") {
-    transitionStyle = {
-      clipPath: `circle(${(1 - transitionProgress) * 100}% at 50% 50%)`
-    };
+    transitionStyle.clipPath = `circle(${(1 - transitionProgress) * 100}% at 50% 50%)`;
+  } else if (preset.transition === "mask-reveal") {
+    transitionStyle.clipPath = `inset(0 ${transitionProgress * 100}% 0 0)`;
+  } else if (preset.transition === "push-slide") {
+    transitionStyle.transform += ` translateX(${transitionProgress * 100}%)`;
+  } else if (preset.transition === "spin-blur") {
+    transitionStyle.filter = `blur(${transitionProgress * 18}px)`;
   }
 
-  const isFlash =
-    preset.transition === "flash-cut" ||
-    preset.transition === "zoom-blur";
+  const isFlash = ["flash-cut", "zoom-blur", "film-burn"].includes(preset.transition);
+
+  // VFX
+  const vfx = preset.vfx;
+  const showParticles = vfx && vfx !== "none";
 
   return (
     <AbsoluteFill
@@ -230,17 +395,12 @@ export function WeddingFilm({
         opacity: fadeIn * fadeOut
       }}
     >
-      {audioUrl ? (
-        <Audio
-          src={audioUrl}
-          volume={volume}
-        />
-      ) : null}
+      {audioUrl ? <Audio src={audioUrl} volume={volume} /> : null}
 
       {(hasVideo || photo) ? (
         <AbsoluteFill
           style={{
-            transform: `translate(${moveX}px, ${moveY}px) scale(${scale})`,
+            transform: `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
             ...transitionStyle
           }}
         >
@@ -249,12 +409,14 @@ export function WeddingFilm({
               src={videoUrl}
               startFrom={videoStartFrame}
               endAt={videoEndFrame}
+              playbackRate={preset.speedMultiplier || 1}
               muted
               style={{
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
-                filter
+                objectPosition: getCropPosition(preset.photoCrop),
+                filter: imageFilter
               }}
             />
           ) : (
@@ -264,7 +426,8 @@ export function WeddingFilm({
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
-                filter
+                objectPosition: getCropPosition(preset.photoCrop),
+                filter: imageFilter
               }}
             />
           )}
@@ -277,10 +440,10 @@ export function WeddingFilm({
         />
       )}
 
+      {/* CINEMATIC LIGHT AND COLOR OVERLAY */}
       <AbsoluteFill
         style={{
-          background:
-            "linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.18) 45%,rgba(0,0,0,.65))"
+          background: "linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.18) 45%,rgba(0,0,0,.65))"
         }}
       />
 
@@ -291,20 +454,17 @@ export function WeddingFilm({
         }}
       />
 
-      {preset.vfx !== "none" && (
+      {/* CATEGORY VFX PARTICLES */}
+      {showParticles && (
         <AbsoluteFill>
           {particles.map((particle, index) => {
-            const wave = Math.max(
-              0,
-              Math.sin((frame + particle.delay) / 12)
-            );
-
-            const floatY =
-              Math.sin((frame + particle.delay) / 30) * 35;
-
-            const isDust = preset.vfx === "floating-dust";
-            const isBokeh = preset.vfx === "bokeh";
-            const isRays = preset.vfx === "light-rays";
+            const wave = Math.max(0, Math.sin((frame + particle.delay) / 12));
+            const floatY = Math.sin((frame + particle.delay) / 30) * 35;
+            const isBokeh = vfx === "bokeh";
+            const isDust = vfx === "floating-dust";
+            const isConfetti = vfx === "confetti";
+            const isGold = vfx === "gold-particles";
+            const isStreak = vfx === "motion-streaks";
 
             return (
               <div
@@ -315,14 +475,12 @@ export function WeddingFilm({
                   top: particle.top,
                   width: isBokeh ? particle.size * 4 : particle.size,
                   height: isBokeh ? particle.size * 4 : particle.size,
-                  borderRadius: "50%",
-                  background: isRays
-                    ? "rgba(255,235,190,.3)"
-                    : "#fff",
-                  opacity: wave * (isDust ? 0.45 : 0.7),
-                  transform: `translateY(${floatY}px)`,
+                  borderRadius: isConfetti ? "2px" : "50%",
+                  background: isGold ? "#e9cf80" : isStreak ? preset.accent : "#fff",
+                  opacity: wave * (isDust ? 0.35 : 0.65),
+                  transform: `translateY(${floatY}px) rotate(${frame * 3}deg)`,
                   filter: isBokeh ? "blur(5px)" : "none",
-                  boxShadow: "0 0 14px rgba(255,255,255,.7)"
+                  boxShadow: "0 0 14px rgba(255,255,255,.65)"
                 }}
               />
             );
@@ -330,20 +488,61 @@ export function WeddingFilm({
         </AbsoluteFill>
       )}
 
+      {/* GLITCH / RGB SPLIT ACCENT */}
+      {glitchPulse && (
+        <>
+          <AbsoluteFill
+            style={{
+              background: "rgba(255,0,80,.12)",
+              transform: "translateX(-5px)",
+              mixBlendMode: "screen"
+            }}
+          />
+          <AbsoluteFill
+            style={{
+              background: "rgba(0,220,255,.1)",
+              transform: "translateX(5px)",
+              mixBlendMode: "screen"
+            }}
+          />
+          {preset.glitch === "scan-lines" && (
+            <AbsoluteFill
+              style={{
+                background: "repeating-linear-gradient(0deg,transparent 0px,transparent 5px,rgba(255,255,255,.16) 6px)"
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {/* FLASH / FILM BURN ACCENT */}
       {isFlash && (
         <AbsoluteFill
           style={{
-            background: "#fff",
+            background: preset.transition === "film-burn"
+              ? "linear-gradient(90deg,rgba(255,90,0,.5),rgba(255,220,120,.35))"
+              : "#fff",
             opacity: interpolate(
               frame,
               [0, 3, 12],
-              [0.9, 0.45, 0],
+              [0.8, 0.35, 0],
               { extrapolateRight: "clamp" }
             )
           }}
         />
       )}
 
+      {/* SPEED RAMP VISUAL ACCENT */}
+      {preset.speedRamp && preset.speedRamp !== "constant" && (
+        <AbsoluteFill
+          style={{
+            opacity: preset.speedRamp === "impact-ramp" && frame % 30 < 3 ? 0.2 : 0,
+            background: "#fff"
+          }}
+        />
+      )}
+
+      {/* TITLE AND SUBTITLE */}
       <AbsoluteFill
         style={{
           justifyContent: "flex-end",
@@ -368,12 +567,19 @@ export function WeddingFilm({
               fontFamily:
                 preset.typography === "serif"
                   ? "Georgia, serif"
-                  : "Arial, sans-serif",
+                  : preset.typography === "editorial"
+                    ? "Georgia, serif"
+                    : "Arial, sans-serif",
               fontSize: 76,
               fontWeight: preset.typography === "bold" ? 900 : 600,
               letterSpacing: tracking,
               lineHeight: 1.15,
-              textShadow: "0 3px 22px rgba(0,0,0,.65)"
+              textShadow,
+              background: preset.textEffect === "gradient-fill"
+                ? "linear-gradient(90deg,#fff,#d8bd86,#fff)"
+                : "none",
+              WebkitBackgroundClip: preset.textEffect === "gradient-fill" ? "text" : "border-box",
+              WebkitTextFillColor: preset.textEffect === "gradient-fill" ? "transparent" : preset.accent
             }}
           >
             {titleText}
