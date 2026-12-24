@@ -4,12 +4,24 @@ import React, { useEffect, useRef, useState } from "react";
 export function VideoEngine({ onVideoChange }) {
   const inputRef = useRef(null);
   const videoRef = useRef(null);
+
   const [videoUrl, setVideoUrl] = useState("");
   const [videoName, setVideoName] = useState("");
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
   const [error, setError] = useState("");
+
+  function publishVideo(url, name, file, length, trimStart, trimEnd) {
+    onVideoChange?.({
+      url,
+      name,
+      file,
+      duration: length,
+      start: trimStart,
+      end: trimEnd
+    });
+  }
 
   useEffect(() => {
     return () => {
@@ -30,6 +42,7 @@ export function VideoEngine({ onVideoChange }) {
     }
 
     const nextUrl = URL.createObjectURL(file);
+
     setVideoUrl((oldUrl) => {
       if (oldUrl.startsWith("blob:")) {
         URL.revokeObjectURL(oldUrl);
@@ -43,11 +56,7 @@ export function VideoEngine({ onVideoChange }) {
     setEnd(0);
     setError("");
 
-    onVideoChange?.({
-      url: nextUrl,
-      name: file.name,
-      file
-    });
+    publishVideo(nextUrl, file.name, file, 0, 0, 0);
 
     event.target.value = "";
   }
@@ -63,16 +72,67 @@ export function VideoEngine({ onVideoChange }) {
     setDuration(length);
     setStart(0);
     setEnd(length);
+
+    publishVideo(
+      videoUrl,
+      videoName,
+      null,
+      length,
+      0,
+      length
+    );
+  }
+
+  function updateStart(value) {
+    const nextStart = Math.max(
+      0,
+      Math.min(value, Math.max(0, end - 0.1))
+    );
+
+    setStart(nextStart);
+
+    publishVideo(
+      videoUrl,
+      videoName,
+      null,
+      duration,
+      nextStart,
+      end
+    );
+
+    if (videoRef.current) {
+      videoRef.current.currentTime = nextStart;
+    }
+  }
+
+  function updateEnd(value) {
+    const nextEnd = Math.min(
+      duration,
+      Math.max(value, start + 0.1)
+    );
+
+    setEnd(nextEnd);
+
+    publishVideo(
+      videoUrl,
+      videoName,
+      null,
+      duration,
+      start,
+      nextEnd
+    );
   }
 
   function seekToStart() {
     if (videoRef.current) {
       videoRef.current.currentTime = start;
+      videoRef.current.play().catch(() => {});
     }
   }
 
   function enforceTrimEnd() {
     const video = videoRef.current;
+
     if (video && end > start && video.currentTime >= end) {
       video.pause();
       video.currentTime = start;
@@ -81,8 +141,10 @@ export function VideoEngine({ onVideoChange }) {
 
   const formatTime = (seconds) => {
     if (!Number.isFinite(seconds)) return "00:00";
+
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
+
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
@@ -90,7 +152,7 @@ export function VideoEngine({ onVideoChange }) {
     <section className="video-engine">
       <div className="section-heading">
         <h3>Video Engine</h3>
-        <span>VIDEO IMPORT · PREVIEW · TRIM</span>
+        <span>IMPORT · PREVIEW · TRIM</span>
       </div>
 
       <input
@@ -114,11 +176,9 @@ export function VideoEngine({ onVideoChange }) {
       {videoUrl ? (
         <>
           <div className="asset-card">
-            <strong>Imported video</strong>
+            <strong>Imported Video</strong>
             <span>{videoName}</span>
-            <span>
-              Duration: {formatTime(duration)}
-            </span>
+            <span>Duration: {formatTime(duration)}</span>
           </div>
 
           <video
@@ -147,13 +207,12 @@ export function VideoEngine({ onVideoChange }) {
                   className="range-control"
                   type="range"
                   min="0"
-                  max={Math.max(0, duration - 0.1)}
+                  max={Math.max(0, end - 0.1)}
                   step="0.1"
                   value={start}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    setStart(Math.min(value, end - 0.1));
-                  }}
+                  onChange={(event) =>
+                    updateStart(Number(event.target.value))
+                  }
                 />
               </label>
 
@@ -162,14 +221,13 @@ export function VideoEngine({ onVideoChange }) {
                 <input
                   className="range-control"
                   type="range"
-                  min="0.1"
+                  min={Math.min(duration, start + 0.1)}
                   max={duration}
                   step="0.1"
                   value={end}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    setEnd(Math.max(value, start + 0.1));
-                  }}
+                  onChange={(event) =>
+                    updateEnd(Number(event.target.value))
+                  }
                 />
               </label>
 
@@ -178,16 +236,16 @@ export function VideoEngine({ onVideoChange }) {
                 className="tool-button"
                 onClick={seekToStart}
               >
-                Preview Trim Start
+                ▶ Preview Trimmed Clip
               </button>
 
               <div className="asset-card">
-                <strong>Selected clip range</strong>
+                <strong>Selected Clip Range</strong>
                 <span>
                   {formatTime(start)} – {formatTime(end)}
                 </span>
                 <span>
-                  Selected duration: {formatTime(Math.max(0, end - start))}
+                  Selected Duration: {formatTime(Math.max(0, end - start))}
                 </span>
               </div>
             </div>
@@ -195,7 +253,7 @@ export function VideoEngine({ onVideoChange }) {
         </>
       ) : (
         <div className="asset-card">
-          <strong>No video imported</strong>
+          <strong>No Video Imported</strong>
           <span>Import an MP4 or another supported video file.</span>
         </div>
       )}
