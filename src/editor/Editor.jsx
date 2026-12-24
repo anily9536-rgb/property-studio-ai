@@ -15,9 +15,8 @@ export function Editor() {
   const photosRef = useRef([]);
 
   const photo = photos[0]?.url || "";
-  const photoName = photos[0]?.name || "";
 
-  const [videoAsset, setVideoAsset] = useState(null);
+  const [videoAsset, setVideoAsset] = useState([]);
 
   const [title, setTitle] = useState("Forever Together");
   const [subtitle, setSubtitle] = useState("A beautiful love story");
@@ -73,6 +72,22 @@ export function Editor() {
 
   const preset =
     presets.find((item) => item.id === presetId) || presets[0];
+
+  const videoDuration = useMemo(() => {
+    if (!Array.isArray(videoAsset)) return 0;
+
+    return videoAsset.reduce((sum, item) => {
+      const start = Number(item.start ?? 0);
+      const end = Number(item.end ?? 0);
+
+      return sum + Math.max(0, end - start);
+    }, 0);
+  }, [videoAsset]);
+
+  const hasMedia = photos.length > 0 || videoAsset.length > 0;
+
+  const compositionDuration =
+    photos.length * 4 + videoDuration;
 
   useEffect(() => {
     return () => {
@@ -332,7 +347,6 @@ export function Editor() {
               title={title}
               subtitle={subtitle}
               presetId={preset.id}
-              durationSeconds={preset.durationSeconds}
               aspect={aspect}
               audioUrl={audioUrl}
               volume={volume / 100}
@@ -377,7 +391,11 @@ export function Editor() {
           <div className="timeline-panel">
             <div className="section-heading">
               <h3>Timeline</h3>
-              <span>{preset.durationSeconds}s composition</span>
+              <span>
+                {hasMedia
+                  ? `${compositionDuration.toFixed(1)}s composition`
+                  : "No media"}
+              </span>
             </div>
 
             <div className="timeline-ruler">
@@ -417,9 +435,9 @@ export function Editor() {
             <div className="timeline-track">
               <span className="track-label">VIDEO</span>
               <div className="track-clip">
-                {Array.isArray(videoAsset)
+                {videoAsset.length
                   ? `${videoAsset.length} videos imported`
-                  : videoAsset?.name || "No video imported"}
+                  : "No video imported"}
               </div>
             </div>
 
@@ -500,15 +518,9 @@ export function Editor() {
                 <strong>Video Layer</strong>
 
                 <span>
-                  {Array.isArray(videoAsset)
+                  {videoAsset.length
                     ? `${videoAsset.length} videos imported`
-                    : videoAsset?.name || "No video imported"}
-                </span>
-
-                <span>
-                  {videoAsset
-                    ? "Video imported successfully"
-                    : "Import a video in Video Engine"}
+                    : "No video imported"}
                 </span>
               </div>
 
@@ -731,9 +743,7 @@ export function Editor() {
                   )}
 
                   {analysisState === "error" && (
-                    <p className="muted">
-                      {analysisError}
-                    </p>
+                    <p className="muted">{analysisError}</p>
                   )}
                 </div>
               )}
@@ -754,8 +764,6 @@ export function Editor() {
 
               <p className="muted">
                 Analyze your uploaded song to detect beat timings.
-                Camera and photo movement synchronization will be connected
-                in the next rendering step.
               </p>
             </div>
           )}
