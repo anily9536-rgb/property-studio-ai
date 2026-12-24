@@ -10,8 +10,11 @@ export function Editor() {
   const [category, setCategory] = useState("wedding");
   const [presetId, setPresetId] = useState("wedding-001");
 
-  const [photo, setPhoto] = useState("");
-  const [photoName, setPhotoName] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const photosRef = useRef([]);
+
+  const photo = photos[0]?.url || "";
+  const photoName = photos[0]?.name || "";
 
   const [videoAsset, setVideoAsset] = useState(null);
 
@@ -50,9 +53,13 @@ export function Editor() {
         item.transition,
         item.look,
         item.vfx,
-        item.textEntrance
+        item.textEntrance,
+        item.cameraMovement,
+        item.photoMovement,
+        item.textAnimation,
+        item.glitch
       ].some((value) =>
-        String(value).toLowerCase().includes(query)
+        String(value || "").toLowerCase().includes(query)
       )
     );
   }, [presets, search]);
@@ -62,11 +69,13 @@ export function Editor() {
 
   useEffect(() => {
     return () => {
-      if (photo.startsWith("blob:")) {
-        URL.revokeObjectURL(photo);
-      }
+      photosRef.current.forEach((item) => {
+        if (item.url?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.url);
+        }
+      });
     };
-  }, [photo]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -81,6 +90,16 @@ export function Editor() {
       audioRef.current.volume = volume / 100;
     }
   }, [volume, audioUrl]);
+
+  function updatePhotos(updater) {
+    setPhotos((previous) => {
+      const next =
+        typeof updater === "function" ? updater(previous) : updater;
+
+      photosRef.current = next;
+      return next;
+    });
+  }
 
   function remember(nextTitle, nextSubtitle) {
     setHistory((items) => [
@@ -124,27 +143,61 @@ export function Editor() {
   }
 
   function handlePhoto(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
 
-    if (!file.type.startsWith("image/")) {
-      alert("Please select an image file.");
+    const validFiles = files.filter((file) =>
+      file.type.startsWith("image/")
+    );
+
+    const invalidCount = files.length - validFiles.length;
+
+    if (!validFiles.length) {
+      alert("Please select image files.");
       event.target.value = "";
       return;
     }
 
-    const nextUrl = URL.createObjectURL(file);
+    if (invalidCount > 0) {
+      alert(`${invalidCount} non-image file(s) were skipped.`);
+    }
 
-    setPhoto((oldUrl) => {
-      if (oldUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(oldUrl);
+    const newPhotos = validFiles.map((file) => ({
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      url: URL.createObjectURL(file),
+      file
+    }));
+
+    updatePhotos((previous) => [...previous, ...newPhotos]);
+    event.target.value = "";
+  }
+
+  function removePhoto(id) {
+    updatePhotos((previous) => {
+      const selected = previous.find((item) => item.id === id);
+
+      if (selected?.url?.startsWith("blob:")) {
+        URL.revokeObjectURL(selected.url);
       }
 
-      return nextUrl;
+      return previous.filter((item) => item.id !== id);
     });
+  }
 
-    setPhotoName(file.name);
-    event.target.value = "";
+  function clearPhotos() {
+    updatePhotos((previous) => {
+      previous.forEach((item) => {
+        if (item.url?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.url);
+        }
+      });
+
+      return [];
+    });
   }
 
   function handleAudio(event) {
@@ -251,10 +304,11 @@ export function Editor() {
 
           <div className="preview-toolbar">
             <label className="upload-button">
-              ＋ Add Photo
+              ＋ Add Photos
               <input
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handlePhoto}
                 hidden
               />
@@ -276,7 +330,9 @@ export function Editor() {
           </div>
 
           <p className="muted preview-note">
-            {photoName || "No photo selected"} · Photo composition preview
+            {photos.length
+              ? `${photos.length} photos imported · Preview currently shows first photo`
+              : "No photo selected"}
           </p>
 
           <div className="timeline-panel">
@@ -295,8 +351,26 @@ export function Editor() {
 
             <div className="timeline-track">
               <span className="track-label">PHOTO</span>
-              <div className="track-clip">
-                {photoName || "Add a photo"}
+
+              <div className="photo-timeline-list">
+                {photos.length ? (
+                  photos.map((item, index) => (
+                    <div className="track-clip" key={item.id}>
+                      <span>
+                        {index + 1}. {item.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(item.id)}
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <span className="muted">Add photos</span>
+                )}
               </div>
             </div>
 
@@ -333,21 +407,50 @@ export function Editor() {
             <div className="tool-section">
               <p className="muted">
                 Import and manage your creative assets.
+                You can select multiple photos together.
               </p>
 
               <label className="upload-button">
-                ＋ Import Photo
+                ＋ Import Multiple Photos
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   onChange={handlePhoto}
                   hidden
                 />
               </label>
 
               <div className="asset-card">
-                <strong>Image Layer</strong>
-                <span>{photoName || "No image imported"}</span>
+                <strong>Photo Library · {photos.length} files</strong>
+
+                {photos.length ? (
+                  <>
+                    {photos.map((item, index) => (
+                      <div className="asset-card" key={item.id}>
+                        <span>
+                          {index + 1}. {item.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removePhoto(item.id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      className="tool-button"
+                      onClick={clearPhotos}
+                    >
+                      Clear All Photos
+                    </button>
+                  </>
+                ) : (
+                  <span>No images imported</span>
+                )}
               </div>
 
               <div className="asset-card">
@@ -417,11 +520,19 @@ export function Editor() {
                     <strong>{item.name}</strong>
 
                     <small>
-                      Motion: {item.motion} · Transition: {item.transition}
+                      Camera: {item.cameraMovement || item.motion}
+                      {" · "}Transition: {item.transition}
                     </small>
 
                     <small>
-                      Look: {item.look} · Text: {item.textEntrance} · VFX: {item.vfx}
+                      Look: {item.look}
+                      {" · "}Text: {item.textAnimation || item.textEntrance}
+                      {" · "}VFX: {item.vfx}
+                    </small>
+
+                    <small>
+                      Photo: {item.photoMovement || "standard"}
+                      {" · "}Glitch: {item.glitch || "none"}
                     </small>
                   </button>
                 ))}
@@ -435,15 +546,27 @@ export function Editor() {
                 <div className="selected-style">
                   <strong>Selected Video Preset</strong>
                   <br />
-                  Motion: {preset.motion}
+                  Camera: {preset.cameraMovement || preset.motion}
                   <br />
                   Transition: {preset.transition}
+                  <br />
+                  Speed Ramp: {preset.speedRamp || "constant"}
+                  <br />
+                  Glitch: {preset.glitch || "none"}
+                  <br />
+                  Photo Movement: {preset.photoMovement || "standard"}
+                  <br />
+                  Photo Crop: {preset.photoCrop || "standard"}
+                  <br />
+                  Photo Fix: {preset.photoFix || "standard"}
                   <br />
                   Color: {preset.look}
                   <br />
                   Typography: {preset.typography}
                   <br />
-                  Text Animation: {preset.textEntrance}
+                  Text Animation: {preset.textAnimation || preset.textEntrance}
+                  <br />
+                  Text Effect: {preset.textEffect || "standard"}
                   <br />
                   VFX: {preset.vfx}
                   <br />
@@ -486,7 +609,7 @@ export function Editor() {
 
               <div className="asset-card">
                 <strong>Current Text Animation</strong>
-                <span>{preset.textEntrance}</span>
+                <span>{preset.textAnimation || preset.textEntrance}</span>
               </div>
             </div>
           )}
@@ -541,8 +664,8 @@ export function Editor() {
               </label>
 
               <p className="muted">
-                Audio is passed to the photo Remotion preview.
-                Final video audio export requires export integration.
+                Audio is passed to the Remotion preview.
+                Final multi-clip video export still needs integration.
               </p>
             </div>
           )}
