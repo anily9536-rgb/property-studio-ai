@@ -7,8 +7,14 @@ export function RemotionPreview({
   photo,
   title,
   subtitle,
-  presetId
+  presetId,
+  durationSeconds = 10
 }) {
+  const safeDuration = Math.max(
+    5,
+    Math.min(60, Number(durationSeconds) || 10)
+  );
+
   return (
     <div className="remotion-preview">
       <Player
@@ -19,7 +25,7 @@ export function RemotionPreview({
           subtitle,
           presetId
         }}
-        durationInFrames={300}
+        durationInFrames={safeDuration * 30}
         compositionWidth={1080}
         compositionHeight={1920}
         fps={30}
