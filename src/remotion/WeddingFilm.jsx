@@ -2,6 +2,7 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Img,
   useCurrentFrame,
   useVideoConfig,
   interpolate,
@@ -715,11 +716,9 @@ export function WeddingFilm({
               }}
             />
           ) : (
-            <img
+            <Img
               src={photo}
               alt="Preview"
-              draggable={false}
-              decoding="async"
               style={{
                 display: "block",
                 width: "100%",
