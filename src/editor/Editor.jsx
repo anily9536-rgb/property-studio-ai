@@ -8,6 +8,13 @@ import { analyzeSong } from "../audio/beatAnalyzer.js";
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
 
+function formatAudioTime(seconds) {
+  const value = Math.max(0, Number(seconds) || 0);
+  const minutes = Math.floor(value / 60);
+  const secs = (value % 60).toFixed(1).padStart(4, "0");
+  return `${String(minutes).padStart(2, "0")}:${secs}`;
+}
+
 export function Editor() {
   const [category, setCategory] = useState("wedding");
   const [presetId, setPresetId] = useState("wedding-001");
@@ -30,6 +37,11 @@ export function Editor() {
   const [audioFile, setAudioFile] = useState(null);
   const [volume, setVolume] = useState(80);
   const audioRef = useRef(null);
+
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [audioCropStart, setAudioCropStart] = useState(0);
+  const [audioCropEnd, setAudioCropEnd] = useState(0);
+  const [audioCropPlaying, setAudioCropPlaying] = useState(false);
 
   const [lyrics, setLyrics] = useState([]);
   const [lyricsEnabled, setLyricsEnabled] = useState(true);
@@ -83,7 +95,6 @@ export function Editor() {
     return videoAsset.reduce((sum, item) => {
       const start = Number(item.start ?? 0);
       const end = Number(item.end ?? 0);
-
       return sum + Math.max(0, end - start);
     }, 0);
   }, [videoAsset]);
@@ -242,12 +253,16 @@ export function Editor() {
       if (oldUrl.startsWith("blob:")) {
         URL.revokeObjectURL(oldUrl);
       }
-
       return nextUrl;
     });
 
     setAudioFile(file);
     setAudioName(file.name);
+
+    setAudioDuration(0);
+    setAudioCropStart(0);
+    setAudioCropEnd(0);
+    setAudioCropPlaying(false);
 
     setSongAnalysis(null);
     setAnalysisState("idle");
@@ -258,6 +273,53 @@ export function Editor() {
     setLyricsEnabled(true);
 
     event.target.value = "";
+  }
+
+  function handleAudioMetadata(event) {
+    const duration = Number(event.currentTarget.duration) || 0;
+
+    setAudioDuration(duration);
+    setAudioCropStart(0);
+    setAudioCropEnd(duration);
+  }
+
+  function handleAudioTimeUpdate(event) {
+    const audio = event.currentTarget;
+
+    if (
+      audioCropPlaying &&
+      audioCropEnd > audioCropStart &&
+      audio.currentTime >= audioCropEnd
+    ) {
+      audio.pause();
+      audio.currentTime = audioCropStart;
+      setAudioCropPlaying(false);
+    }
+  }
+
+  function previewAudioCrop() {
+    const audio = audioRef.current;
+
+    if (!audio || !audioDuration) return;
+
+    audio.pause();
+    audio.currentTime = audioCropStart;
+    setAudioCropPlaying(true);
+
+    audio.play().catch(() => {
+      setAudioCropPlaying(false);
+    });
+  }
+
+  function stopAudioCropPreview() {
+    const audio = audioRef.current;
+
+    if (audio) {
+      audio.pause();
+      audio.currentTime = audioCropStart;
+    }
+
+    setAudioCropPlaying(false);
   }
 
   async function handleAnalyzeSong() {
@@ -271,23 +333,17 @@ export function Editor() {
 
     try {
       const result = await analyzeSong(audioFile);
-
       setSongAnalysis(result);
       setAnalysisState("done");
     } catch (error) {
       console.error("Song analysis failed:", error);
-
-      setAnalysisError(
-        error.message || "Song analysis failed."
-      );
-
+      setAnalysisError(error.message || "Song analysis failed.");
       setAnalysisState("error");
     }
   }
 
   function handleCategory(event) {
     const next = event.target.value;
-
     setCategory(next);
     setPresetId(`${next}-001`);
     setSearch("");
@@ -376,6 +432,8 @@ export function Editor() {
               lyrics={lyrics}
               lyricsEnabled={lyricsEnabled}
               lyricsOffset={lyricsOffset}
+              audioCropStart={audioCropStart}
+              audioCropEnd={audioCropEnd}
             />
           </div>
 
@@ -396,9 +454,7 @@ export function Editor() {
               <select
                 className="library-select"
                 value={aspect}
-                onChange={(event) =>
-                  setAspect(event.target.value)
-                }
+                onChange={(event) => setAspect(event.target.value)}
               >
                 <option>9:16</option>
                 <option>16:9</option>
@@ -434,15 +490,11 @@ export function Editor() {
 
             <div className="timeline-track">
               <span className="track-label">PHOTO</span>
-
               <div className="photo-timeline-list">
                 {photos.length ? (
                   photos.map((item, index) => (
                     <div className="track-clip" key={item.id}>
-                      <span>
-                        {index + 1}. {item.name}
-                      </span>
-
+                      <span>{index + 1}. {item.name}</span>
                       <button
                         type="button"
                         onClick={() => removePhoto(item.id)}
@@ -459,7 +511,6 @@ export function Editor() {
 
             <div className="timeline-track">
               <span className="track-label">VIDEO</span>
-
               <div className="track-clip">
                 {videoAsset.length
                   ? `${videoAsset.length} videos imported`
@@ -469,7 +520,6 @@ export function Editor() {
 
             <div className="timeline-track">
               <span className="track-label">TEXT</span>
-
               <div className="track-clip text-clip">
                 {title || "Title layer"}
               </div>
@@ -477,15 +527,15 @@ export function Editor() {
 
             <div className="timeline-track">
               <span className="track-label">AUDIO</span>
-
               <div className="track-clip audio-clip">
-                {audioName || "No audio selected"}
+                {audioName
+                  ? `${audioName} · ${formatAudioTime(audioCropStart)}–${formatAudioTime(audioCropEnd)}`
+                  : "No audio selected"}
               </div>
             </div>
 
             <div className="timeline-track">
               <span className="track-label">LYRICS</span>
-
               <div className="photo-timeline-list">
                 {lyrics.length ? (
                   lyrics.map((item, index) => (
@@ -493,8 +543,7 @@ export function Editor() {
                       className="track-clip text-clip"
                       key={`${index}-${item.start}`}
                     >
-                      {item.word} ·{" "}
-                      {Number(item.start).toFixed(2)}s
+                      {item.word} · {Number(item.start).toFixed(2)}s
                     </div>
                   ))
                 ) : (
@@ -532,21 +581,13 @@ export function Editor() {
               </label>
 
               <div className="asset-card">
-                <strong>
-                  Photo Library · {photos.length} files
-                </strong>
+                <strong>Photo Library · {photos.length} files</strong>
 
                 {photos.length ? (
                   <>
                     {photos.map((item, index) => (
-                      <div
-                        className="asset-card"
-                        key={item.id}
-                      >
-                        <span>
-                          {index + 1}. {item.name}
-                        </span>
-
+                      <div className="asset-card" key={item.id}>
+                        <span>{index + 1}. {item.name}</span>
                         <button
                           type="button"
                           onClick={() => removePhoto(item.id)}
@@ -593,17 +634,13 @@ export function Editor() {
 
               <label className="library-label">
                 Business Category
-
                 <select
                   value={category}
                   onChange={handleCategory}
                   className="library-select"
                 >
                   {PRESET_CATEGORIES.map((item) => (
-                    <option
-                      key={item.id}
-                      value={item.id}
-                    >
+                    <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
@@ -619,9 +656,7 @@ export function Editor() {
                 type="search"
                 placeholder="Search motion, transition, look..."
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(event) => setSearch(event.target.value)}
               />
 
               <div className="preset-list">
@@ -637,13 +672,11 @@ export function Editor() {
                     onClick={() => setPresetId(item.id)}
                   >
                     <strong>{item.name}</strong>
-
                     <small>
                       Camera: {item.cameraMovement || item.motion}
                       {" · "}
                       Transition: {item.transition}
                     </small>
-
                     <small>
                       Look: {item.look}
                       {" · "}
@@ -651,7 +684,6 @@ export function Editor() {
                       {" · "}
                       VFX: {item.vfx}
                     </small>
-
                     <small>
                       Photo: {item.photoMovement || "standard"}
                       {" · "}
@@ -742,7 +774,7 @@ export function Editor() {
 
           {activeTab === "Audio" && (
             <div className="tool-section">
-              <h3>Audio Studio</h3>
+              <h3>🎵 Audio Studio</h3>
 
               <label className="upload-button">
                 ＋ Import Audio
@@ -761,18 +793,99 @@ export function Editor() {
 
               {audioUrl && (
                 <div className="asset-card">
-                  <strong>Audio Preview</strong>
+                  <strong>🎵 Audio Crop Studio</strong>
+
+                  <p className="muted">
+                    Song ka Start aur End select karke sirf wahi part video mein lagao.
+                  </p>
 
                   <audio
                     ref={audioRef}
                     src={audioUrl}
                     controls
                     preload="metadata"
+                    onLoadedMetadata={handleAudioMetadata}
+                    onTimeUpdate={handleAudioTimeUpdate}
+                    onEnded={() => setAudioCropPlaying(false)}
                     style={{
                       width: "100%",
                       marginTop: 12
                     }}
                   />
+
+                  <p className="muted">
+                    Total Duration: {formatAudioTime(audioDuration)}
+                  </p>
+
+                  <label className="library-label">
+                    Crop Start · {formatAudioTime(audioCropStart)}
+                    <input
+                      className="range-control"
+                      type="range"
+                      min="0"
+                      max={audioDuration || 0}
+                      step="0.1"
+                      value={Math.min(audioCropStart, audioDuration || 0)}
+                      disabled={!audioDuration}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        setAudioCropStart(
+                          Math.min(value, Math.max(0, audioCropEnd - 0.1))
+                        );
+                        setAudioCropPlaying(false);
+                        if (audioRef.current) audioRef.current.pause();
+                      }}
+                    />
+                  </label>
+
+                  <label className="library-label">
+                    Crop End · {formatAudioTime(audioCropEnd)}
+                    <input
+                      className="range-control"
+                      type="range"
+                      min="0"
+                      max={audioDuration || 0}
+                      step="0.1"
+                      value={Math.min(audioCropEnd, audioDuration || 0)}
+                      disabled={!audioDuration}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        setAudioCropEnd(
+                          Math.max(value, audioCropStart + 0.1)
+                        );
+                        setAudioCropPlaying(false);
+                        if (audioRef.current) audioRef.current.pause();
+                      }}
+                    />
+                  </label>
+
+                  <div className="asset-card">
+                    <strong>Selected Song Part</strong>
+                    <p>
+                      {formatAudioTime(audioCropStart)} – {formatAudioTime(audioCropEnd)}
+                    </p>
+                    <p>
+                      Clip Length: {formatAudioTime(
+                        Math.max(0, audioCropEnd - audioCropStart)
+                      )}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="upload-button"
+                    onClick={
+                      audioCropPlaying
+                        ? stopAudioCropPreview
+                        : previewAudioCrop
+                    }
+                    disabled={!audioDuration || audioCropEnd <= audioCropStart}
+                    style={{ width: "100%", padding: 13 }}
+                  >
+                    {audioCropPlaying
+                      ? "⏹ Stop Crop Preview"
+                      : "▶ Play Selected Song Crop"}
+                  </button>
                 </div>
               )}
 
@@ -796,16 +909,13 @@ export function Editor() {
                       <p>
                         Estimated BPM: {songAnalysis.bpm || "Not detected"}
                       </p>
-
                       <p>
                         Detected Beats: {songAnalysis.beatCount}
                       </p>
-
                       <p>
                         Song Duration:{" "}
                         {Number(songAnalysis.duration || 0).toFixed(1)} seconds
                       </p>
-
                       <p>Analysis: Complete</p>
                     </div>
                   )}
@@ -818,7 +928,6 @@ export function Editor() {
 
               <label className="library-label">
                 Volume · {volume}%
-
                 <input
                   className="range-control"
                   type="range"
@@ -846,19 +955,14 @@ export function Editor() {
 
               <div className="asset-card">
                 <strong>Lyrics Preview Connection</strong>
-
                 <p>
                   Animated Lyrics:{" "}
                   {lyricsEnabled ? "Enabled" : "Disabled"}
                 </p>
-
                 <p>
                   Lyrics Offset: {lyricsOffset.toFixed(2)} seconds
                 </p>
-
-                <p>
-                  Words: {lyrics.length}
-                </p>
+                <p>Words: {lyrics.length}</p>
               </div>
             </div>
           )}
@@ -869,13 +973,10 @@ export function Editor() {
 
               <label className="library-label">
                 Canvas Ratio
-
                 <select
                   className="library-select"
                   value={aspect}
-                  onChange={(event) =>
-                    setAspect(event.target.value)
-                  }
+                  onChange={(event) => setAspect(event.target.value)}
                 >
                   <option>9:16</option>
                   <option>16:9</option>
@@ -886,7 +987,6 @@ export function Editor() {
 
               <label className="library-label">
                 Clip In · {startTrim}%
-
                 <input
                   className="range-control"
                   type="range"
@@ -895,10 +995,7 @@ export function Editor() {
                   value={startTrim}
                   onChange={(event) =>
                     setStartTrim(
-                      Math.min(
-                        Number(event.target.value),
-                        endTrim - 5
-                      )
+                      Math.min(Number(event.target.value), endTrim - 5)
                     )
                   }
                 />
@@ -906,7 +1003,6 @@ export function Editor() {
 
               <label className="library-label">
                 Clip Out · {endTrim}%
-
                 <input
                   className="range-control"
                   type="range"
@@ -915,10 +1011,7 @@ export function Editor() {
                   value={endTrim}
                   onChange={(event) =>
                     setEndTrim(
-                      Math.max(
-                        Number(event.target.value),
-                        startTrim + 5
-                      )
+                      Math.max(Number(event.target.value), startTrim + 5)
                     )
                   }
                 />
