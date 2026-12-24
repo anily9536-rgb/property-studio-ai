@@ -1,0 +1,25 @@
+
+{
+  "name": "property-studio-ai-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "studio": "remotion studio src/remotion/index.jsx",
+    "render": "remotion render src/remotion/index.jsx WeddingFilm out/video.mp4"
+  },
+  "dependencies": {
+    "@remotion/player": "^4.0.0",
+    "gsap": "^3.13.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0"
+  }
+}
