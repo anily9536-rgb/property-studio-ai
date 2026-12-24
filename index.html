@@ -1003,6 +1003,11 @@ function drawLyricsOverlay(preset){
  if(age>hold)return;
 
  const p=preset||activePreset||{};
+    const W=canvas.width,H=canvas.height;
+  const rawFade=Math.max(0,Math.min(1,age/.12,(hold-age)/.16));
+  const fade=rawFade*rawFade*(3-2*rawFade);
+  const word=String(item.word||'').trim();
+  if(!word)return;
  if(p.category==='Events & Wedding'){
   const family=p.weddingFamily||'Romantic Cinematic';
   const style=p.weddingLyric||'golden';
@@ -1084,12 +1089,9 @@ function drawLyricsOverlay(preset){
   return;
  }
 
- const W=canvas.width,H=canvas.height;
- const rawFade=Math.max(0,Math.min(1,age/.12,(hold-age)/.16));
- const fade=rawFade*rawFade*(3-2*rawFade);
+ 
  const pulse=.5+.5*Math.sin(currentVideoTime*7);
- const word=String(item.word||'').trim();
- if(!word)return;
+ 
 
  ctx.save();
  ctx.globalAlpha=fade;
