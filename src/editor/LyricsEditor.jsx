@@ -6,7 +6,6 @@ function parseRows(text) {
     .split(/\r?\n/)
     .map((line) => {
       const parts = line.split("|").map((part) => part.trim());
-
       if (parts.length < 3) return null;
 
       const start = Number(parts[0]);
@@ -37,16 +36,27 @@ function formatTime(seconds) {
 export function LyricsEditor({
   audioFile,
   lyrics = [],
-  onLyricsChange
+  onLyricsChange,
+  onLyricsSettingsChange
 }) {
   const [text, setText] = useState("");
-  const [status, setStatus] = useState("Upload song, then generate lyrics.");
+  const [status, setStatus] = useState(
+    "Upload song, then generate lyrics."
+  );
   const [loading, setLoading] = useState(false);
+
   const [cropStart, setCropStart] = useState(0);
   const [cropEnd, setCropEnd] = useState(60);
   const [duration, setDuration] = useState(0);
+
   const [offset, setOffset] = useState(0);
   const [enabled, setEnabled] = useState(true);
+
+  const parsed = useMemo(() => parseRows(text), [text]);
+
+  useEffect(() => {
+    onLyricsSettingsChange?.({ enabled, offset });
+  }, [enabled, offset, onLyricsSettingsChange]);
 
   useEffect(() => {
     if (!audioFile) {
@@ -89,12 +99,9 @@ export function LyricsEditor({
     );
   }, [lyrics]);
 
-  const parsed = useMemo(() => parseRows(text), [text]);
-
   function publish(nextText) {
     setText(nextText);
-    const entries = parseRows(nextText);
-    onLyricsChange?.(entries);
+    onLyricsChange?.(parseRows(nextText));
   }
 
   async function generateLyrics() {
@@ -283,22 +290,33 @@ export function LyricsEditor({
 
     const url = URL.createObjectURL(audioFile);
     const audio = new Audio(url);
+    let cleaned = false;
 
-    audio.currentTime = Math.max(0, Number(cropStart) || 0);
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      audio.pause();
+      audio.src = "";
+      URL.revokeObjectURL(url);
+    };
 
     audio.onloadedmetadata = () => {
       audio.currentTime = Math.max(0, Number(cropStart) || 0);
       audio.play().catch(() => {
         setStatus("Browser ne audio preview block kiya.");
+        cleanup();
       });
     };
 
     audio.ontimeupdate = () => {
       if (audio.currentTime >= Number(cropEnd)) {
-        audio.pause();
-        audio.src = "";
-        URL.revokeObjectURL(url);
+        cleanup();
       }
+    };
+
+    audio.onerror = () => {
+      setStatus("Audio preview nahi chal paya.");
+      cleanup();
     };
   }
 
@@ -383,7 +401,7 @@ export function LyricsEditor({
       </div>
 
       <div className="asset-card">
-        <strong>Lyrics Timing</strong>
+        <strong>Lyrics Timing & Display</strong>
 
         <label>
           Video mein song offset · {offset.toFixed(2)}s
@@ -406,6 +424,10 @@ export function LyricsEditor({
           />
           Show animated lyrics in video
         </label>
+
+        <p className="muted">
+          Offset se lyrics ka video mein aane ka time adjust hoga.
+        </p>
       </div>
 
       <button
@@ -414,7 +436,9 @@ export function LyricsEditor({
         onClick={generateLyrics}
         disabled={!audioFile || loading}
       >
-        {loading ? "AI Listening to Song..." : "🎧 Auto Listen + Generate Lyrics"}
+        {loading
+          ? "AI Listening to Song..."
+          : "🎧 Auto Listen + Generate Lyrics"}
       </button>
 
       <button
@@ -465,7 +489,7 @@ export function LyricsEditor({
         <strong>Edit Every Word · Start | End | Word</strong>
 
         <p className="muted">
-          Neeche kisi bhi word ya timing ko badlo. Har line alag word hai.
+          Kisi bhi word ki spelling aur timing yahan sudhar sakte ho.
         </p>
 
         <textarea
@@ -525,13 +549,9 @@ export function LyricsEditor({
       </div>
 
       <p className="muted">
-        Note: AI timing word-level hai, lekin noisy music ya unclear vocals mein
-        transcription galat ho sakti hai. Final video mein use karne se pehle
-        lyrics aur timing review kar lena.
+        AI transcription noisy music ya unclear vocals mein galat ho sakti hai.
+        Final video se pehle words aur timing check kar lena.
       </p>
-
-      <input type="hidden" value={enabled ? "on" : "off"} readOnly />
-      <input type="hidden" value={offset} readOnly />
     </div>
   );
 }
