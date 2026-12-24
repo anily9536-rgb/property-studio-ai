@@ -2,7 +2,6 @@
 import React from "react";
 import {
   AbsoluteFill,
-  Img,
   Video,
   useCurrentFrame,
   useVideoConfig,
@@ -23,6 +22,7 @@ function findPreset(presetId) {
     const match = presets.find((item) => item.id === presetId);
     if (match) return match;
   }
+
   return PRESET_LIBRARY.wedding[0];
 }
 
@@ -93,9 +93,7 @@ function getBeatMotion(beatData, absoluteSeconds, bpm) {
       nearestBeat = beat;
     }
 
-    if (beat > absoluteSeconds + 0.5) {
-      break;
-    }
+    if (beat > absoluteSeconds + 0.5) break;
   }
 
   const safeBpm = Math.max(60, Math.min(180, bpm || 110));
@@ -121,8 +119,7 @@ function getBeatMotion(beatData, absoluteSeconds, bpm) {
     0.78;
 
   const strongBeat =
-    nearestBeat !== null &&
-    nearestDistance < 0.065
+    nearestBeat !== null && nearestDistance < 0.065
       ? pulse * intensity
       : 0;
 
@@ -201,7 +198,7 @@ export function WeddingFilm({
     { extrapolateLeft: "clamp" }
   );
 
-  // BASE CAMERA MOVEMENT
+  // CAMERA MOVEMENT
   let scale = 1;
   let moveX = 0;
   let moveY = 0;
@@ -338,15 +335,10 @@ export function WeddingFilm({
     rotate = Math.sin(progress * Math.PI) * 1.2;
   }
 
-  // MUSIC-SYNC CAMERA MOVEMENT
-  // Zoom pulse on every detected beat.
-  const cameraPulse = hasBeatSync
-    ? beat.pulse * 0.085
-    : 0;
-
+  // MUSIC SYNC
+  const cameraPulse = hasBeatSync ? beat.pulse * 0.085 : 0;
   scale += cameraPulse;
 
-  // Subtle impact movement on strong beats.
   if (hasBeatSync) {
     const direction = Math.sin(absoluteSeconds * 17);
 
@@ -356,7 +348,7 @@ export function WeddingFilm({
     rotate += Math.sin(absoluteSeconds * 13) * beat.strongBeat * 0.35;
   }
 
-  // COLOR AND PHOTO FIX
+  // COLOR FILTERS
   const lookFilter = LOOK_FILTERS[preset.look] || "none";
   const fixFilter = FIX_FILTERS[preset.photoFix] || "none";
 
@@ -465,7 +457,6 @@ export function WeddingFilm({
   const isGlitch = preset.glitch && preset.glitch !== "none";
   const glitchPulse = isGlitch && frame % 23 < 3;
 
-  // BEAT-SYNC TEXT PULSE
   const textBeatScale = hasBeatSync
     ? 1 + beat.pulse * 0.045
     : 1;
@@ -507,7 +498,6 @@ export function WeddingFilm({
   const vfx = preset.vfx;
   const showParticles = vfx && vfx !== "none";
 
-  // MUSIC-SYNC FLASH
   const beatFlashOpacity = hasBeatSync
     ? beat.strongBeat * 0.22
     : 0;
@@ -544,9 +534,13 @@ export function WeddingFilm({
               }}
             />
           ) : (
-            <Img
+            <img
               src={photo}
+              alt="Preview"
+              draggable={false}
+              decoding="async"
               style={{
+                display: "block",
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
