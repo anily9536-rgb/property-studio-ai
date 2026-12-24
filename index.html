@@ -2607,6 +2607,29 @@ console.log('Preset-specific animation profiles loaded.');
 // ===== END PRESET PROFILE UPGRADE =====
 
 presets=buildPresets($('business').value,'photo');
+  
+// FIX: Assign profiles AFTER presets are generated.
+presets.forEach((p,i)=>{
+ const wedding=p.category==='Events & Wedding';
+
+ if(wedding){
+  const family=p.weddingFamily||'';
+
+  if(family==='Anime Story') p.effectProfile='soft-glow';
+  else if(family==='Multi-Frame Story') p.effectProfile='triptych';
+  else if(family==='Night Love') p.effectProfile='particles';
+  else if(family==='Midnight Sparkle') p.effectProfile='light-sweep';
+  else if(family==='Red Floral Lyrics') p.effectProfile='film-frame';
+  else p.effectProfile='cinematic';
+ }else{
+  p.effectProfile=psaiProfiles[(i*7+Math.floor(i/10))%psaiProfiles.length];
+ }
+
+ p.beatProfile=(i%5===0);
+ p.beatCutProfile=(i%7===0);
+ p.effectProfileName=psaiProfileNames[p.effectProfile]||'Cinematic Camera';
+});
+
 showPresets();
 timeline();
 draw();
