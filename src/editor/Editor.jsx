@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
@@ -6,6 +5,26 @@ import { VideoEngine } from "./VideoEngine.jsx";
 import { LyricsEditor } from "./LyricsEditor.jsx";
 import { ExportStudio } from "./ExportStudio.jsx";
 import { analyzeSong } from "../audio/beatAnalyzer.js";
+
+function readPhotoAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Photo loading failed."));
+      }
+    };
+
+    reader.onerror = () => {
+      reject(reader.error || new Error("Photo could not be read."));
+    };
+
+    reader.readAsDataURL(file);
+  });
+}
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
 
@@ -105,16 +124,6 @@ export function Editor() {
 
   useEffect(() => {
     return () => {
-      photosRef.current.forEach((item) => {
-        if (item.url?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.url);
-        }
-      });
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
       if (audioUrl.startsWith("blob:")) {
         URL.revokeObjectURL(audioUrl);
       }
@@ -180,7 +189,7 @@ export function Editor() {
     setSubtitle(next.subtitle);
   }
 
-  function handlePhoto(event) {
+  async function handlePhoto(event) {
     const files = Array.from(event.target.files || []);
 
     if (!files.length) return;
@@ -195,46 +204,39 @@ export function Editor() {
       return;
     }
 
-    const newPhotos = validFiles.map((file) => ({
-      id:
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: file.name,
-      url: URL.createObjectURL(file),
-      file
-    }));
+    try {
+      const newPhotos = await Promise.all(
+        validFiles.map(async (file) => ({
+          id:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          name: file.name,
+          url: await readPhotoAsDataURL(file),
+          file
+        }))
+      );
 
-    updatePhotos((previous) => [
-      ...previous,
-      ...newPhotos
-    ]);
-
-    event.target.value = "";
+      updatePhotos((previous) => [
+        ...previous,
+        ...newPhotos
+      ]);
+    } catch (error) {
+      console.error("Photo import failed:", error);
+      alert("Photo load nahi hui. Please dobara try karo.");
+    } finally {
+      event.target.value = "";
+    }
   }
 
   function removePhoto(id) {
-    updatePhotos((previous) => {
-      const selected = previous.find((item) => item.id === id);
-
-      if (selected?.url?.startsWith("blob:")) {
-        URL.revokeObjectURL(selected.url);
-      }
-
-      return previous.filter((item) => item.id !== id);
-    });
+    updatePhotos((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
   }
 
   function clearPhotos() {
-    updatePhotos((previous) => {
-      previous.forEach((item) => {
-        if (item.url?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.url);
-        }
-      });
-
-      return [];
-    });
+    updatePhotos([]);
   }
 
   function handleAudio(event) {
