@@ -18,19 +18,37 @@ export function RemotionPreview({
   durationSeconds = 10,
   aspect = "9:16",
   audioUrl = "",
-  volume = 0.8
+  volume = 0.8,
+  videoAsset = null
 }) {
+  const videoAvailable =
+    Boolean(videoAsset?.url) &&
+    Number(videoAsset?.end) > Number(videoAsset?.start);
+
+  const trimStartSeconds = videoAvailable
+    ? Number(videoAsset.start)
+    : 0;
+
+  const trimEndSeconds = videoAvailable
+    ? Number(videoAsset.end)
+    : 0;
+
+  const selectedDuration = videoAvailable
+    ? trimEndSeconds - trimStartSeconds
+    : Number(durationSeconds) || 10;
+
   const safeDuration = Math.max(
-    5,
-    Math.min(60, Number(durationSeconds) || 10)
+    1,
+    Math.min(300, selectedDuration)
   );
 
-  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+  const canvas =
+    CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
   return (
     <div className="remotion-preview">
       <Player
-        key={aspect}
+        key={`${aspect}-${videoAsset?.url || "photo"}`}
         component={WeddingFilm}
         inputProps={{
           photo,
@@ -38,9 +56,12 @@ export function RemotionPreview({
           subtitle,
           presetId,
           audioUrl,
-          volume
+          volume,
+          videoUrl: videoAvailable ? videoAsset.url : "",
+          trimStartSeconds,
+          trimEndSeconds
         }}
-        durationInFrames={safeDuration * 30}
+        durationInFrames={Math.ceil(safeDuration * 30)}
         compositionWidth={canvas.width}
         compositionHeight={canvas.height}
         fps={30}
