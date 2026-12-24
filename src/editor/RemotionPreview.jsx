@@ -23,11 +23,12 @@ function getValidVideos(videoAsset, videos) {
         ? [videoAsset]
         : [];
 
-  return source.filter(
-    (item) =>
-      item?.url &&
-      Number(item.end) > Number(item.start)
-  );
+  return source.filter((item) => {
+    const start = Number(item.start ?? 0);
+    const end = Number(item.end ?? 0);
+
+    return item?.url && end > start;
+  });
 }
 
 function MultiAssetFilm({
@@ -39,7 +40,8 @@ function MultiAssetFilm({
   subtitle,
   presetId,
   audioUrl,
-  volume
+  volume,
+  beatData = null
 }) {
   const photoList = photos.length
     ? photos
@@ -49,6 +51,8 @@ function MultiAssetFilm({
 
   const videoList = getValidVideos(videoAsset, videos);
 
+  let videoTimelineOffset = photoList.length * PHOTO_SECONDS;
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
       {audioUrl ? (
@@ -56,27 +60,38 @@ function MultiAssetFilm({
       ) : null}
 
       <Series>
-        {photoList.map((item, index) => (
-          <Series.Sequence
-            key={item.id || `photo-${index}`}
-            durationInFrames={PHOTO_SECONDS * FPS}
-          >
-            <WeddingFilm
-              photo={item.url}
-              title={title}
-              subtitle={subtitle}
-              presetId={presetId}
-            />
-          </Series.Sequence>
-        ))}
+        {photoList.map((item, index) => {
+          const photoOffset = index * PHOTO_SECONDS;
+
+          return (
+            <Series.Sequence
+              key={item.id || `photo-${index}`}
+              durationInFrames={PHOTO_SECONDS * FPS}
+            >
+              <WeddingFilm
+                photo={item.url}
+                title={title}
+                subtitle={subtitle}
+                presetId={presetId}
+                beatData={beatData}
+                sequenceStartSeconds={photoOffset}
+              />
+            </Series.Sequence>
+          );
+        })}
 
         {videoList.map((item, index) => {
-          const start = Number(item.start);
-          const end = Number(item.end);
+          const start = Number(item.start ?? 0);
+          const end = Number(item.end ?? 0);
+
           const frames = Math.max(
             1,
             Math.ceil((end - start) * FPS)
           );
+
+          const currentOffset = videoTimelineOffset;
+
+          videoTimelineOffset += end - start;
 
           return (
             <Series.Sequence
@@ -90,6 +105,8 @@ function MultiAssetFilm({
                 title={title}
                 subtitle={subtitle}
                 presetId={presetId}
+                beatData={beatData}
+                sequenceStartSeconds={currentOffset}
               />
             </Series.Sequence>
           );
@@ -102,6 +119,8 @@ function MultiAssetFilm({
               title={title}
               subtitle={subtitle}
               presetId={presetId}
+              beatData={beatData}
+              sequenceStartSeconds={0}
             />
           </Series.Sequence>
         )}
@@ -121,7 +140,8 @@ export function RemotionPreview({
   aspect = "9:16",
   audioUrl = "",
   volume = 0.8,
-  videoAsset = null
+  videoAsset = null,
+  beatData = null
 }) {
   const photoList = photos.length
     ? photos
@@ -145,7 +165,10 @@ export function RemotionPreview({
 
   const totalFrames =
     photoFrames + videoFrames ||
-    Math.max(1, Math.ceil((Number(durationSeconds) || 10) * FPS));
+    Math.max(
+      1,
+      Math.ceil((Number(durationSeconds) || 10) * FPS)
+    );
 
   const safeDuration = Math.max(
     1,
@@ -159,10 +182,14 @@ export function RemotionPreview({
     .map((item) => item.id || item.url)
     .join("|");
 
+  const beatKey = beatData?.beats?.length
+    ? `${beatData.bpm}-${beatData.beatCount}`
+    : "no-beats";
+
   return (
     <div className="remotion-preview">
       <Player
-        key={`${aspect}-${photoList.length}-${videoKey}`}
+        key={`${aspect}-${photoList.length}-${videoKey}-${beatKey}`}
         component={MultiAssetFilm}
         inputProps={{
           photos: photoList,
@@ -172,7 +199,8 @@ export function RemotionPreview({
           subtitle,
           presetId,
           audioUrl,
-          volume
+          volume,
+          beatData
         }}
         durationInFrames={safeDuration}
         compositionWidth={canvas.width}
