@@ -2180,6 +2180,243 @@ $('brochure').onclick=()=>{
  w.document.close();
 };
 
+// ===== PROPERTY STUDIO AI: BEAT SYNC UPGRADE =====
+let beatSyncTimes=[];
+let beatSyncReady=false;
+let beatCutEnabled=false;
+let beatEffectsEnabled=true;
+let beatsPerPhoto=2;
+let beatAudioContext=null;
+
+const baseDrawAssetBeat=drawAsset;
+const baseRenderFrameBeat=renderFrame;
+
+// Beat analysis controls
+$('audioEditor').insertAdjacentHTML('beforeend',`
+<div class="panel" id="beatSyncPanel" style="margin-top:12px">
+ <h3>🎵 AI Beat Sync Studio</h3>
+ <div class="row">
+  <label style="display:flex;gap:8px;align-items:center">
+   <input id="beatEffectsToggle" type="checkbox" checked>
+   Beat Flash / Zoom / Shake Effects
+  </label>
+ </div>
+ <div class="row">
+  <label style="display:flex;gap:8px;align-items:center">
+   <input id="beatCutToggle" type="checkbox">
+   Auto Photo Change on Beat
+  </label>
+ </div>
+ <label>Photo Change Frequency</label>
+ <select id="beatsPerPhoto">
+  <option value="1">Every Beat</option>
+  <option value="2" selected>Every 2 Beats</option>
+  <option value="4">Every 4 Beats</option>
+ </select>
+ <div class="row">
+  <button id="analyzeBeatsBtn" type="button">Analyze Music Beats</button>
+ </div>
+ <div id="beatSyncStatus" style="color:#6ee7d2;margin-top:8px">
+  Select audio to analyze beats.
+ </div>
+</div>`);
+
+$('beatEffectsToggle').onchange=()=>{
+ beatEffectsEnabled=$('beatEffectsToggle').checked;
+};
+
+$('beatCutToggle').onchange=()=>{
+ beatCutEnabled=$('beatCutToggle').checked;
+};
+
+$('beatsPerPhoto').onchange=()=>{
+ beatsPerPhoto=Number($('beatsPerPhoto').value)||2;
+};
+
+// Analyze selected audio crop
+async function analyzeMusicBeats(){
+ if(!audioEl)return status('Pehle audio select karo.');
+
+ const file=$('audio').files[0];
+ if(!file)return status('Audio file nahi mili.');
+
+ const out=$('beatSyncStatus');
+ out.textContent='Analyzing music... Please wait.';
+
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('Web Audio API not supported');
+
+  if(!beatAudioContext)beatAudioContext=new AC();
+
+  const raw=await file.arrayBuffer();
+  const buffer=await beatAudioContext.decodeAudioData(raw);
+
+  const start=Number($('audioStart').value)||0;
+  const end=Number($('audioEnd').value)||buffer.duration;
+  const channel=buffer.getChannelData(0);
+  const rate=buffer.sampleRate;
+
+  const hop=Math.max(256,Math.floor(rate*.025));
+  const energies=[];
+
+  for(let pos=Math.floor(start*rate);pos<Math.min(channel.length,end*rate);pos+=hop){
+   let sum=0,count=0;
+   for(let j=0;j<hop&&pos+j<channel.length;j++){
+    sum+=channel[pos+j]*channel[pos+j];
+    count++;
+   }
+   energies.push(Math.sqrt(sum/Math.max(1,count)));
+  }
+
+  const mean=energies.reduce((a,b)=>a+b,0)/Math.max(1,energies.length);
+  const variance=energies.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,energies.length);
+  const threshold=mean+Math.sqrt(variance)*.65;
+
+  const detected=[];
+  let last=-999;
+
+  for(let i=2;i<energies.length-2;i++){
+   const v=energies[i];
+   if(
+    v>threshold &&
+    v>=energies[i-1] &&
+    v>=energies[i+1] &&
+    v>=energies[i-2] &&
+    v>=energies[i+2]
+   ){
+    const sec=start+i*hop/rate;
+    if(sec-last>.22){
+     detected.push(sec-start);
+     last=sec;
+    }
+   }
+  }
+
+  const offset=Math.max(0,Number($('audioOffset').value)||0);
+  beatSyncTimes=detected.map(t=>t+offset);
+  beatSyncReady=true;
+
+  out.textContent=
+   'Analysis complete: '+detected.length+
+   ' beats detected. Beat sync ready.';
+
+  status('Music beat analysis complete.');
+ }catch(err){
+  console.error(err);
+  out.textContent='Beat analysis failed: '+err.message;
+ }
+}
+
+$('analyzeBeatsBtn').onclick=analyzeMusicBeats;
+
+// Automatically analyze when a new audio is selected
+const previousAudioHandler=$('audio').onchange;
+
+$('audio').onchange=async e=>{
+ if(previousAudioHandler)await previousAudioHandler.call($('audio'),e);
+
+ beatSyncTimes=[];
+ beatSyncReady=false;
+
+ const out=$('beatSyncStatus');
+ if(out)out.textContent='Audio loaded. Tap Analyze Music Beats.';
+};
+
+// Beat strength at current video time
+function getBeatSyncPulse(time){
+ if(!beatSyncReady||!beatSyncTimes.length)return 0;
+
+ let nearest=999;
+
+ for(const beat of beatSyncTimes){
+  const d=Math.abs(time-beat);
+  if(d<nearest)nearest=d;
+  if(beat>time+.5)break;
+ }
+
+ if(nearest>.32)return 0;
+ return Math.max(0,1-nearest/.32);
+}
+
+// Add real camera punch and synced light effects
+drawAsset=function(it,t){
+ const W=canvas.width,H=canvas.height;
+ const pulse=beatEffectsEnabled?getBeatSyncPulse(currentVideoTime):0;
+
+ ctx.save();
+
+ if(pulse>.01){
+  const punch=1+pulse*.045;
+  const shake=pulse*W*.008;
+
+  ctx.translate(
+   W/2+Math.sin(currentVideoTime*95)*shake,
+   H/2+Math.cos(currentVideoTime*83)*shake
+  );
+
+  ctx.scale(punch,punch);
+  ctx.translate(-W/2,-H/2);
+ }
+
+ baseDrawAssetBeat(it,t);
+ ctx.restore();
+
+ if(beatEffectsEnabled&&pulse>.01){
+  ctx.save();
+
+  // Beat flash
+  ctx.globalCompositeOperation='screen';
+  ctx.globalAlpha=pulse*.25;
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(0,0,W,H);
+
+  // Radial beat light
+  ctx.globalAlpha=pulse*.22;
+  const g=ctx.createRadialGradient(
+   W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7
+  );
+  g.addColorStop(0,'#ffffff88');
+  g.addColorStop(1,'#ffffff00');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.restore();
+ }
+};
+
+// Beat-based photo switching in preview and MP4 render
+renderFrame=function(index,localSec,list=items){
+ if(
+  beatCutEnabled&&
+  beatSyncReady&&
+  beatSyncTimes.length>1&&
+  list.length>1&&
+  list.every(x=>x.kind==='image')
+ ){
+  let beatIndex=-1;
+
+  for(let i=0;i<beatSyncTimes.length;i++){
+   if(beatSyncTimes[i]<=currentVideoTime)beatIndex=i;
+   else break;
+  }
+
+  if(beatIndex>=0){
+   const group=Math.floor(beatIndex/beatsPerPhoto);
+   const nextIndex=group%list.length;
+   const startBeat=beatSyncTimes[group*beatsPerPhoto]||0;
+
+   index=nextIndex;
+   localSec=Math.max(0,currentVideoTime-startBeat);
+  }
+ }
+
+ return baseRenderFrameBeat(index,localSec,list);
+};
+
+console.log('Property Studio AI Beat Sync Upgrade loaded.');
+// ===== END BEAT SYNC UPGRADE =====
+
 presets=buildPresets($('business').value,'photo');
 showPresets();
 timeline();
