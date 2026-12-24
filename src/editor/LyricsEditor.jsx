@@ -416,6 +416,7 @@ export function LyricsEditor({
           />
         </label>
 
+        {/* Original checkbox — kept as requested */}
         <label>
           <input
             type="checkbox"
@@ -425,8 +426,27 @@ export function LyricsEditor({
           Show animated lyrics in video
         </label>
 
+        {/* Separate ON/OFF button */}
+        <button
+          type="button"
+          className={enabled ? "upload-button" : "tool-button"}
+          onClick={() => setEnabled((current) => !current)}
+          aria-pressed={enabled}
+          style={{
+            width: "100%",
+            padding: "14px",
+            marginTop: "10px",
+            fontWeight: 800
+          }}
+        >
+          {enabled
+            ? "🟢 LYRICS ON — Video mein dikhengi"
+            : "⚫ LYRICS OFF — Video mein nahi dikhengi"}
+        </button>
+
         <p className="muted">
           Offset se lyrics ka video mein aane ka time adjust hoga.
+          OFF karne par lyrics delete nahi hongi.
         </p>
       </div>
 
