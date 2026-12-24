@@ -16,7 +16,9 @@ export function RemotionPreview({
   subtitle,
   presetId,
   durationSeconds = 10,
-  aspect = "9:16"
+  aspect = "9:16",
+  audioUrl = "",
+  volume = 0.8
 }) {
   const safeDuration = Math.max(
     5,
@@ -34,7 +36,9 @@ export function RemotionPreview({
           photo,
           title,
           subtitle,
-          presetId
+          presetId,
+          audioUrl,
+          volume
         }}
         durationInFrames={safeDuration * 30}
         compositionWidth={canvas.width}
