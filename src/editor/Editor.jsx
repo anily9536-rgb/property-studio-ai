@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
 
@@ -15,9 +15,12 @@ export function Editor() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Media");
   const [aspect, setAspect] = useState("9:16");
+
   const [audioName, setAudioName] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [volume, setVolume] = useState(80);
+  const audioRef = useRef(null);
+
   const [startTrim, setStartTrim] = useState(0);
   const [endTrim, setEndTrim] = useState(100);
   const [history, setHistory] = useState([]);
@@ -51,15 +54,25 @@ export function Editor() {
 
   useEffect(() => {
     return () => {
-      if (photo.startsWith("blob:")) URL.revokeObjectURL(photo);
+      if (photo.startsWith("blob:")) {
+        URL.revokeObjectURL(photo);
+      }
     };
   }, [photo]);
 
   useEffect(() => {
     return () => {
-      if (audioUrl.startsWith("blob:")) URL.revokeObjectURL(audioUrl);
+      if (audioUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(audioUrl);
+      }
     };
   }, [audioUrl]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume / 100;
+    }
+  }, [volume, audioUrl]);
 
   function remember(nextTitle, nextSubtitle) {
     setHistory((items) => [
@@ -73,12 +86,14 @@ export function Editor() {
 
   function undo() {
     if (!history.length) return;
+
     const previous = history[history.length - 1];
 
     setFuture((items) => [
       ...items,
       { title, subtitle }
     ]);
+
     setHistory((items) => items.slice(0, -1));
     setTitle(previous.title);
     setSubtitle(previous.subtitle);
@@ -86,12 +101,14 @@ export function Editor() {
 
   function redo() {
     if (!future.length) return;
+
     const next = future[future.length - 1];
 
     setHistory((items) => [
       ...items,
       { title, subtitle }
     ]);
+
     setFuture((items) => items.slice(0, -1));
     setTitle(next.title);
     setSubtitle(next.subtitle);
@@ -444,6 +461,22 @@ export function Editor() {
                 <span>{audioName || "No audio selected"}</span>
               </div>
 
+              {audioUrl && (
+                <div className="asset-card">
+                  <strong>Audio Preview</strong>
+                  <audio
+                    ref={audioRef}
+                    src={audioUrl}
+                    controls
+                    preload="metadata"
+                    style={{
+                      width: "100%",
+                      marginTop: 12
+                    }}
+                  />
+                </div>
+              )}
+
               <label className="library-label">
                 Volume · {volume}%
                 <input
@@ -452,13 +485,16 @@ export function Editor() {
                   min="0"
                   max="100"
                   value={volume}
-                  onChange={(e) => setVolume(Number(e.target.value))}
+                  onChange={(e) =>
+                    setVolume(Number(e.target.value))
+                  }
                 />
               </label>
 
               <p className="muted">
-                Audio selection is available. Mixing, trimming and MP4
-                audio rendering still need engine integration.
+                Audio preview and browser playback volume are connected.
+                Audio mixing, trimming and MP4 audio rendering still need
+                engine integration.
               </p>
             </div>
           )}
