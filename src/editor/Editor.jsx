@@ -4,6 +4,7 @@ import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
 import { VideoEngine } from "./VideoEngine.jsx";
 import { LyricsEditor } from "./LyricsEditor.jsx";
+import { ExportStudio } from "./ExportStudio.jsx";
 import { analyzeSong } from "../audio/beatAnalyzer.js";
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
@@ -1036,6 +1037,23 @@ export function Editor() {
           onVideoChange={(asset) => setVideoAsset(asset)}
         />
       </section>
+
+      <ExportStudio
+        photos={photos}
+        videoAsset={videoAsset}
+        title={title}
+        subtitle={subtitle}
+        presetId={preset.id}
+        aspect={aspect}
+        audioUrl={audioUrl}
+        volume={volume / 100}
+        beatData={songAnalysis}
+        lyrics={lyrics}
+        lyricsEnabled={lyricsEnabled}
+        lyricsOffset={lyricsOffset}
+        audioCropStart={audioCropStart}
+        audioCropEnd={audioCropEnd}
+      />
 
       <footer className="studio-footer">
         PROPERTY STUDIO AI · Creative workspace
