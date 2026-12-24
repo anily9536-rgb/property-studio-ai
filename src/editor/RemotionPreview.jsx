@@ -16,30 +16,34 @@ const CANVAS_SIZES = {
 
 function PreviewErrorFallback({ error }) {
   return (
-    <AbsoluteFill style={{
-      background: "#100d18",
-      color: "#fff",
-      padding: 24,
-      justifyContent: "center",
-      alignItems: "center",
-      textAlign: "center",
-      overflow: "auto"
-    }}>
+    <AbsoluteFill
+      style={{
+        background: "#100d18",
+        color: "#fff",
+        padding: 24,
+        justifyContent: "center",
+        alignItems: "center",
+        textAlign: "center",
+        overflow: "auto"
+      }}
+    >
       <div style={{ fontSize: 36 }}>⚠️</div>
       <h3>Preview Error Details</h3>
-      <pre style={{
-        width: "100%",
-        maxHeight: "65%",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-        overflow: "auto",
-        color: "#ffb4b4",
-        fontSize: 12,
-        textAlign: "left",
-        background: "#080810",
-        padding: 14,
-        borderRadius: 10
-      }}>
+      <pre
+        style={{
+          width: "100%",
+          maxHeight: "65%",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          overflow: "auto",
+          color: "#ffb4b4",
+          fontSize: 12,
+          textAlign: "left",
+          background: "#080810",
+          padding: 14,
+          borderRadius: 10
+        }}
+      >
         {error?.stack || error?.message || String(error)}
       </pre>
     </AbsoluteFill>
@@ -69,13 +73,15 @@ class PreviewErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          width: "100%",
-          aspectRatio: "9 / 16",
-          background: "#100d18",
-          borderRadius: 14,
-          overflow: "auto"
-        }}>
+        <div
+          style={{
+            width: "100%",
+            aspectRatio: "9 / 16",
+            background: "#100d18",
+            borderRadius: 14,
+            overflow: "auto"
+          }}
+        >
           <PreviewErrorFallback error={this.state.error} />
         </div>
       );
@@ -113,6 +119,8 @@ function MultiAssetFilm({
   presetId,
   audioUrl,
   volume,
+  audioCropStart = 0,
+  audioCropEnd = 0,
   beatData,
   lyrics = [],
   lyricsEnabled = true,
@@ -120,12 +128,23 @@ function MultiAssetFilm({
 }) {
   let videoOffset = photos.length * PHOTO_SECONDS;
 
+  const cropStart = Math.max(0, Number(audioCropStart) || 0);
+  const cropEnd = Number(audioCropEnd) || 0;
+
+  const validCrop = cropEnd > cropStart;
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
       {audioUrl && (
         <Audio
           src={audioUrl}
           volume={Math.max(0, Math.min(1, Number(volume ?? 0.8)))}
+          startFrom={Math.round(cropStart * FPS)}
+          endAt={
+            validCrop
+              ? Math.round(cropEnd * FPS)
+              : undefined
+          }
         />
       )}
 
@@ -198,7 +217,9 @@ export function RemotionPreview({
   beatData = null,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0
+  lyricsOffset = 0,
+  audioCropStart = 0,
+  audioCropEnd = 0
 }) {
   const photoList = photos.length
     ? photos.filter((item) => item?.url)
@@ -212,23 +233,25 @@ export function RemotionPreview({
 
   if (!hasMedia) {
     return (
-      <div style={{
-        width: "100%",
-        aspectRatio: `${canvas.width} / ${canvas.height}`,
-        minHeight: 280,
-        background: "#090914",
-        border: "1px solid #30243d",
-        borderRadius: 14,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: 12,
-        color: "#aaa3b8",
-        textAlign: "center",
-        padding: 20,
-        boxSizing: "border-box"
-      }}>
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: `${canvas.width} / ${canvas.height}`,
+          minHeight: 280,
+          background: "#090914",
+          border: "1px solid #30243d",
+          borderRadius: 14,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 12,
+          color: "#aaa3b8",
+          textAlign: "center",
+          padding: 20,
+          boxSizing: "border-box"
+        }}
+      >
         <div style={{ fontSize: 48 }}>＋</div>
         <strong style={{ color: "#fff", fontSize: 17 }}>
           Your Preview Is Ready
@@ -276,6 +299,8 @@ export function RemotionPreview({
             presetId,
             audioUrl,
             volume,
+            audioCropStart,
+            audioCropEnd,
             beatData,
             lyrics,
             lyricsEnabled,
