@@ -16,34 +16,30 @@ const CANVAS_SIZES = {
 
 function PreviewErrorFallback({ error }) {
   return (
-    <AbsoluteFill
-      style={{
-        background: "#100d18",
-        color: "#fff",
-        padding: 24,
-        justifyContent: "center",
-        alignItems: "center",
-        textAlign: "center",
-        overflow: "auto"
-      }}
-    >
+    <AbsoluteFill style={{
+      background: "#100d18",
+      color: "#fff",
+      padding: 24,
+      justifyContent: "center",
+      alignItems: "center",
+      textAlign: "center",
+      overflow: "auto"
+    }}>
       <div style={{ fontSize: 36 }}>⚠️</div>
       <h3>Preview Error Details</h3>
-      <pre
-        style={{
-          width: "100%",
-          maxHeight: "65%",
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
-          overflow: "auto",
-          color: "#ffb4b4",
-          fontSize: 12,
-          textAlign: "left",
-          background: "#080810",
-          padding: 14,
-          borderRadius: 10
-        }}
-      >
+      <pre style={{
+        width: "100%",
+        maxHeight: "65%",
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        overflow: "auto",
+        color: "#ffb4b4",
+        fontSize: 12,
+        textAlign: "left",
+        background: "#080810",
+        padding: 14,
+        borderRadius: 10
+      }}>
         {error?.stack || error?.message || String(error)}
       </pre>
     </AbsoluteFill>
@@ -73,15 +69,13 @@ class PreviewErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          style={{
-            width: "100%",
-            aspectRatio: "9 / 16",
-            background: "#100d18",
-            borderRadius: 14,
-            overflow: "auto"
-          }}
-        >
+        <div style={{
+          width: "100%",
+          aspectRatio: "9 / 16",
+          background: "#100d18",
+          borderRadius: 14,
+          overflow: "auto"
+        }}>
           <PreviewErrorFallback error={this.state.error} />
         </div>
       );
@@ -113,9 +107,7 @@ function getValidVideos(videoAsset, videos) {
 
 function MultiAssetFilm({
   photos = [],
-  photo = "",
   videos = [],
-  videoAsset = null,
   title,
   subtitle,
   presetId,
@@ -123,27 +115,19 @@ function MultiAssetFilm({
   volume,
   beatData
 }) {
-  const photoList = photos.length
-    ? photos
-    : photo
-      ? [{ id: "single-photo", url: photo }]
-      : [];
-
-  const videoList = getValidVideos(videoAsset, videos);
-
-  let videoTimelineOffset = photoList.length * PHOTO_SECONDS;
+  let videoOffset = photos.length * PHOTO_SECONDS;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
-      {audioUrl ? (
+      {audioUrl && (
         <Audio
           src={audioUrl}
           volume={Math.max(0, Math.min(1, Number(volume ?? 0.8)))}
         />
-      ) : null}
+      )}
 
       <Series>
-        {photoList.map((item, index) => (
+        {photos.map((item, index) => (
           <Series.Sequence
             key={item.id || `photo-${index}`}
             durationInFrames={PHOTO_SECONDS * FPS}
@@ -159,13 +143,14 @@ function MultiAssetFilm({
           </Series.Sequence>
         ))}
 
-        {videoList.map((item, index) => {
+        {videos.map((item, index) => {
           const start = Number(item.start ?? 0);
           const end = Number(item.end ?? 0);
-          const frames = Math.max(1, Math.ceil((end - start) * FPS));
+          const duration = end - start;
+          const frames = Math.max(1, Math.ceil(duration * FPS));
+          const currentOffset = videoOffset;
 
-          const currentOffset = videoTimelineOffset;
-          videoTimelineOffset += end - start;
+          videoOffset += duration;
 
           return (
             <Series.Sequence
@@ -185,19 +170,6 @@ function MultiAssetFilm({
             </Series.Sequence>
           );
         })}
-
-        {!photoList.length && !videoList.length && (
-          <Series.Sequence durationInFrames={10 * FPS}>
-            <WeddingFilm
-              photo=""
-              title={title}
-              subtitle={subtitle}
-              presetId={presetId}
-              beatData={beatData}
-              sequenceStartSeconds={0}
-            />
-          </Series.Sequence>
-        )}
       </Series>
     </AbsoluteFill>
   );
@@ -210,7 +182,6 @@ export function RemotionPreview({
   title,
   subtitle,
   presetId,
-  durationSeconds = 10,
   aspect = "9:16",
   audioUrl = "",
   volume = 0.8,
@@ -218,29 +189,56 @@ export function RemotionPreview({
   beatData = null
 }) {
   const photoList = photos.length
-    ? photos
+    ? photos.filter((item) => item?.url)
     : photo
       ? [{ id: "single-photo", url: photo }]
       : [];
 
   const videoList = getValidVideos(videoAsset, videos);
 
+  const hasMedia = photoList.length > 0 || videoList.length > 0;
+
+  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+
+  if (!hasMedia) {
+    return (
+      <div style={{
+        width: "100%",
+        aspectRatio: `${canvas.width} / ${canvas.height}`,
+        minHeight: 280,
+        background: "#090914",
+        border: "1px solid #30243d",
+        borderRadius: 14,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: 12,
+        color: "#aaa3b8",
+        textAlign: "center",
+        padding: 20,
+        boxSizing: "border-box"
+      }}>
+        <div style={{ fontSize: 48 }}>＋</div>
+        <strong style={{ color: "#fff", fontSize: 17 }}>
+          Your Preview Is Ready
+        </strong>
+        <span>Add Photos or Videos to start editing</span>
+        <span style={{ fontSize: 12 }}>
+          Your timeline duration will appear automatically.
+        </span>
+      </div>
+    );
+  }
+
   const photoFrames = photoList.length * PHOTO_SECONDS * FPS;
 
   const videoFrames = videoList.reduce((total, item) => {
-    const start = Number(item.start ?? 0);
-    const end = Number(item.end ?? 0);
-
-    return total + Math.max(1, Math.ceil((end - start) * FPS));
+    const duration = Number(item.end) - Number(item.start ?? 0);
+    return total + Math.max(1, Math.ceil(duration * FPS));
   }, 0);
 
-  const totalFrames =
-    photoFrames + videoFrames ||
-    Math.max(1, Math.ceil((Number(durationSeconds) || 10) * FPS));
-
-  const safeDuration = Math.max(1, Math.min(18000, totalFrames));
-
-  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+  const safeDuration = Math.max(1, photoFrames + videoFrames);
 
   const mediaKey = [
     ...photoList.map((item) => item.id || item.url),
@@ -268,7 +266,6 @@ export function RemotionPreview({
           errorFallback={PreviewErrorFallback}
           inputProps={{
             photos: photoList,
-            photo,
             videos: videoList,
             title,
             subtitle,
