@@ -1,18 +1,38 @@
-
 import React, { Component } from "react";
 import { Player } from "@remotion/player";
-import { AbsoluteFill, Audio, Series } from "remotion";
+import { Audio } from "@remotion/media";
+import { AbsoluteFill, Series } from "remotion";
 import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
 const PHOTO_SECONDS = 4;
 
-const CANVAS_SIZES = {
+export const CANVAS_SIZES = {
   "9:16": { width: 1080, height: 1920 },
   "16:9": { width: 1920, height: 1080 },
   "1:1": { width: 1080, height: 1080 },
   "4:5": { width: 1080, height: 1350 }
 };
+
+export function getValidVideos(videoAsset, videos) {
+  const source = Array.isArray(videos)
+    ? videos
+    : Array.isArray(videoAsset)
+      ? videoAsset
+      : videoAsset?.url
+        ? [videoAsset]
+        : [];
+
+  return source.filter((item) => {
+    const start = Number(item.start ?? 0);
+    const end = Number(item.end ?? 0);
+
+    return Boolean(item?.url) &&
+      Number.isFinite(start) &&
+      Number.isFinite(end) &&
+      end > start;
+  });
+}
 
 function PreviewErrorFallback({ error }) {
   return (
@@ -91,27 +111,7 @@ class PreviewErrorBoundary extends Component {
   }
 }
 
-function getValidVideos(videoAsset, videos) {
-  const source = Array.isArray(videos)
-    ? videos
-    : Array.isArray(videoAsset)
-      ? videoAsset
-      : videoAsset?.url
-        ? [videoAsset]
-        : [];
-
-  return source.filter((item) => {
-    const start = Number(item.start ?? 0);
-    const end = Number(item.end ?? 0);
-
-    return Boolean(item?.url) &&
-      Number.isFinite(start) &&
-      Number.isFinite(end) &&
-      end > start;
-  });
-}
-
-function MultiAssetFilm({
+export function MultiAssetFilm({
   photos = [],
   videos = [],
   title,
@@ -129,9 +129,12 @@ function MultiAssetFilm({
   let videoOffset = photos.length * PHOTO_SECONDS;
 
   const cropStart = Math.max(0, Number(audioCropStart) || 0);
-  const cropEnd = Number(audioCropEnd) || 0;
-
+  const cropEnd = Math.max(0, Number(audioCropEnd) || 0);
   const validCrop = cropEnd > cropStart;
+
+  const audioDurationFrames = validCrop
+    ? Math.max(1, Math.round((cropEnd - cropStart) * FPS))
+    : undefined;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
@@ -139,12 +142,8 @@ function MultiAssetFilm({
         <Audio
           src={audioUrl}
           volume={Math.max(0, Math.min(1, Number(volume ?? 0.8)))}
-          startFrom={Math.round(cropStart * FPS)}
-          endAt={
-            validCrop
-              ? Math.round(cropEnd * FPS)
-              : undefined
-          }
+          trimBefore={Math.round(cropStart * FPS)}
+          durationInFrames={audioDurationFrames}
         />
       )}
 
