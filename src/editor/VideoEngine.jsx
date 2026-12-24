@@ -3,164 +3,137 @@ import React, { useEffect, useRef, useState } from "react";
 
 export function VideoEngine({ onVideoChange }) {
   const inputRef = useRef(null);
-  const videoRef = useRef(null);
-
-  const [videoUrl, setVideoUrl] = useState("");
-  const [videoName, setVideoName] = useState("");
-  const [duration, setDuration] = useState(0);
-  const [start, setStart] = useState(0);
-  const [end, setEnd] = useState(0);
-  const [error, setError] = useState("");
-
-  function publishVideo(url, name, file, length, trimStart, trimEnd) {
-    onVideoChange?.({
-      url,
-      name,
-      file,
-      duration: length,
-      start: trimStart,
-      end: trimEnd
-    });
-  }
+  const [videos, setVideos] = useState([]);
+  const videosRef = useRef([]);
 
   useEffect(() => {
     return () => {
-      if (videoUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(videoUrl);
-      }
+      videosRef.current.forEach((item) => {
+        if (item.url?.startsWith("blob:")) {
+          URL.revokeObjectURL(item.url);
+        }
+      });
     };
-  }, [videoUrl]);
+  }, []);
 
-  function importVideo(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  function publish(next) {
+    videosRef.current = next;
+    setVideos(next);
+    onVideoChange?.(next);
+  }
 
-    if (!file.type.startsWith("video/")) {
-      setError("Please select a valid video file.");
+  function importVideos(event) {
+    const files = Array.from(event.target.files || []);
+    const valid = files.filter((file) =>
+      file.type.startsWith("video/")
+    );
+
+    if (!valid.length) {
+      alert("Please select video files.");
       event.target.value = "";
       return;
     }
 
-    const nextUrl = URL.createObjectURL(file);
+    const added = valid.map((file) => ({
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      file,
+      url: URL.createObjectURL(file),
+      duration: 0,
+      start: 0,
+      end: 0
+    }));
 
-    setVideoUrl((oldUrl) => {
-      if (oldUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(oldUrl);
-      }
-      return nextUrl;
-    });
-
-    setVideoName(file.name);
-    setDuration(0);
-    setStart(0);
-    setEnd(0);
-    setError("");
-
-    publishVideo(nextUrl, file.name, file, 0, 0, 0);
-
+    publish([...videosRef.current, ...added]);
     event.target.value = "";
   }
 
-  function onLoadedMetadata() {
-    const video = videoRef.current;
-    if (!video) return;
+  function updateVideo(id, changes) {
+    publish(
+      videosRef.current.map((item) =>
+        item.id === id ? { ...item, ...changes } : item
+      )
+    );
+  }
 
-    const length = Number.isFinite(video.duration)
-      ? video.duration
+  function removeVideo(id) {
+    const selected = videosRef.current.find(
+      (item) => item.id === id
+    );
+
+    if (selected?.url?.startsWith("blob:")) {
+      URL.revokeObjectURL(selected.url);
+    }
+
+    publish(videosRef.current.filter((item) => item.id !== id));
+  }
+
+  function clearVideos() {
+    videosRef.current.forEach((item) => {
+      if (item.url?.startsWith("blob:")) {
+        URL.revokeObjectURL(item.url);
+      }
+    });
+
+    publish([]);
+  }
+
+  function handleMetadata(id, event) {
+    const duration = Number.isFinite(event.currentTarget.duration)
+      ? event.currentTarget.duration
       : 0;
 
-    setDuration(length);
-    setStart(0);
-    setEnd(length);
+    updateVideo(id, {
+      duration,
+      start: 0,
+      end: duration
+    });
+  }
 
-    publishVideo(
-      videoUrl,
-      videoName,
-      null,
-      length,
+  function updateStart(item, value) {
+    const start = Math.max(
       0,
-      length
-    );
-  }
-
-  function updateStart(value) {
-    const nextStart = Math.max(
-      0,
-      Math.min(value, Math.max(0, end - 0.1))
+      Math.min(value, Math.max(0, item.end - 0.1))
     );
 
-    setStart(nextStart);
+    updateVideo(item.id, { start });
+  }
 
-    publishVideo(
-      videoUrl,
-      videoName,
-      null,
-      duration,
-      nextStart,
-      end
+  function updateEnd(item, value) {
+    const end = Math.min(
+      item.duration,
+      Math.max(value, item.start + 0.1)
     );
 
-    if (videoRef.current) {
-      videoRef.current.currentTime = nextStart;
-    }
+    updateVideo(item.id, { end });
   }
 
-  function updateEnd(value) {
-    const nextEnd = Math.min(
-      duration,
-      Math.max(value, start + 0.1)
-    );
-
-    setEnd(nextEnd);
-
-    publishVideo(
-      videoUrl,
-      videoName,
-      null,
-      duration,
-      start,
-      nextEnd
-    );
-  }
-
-  function seekToStart() {
-    if (videoRef.current) {
-      videoRef.current.currentTime = start;
-      videoRef.current.play().catch(() => {});
-    }
-  }
-
-  function enforceTrimEnd() {
-    const video = videoRef.current;
-
-    if (video && end > start && video.currentTime >= end) {
-      video.pause();
-      video.currentTime = start;
-    }
-  }
-
-  const formatTime = (seconds) => {
+  function formatTime(seconds) {
     if (!Number.isFinite(seconds)) return "00:00";
 
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
 
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  };
+  }
 
   return (
     <section className="video-engine">
       <div className="section-heading">
-        <h3>Video Engine</h3>
-        <span>IMPORT · PREVIEW · TRIM</span>
+        <h3>Multi Video Engine</h3>
+        <span>{videos.length} VIDEOS IMPORTED</span>
       </div>
 
       <input
         ref={inputRef}
         type="file"
         accept="video/*"
+        multiple
         hidden
-        onChange={importVideo}
+        onChange={importVideos}
       />
 
       <button
@@ -168,93 +141,100 @@ export function VideoEngine({ onVideoChange }) {
         className="upload-button"
         onClick={() => inputRef.current?.click()}
       >
-        ＋ Import Video
+        ＋ Import Multiple Videos
       </button>
 
-      {error && <p role="alert">{error}</p>}
-
-      {videoUrl ? (
+      {videos.length > 0 ? (
         <>
-          <div className="asset-card">
-            <strong>Imported Video</strong>
-            <span>{videoName}</span>
-            <span>Duration: {formatTime(duration)}</span>
-          </div>
+          {videos.map((item, index) => (
+            <div className="asset-card" key={item.id}>
+              <div className="section-heading">
+                <strong>
+                  Video {index + 1}: {item.name}
+                </strong>
 
-          <video
-            ref={videoRef}
-            src={videoUrl}
-            controls
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={onLoadedMetadata}
-            onTimeUpdate={enforceTrimEnd}
-            style={{
-              display: "block",
-              width: "100%",
-              maxHeight: 420,
-              background: "#000",
-              borderRadius: 12,
-              marginTop: 14
-            }}
-          />
-
-          {duration > 0 && (
-            <div className="tool-section">
-              <label className="library-label">
-                Trim Start · {formatTime(start)}
-                <input
-                  className="range-control"
-                  type="range"
-                  min="0"
-                  max={Math.max(0, end - 0.1)}
-                  step="0.1"
-                  value={start}
-                  onChange={(event) =>
-                    updateStart(Number(event.target.value))
-                  }
-                />
-              </label>
-
-              <label className="library-label">
-                Trim End · {formatTime(end)}
-                <input
-                  className="range-control"
-                  type="range"
-                  min={Math.min(duration, start + 0.1)}
-                  max={duration}
-                  step="0.1"
-                  value={end}
-                  onChange={(event) =>
-                    updateEnd(Number(event.target.value))
-                  }
-                />
-              </label>
-
-              <button
-                type="button"
-                className="tool-button"
-                onClick={seekToStart}
-              >
-                ▶ Preview Trimmed Clip
-              </button>
-
-              <div className="asset-card">
-                <strong>Selected Clip Range</strong>
-                <span>
-                  {formatTime(start)} – {formatTime(end)}
-                </span>
-                <span>
-                  Selected Duration: {formatTime(Math.max(0, end - start))}
-                </span>
+                <button
+                  type="button"
+                  className="tool-button"
+                  onClick={() => removeVideo(item.id)}
+                >
+                  Remove
+                </button>
               </div>
+
+              <video
+                src={item.url}
+                controls
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={(event) =>
+                  handleMetadata(item.id, event)
+                }
+                style={{
+                  width: "100%",
+                  maxHeight: 280,
+                  background: "#000",
+                  borderRadius: 12,
+                  marginTop: 10
+                }}
+              />
+
+              <p className="muted">
+                Duration: {formatTime(item.duration)}
+              </p>
+
+              {item.duration > 0 && (
+                <>
+                  <label className="library-label">
+                    Trim Start · {formatTime(item.start)}
+                    <input
+                      className="range-control"
+                      type="range"
+                      min="0"
+                      max={Math.max(0, item.end - 0.1)}
+                      step="0.1"
+                      value={item.start}
+                      onChange={(event) =>
+                        updateStart(item, Number(event.target.value))
+                      }
+                    />
+                  </label>
+
+                  <label className="library-label">
+                    Trim End · {formatTime(item.end)}
+                    <input
+                      className="range-control"
+                      type="range"
+                      min={Math.min(item.duration, item.start + 0.1)}
+                      max={item.duration}
+                      step="0.1"
+                      value={item.end}
+                      onChange={(event) =>
+                        updateEnd(item, Number(event.target.value))
+                      }
+                    />
+                  </label>
+
+                  <p className="muted">
+                    Selected: {formatTime(item.start)} – {formatTime(item.end)}
+                  </p>
+                </>
+              )}
             </div>
-          )}
+          ))}
+
+          <button
+            type="button"
+            className="tool-button"
+            onClick={clearVideos}
+          >
+            Clear All Videos
+          </button>
         </>
       ) : (
         <div className="asset-card">
-          <strong>No Video Imported</strong>
-          <span>Import an MP4 or another supported video file.</span>
+          <strong>No Videos Imported</strong>
+          <span>Select multiple video files together.</span>
         </div>
       )}
     </section>
