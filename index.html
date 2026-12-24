@@ -1398,26 +1398,95 @@ function drawWeddingOverlay(p,t){
 
 
 function drawText(t,it){
- let W=canvas.width,H=canvas.height,p=it?.preset||activePreset||{textMotion:'fade-up',palette:palettes[0]},pal=p.palette||palettes[0],
+
+function drawText(t,it){
+ let W=canvas.width,H=canvas.height,
+ p=it?.preset||activePreset||{textMotion:'fade-up',palette:palettes[0]},
+ pal=p.palette||palettes[0],
  lines=[$('title').value,$('price').value,$('location').value,$('feature').value,$('phone').value,$('details').value].filter(Boolean);
+
  if(!lines.length)return;
- let u=Math.min(1,Math.max(0,t/.85)),move=p.textMotion||'fade-up',base=$('placement').value==='top'?H*.1:$('placement').value==='center'?H*.45:H*.72;
- ctx.save();ctx.textAlign='center';ctx.globalAlpha=.15+.85*u;
+
+ const wedding=p.category==='Events & Wedding';
+ const family=p.weddingFamily||'Romantic Cinematic';
+ const lyric=p.weddingLyric||'golden';
+
+ let u=Math.min(1,Math.max(0,t/.85));
+ let move=p.textMotion||'fade-up';
+ let base=$('placement').value==='top'?H*.1:$('placement').value==='center'?H*.45:H*.72;
+
+ ctx.save();
+ ctx.textAlign='center';
+ ctx.globalAlpha=.15+.85*u;
+
  lines.forEach((orig,i)=>{
   let line=orig,x=W/2,y=base+i*W*.052,off=(1-u)*W*.12;
+
   if(move==='slide-left')x+=off;
   else if(move==='slide-right')x-=off;
   else if(move==='fade-up'||move==='rise')y+=off;
   else if(move==='fade-down')y-=off;
+
   if(move==='typewriter')line=line.slice(0,Math.max(1,Math.floor(line.length*u)));
-  ctx.font=(i===0?'800 ':'650 ')+Math.round(W*(i===0?.043:.031))+'px system-ui';
-  ctx.lineWidth=Math.max(3,W*.004);ctx.strokeStyle='#000d';
-  ctx.fillStyle=i===0?pal[0]:i===1?pal[1]:$('textcolor').value;
-  if(move==='glow-in'){ctx.shadowColor=pal[1];ctx.shadowBlur=W*.025}
-  ctx.strokeText(line,x,y,W*.9);ctx.fillText(line,x,y,W*.9);ctx.shadowBlur=0;
+
+  if(!wedding){
+   ctx.font=(i===0?'800 ':'650 ')+Math.round(W*(i===0?.043:.031))+'px system-ui';
+   ctx.lineWidth=Math.max(3,W*.004);
+   ctx.strokeStyle='#000d';
+   ctx.fillStyle=i===0?pal[0]:i===1?pal[1]:$('textcolor').value;
+   if(move==='glow-in'){ctx.shadowColor=pal[1];ctx.shadowBlur=W*.025}
+   ctx.strokeText(line,x,y,W*.9);
+   ctx.fillText(line,x,y,W*.9);
+   ctx.shadowBlur=0;
+   return;
+  }
+
+  let fontSize=Math.round(W*(i===0?.047:.032));
+  let fontFamily=family==='Anime Story'?'Georgia,serif':
+   lyric==='handwritten'?'cursive':'system-ui';
+
+  ctx.font=(i===0?'900 ':'700 ')+fontSize+'px '+fontFamily;
+  ctx.lineWidth=Math.max(3,W*.004);
+  ctx.strokeStyle='#17091d';
+  ctx.shadowBlur=W*.018;
+
+  if(family==='Night Love'){
+   ctx.shadowColor='#b69aff';
+  }else if(family==='Red Floral Lyrics'){
+   ctx.shadowColor='#ff496d';
+  }else{
+   ctx.shadowColor='#ffc96c';
+  }
+
+  let grad=ctx.createLinearGradient(x-fontSize*2,y-fontSize,x+fontSize*2,y+fontSize);
+
+  if(lyric==='neon'){
+   grad.addColorStop(0,'#9eeaff');
+   grad.addColorStop(.5,'#ffffff');
+   grad.addColorStop(1,'#c6a0ff');
+  }else if(lyric==='red'){
+   grad.addColorStop(0,'#ffb2bd');
+   grad.addColorStop(.5,'#ff315e');
+   grad.addColorStop(1,'#ffd080');
+  }else if(lyric==='anime'){
+   grad.addColorStop(0,'#fff0fa');
+   grad.addColorStop(.5,'#ffb9d7');
+   grad.addColorStop(1,'#d8c5ff');
+  }else{
+   grad.addColorStop(0,'#fff4c7');
+   grad.addColorStop(.5,'#ffc65d');
+   grad.addColorStop(1,'#fff0b0');
+  }
+
+  ctx.fillStyle=grad;
+  ctx.strokeText(line,x,y,W*.9);
+  ctx.fillText(line,x,y,W*.9);
+  ctx.shadowBlur=0;
  });
+
  ctx.restore();
 }
+
 
 function draw(t=0,it=items[selected]){
  currentVideoTime=0;
