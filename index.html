@@ -1492,7 +1492,9 @@ function drawAsset(it,t){
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.08;
   ctx.fillStyle=`rgb(${Math.round(255*rr)},${Math.round(255*gg)},${Math.round(255*bb)})`;
   ctx.fillRect(0,0,W,H);ctx.restore();
- }if(p.category==='Events & Wedding') drawWeddingOverlay(p,t);
+}
+drawCinematicFX(it,t,p,style);
+if(p.category==='Events & Wedding') drawWeddingOverlay(p,t);
 }
   
 function drawWeddingOverlay(p,t){
