@@ -250,12 +250,10 @@ export function RemotionPreview({
     : "no-beats";
 
   const resetKey = [
-    aspect,
-    mediaKey,
-    audioUrl,
-    presetId,
-    beatKey
-  ].join("::");
+  aspect,
+  mediaKey,
+  audioUrl
+].join("::");
 
   return (
     <div className="remotion-preview">
