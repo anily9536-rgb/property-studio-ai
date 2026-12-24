@@ -11,14 +11,16 @@
     "render": "remotion render src/remotion/index.jsx WeddingFilm out/video.mp4"
   },
   "dependencies": {
-    "@remotion/player": "^4.0.0",
+    "@remotion/media": "4.0.551",
+    "@remotion/player": "4.0.551",
+    "@remotion/web-renderer": "4.0.551",
     "gsap": "^3.13.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "remotion": "^4.0.0"
+    "remotion": "4.0.551"
   },
   "devDependencies": {
-    "@remotion/cli": "^4.0.0",
+    "@remotion/cli": "4.0.551",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.0"
   }
