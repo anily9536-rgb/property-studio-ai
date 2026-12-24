@@ -3,12 +3,63 @@ import React, { useState } from "react";
 import { renderMediaOnWeb } from "@remotion/web-renderer";
 import {
   MultiAssetFilm,
-  CANVAS_SIZES,
   getValidVideos
 } from "./RemotionPreview.jsx";
 
 const FPS = 30;
 const PHOTO_SECONDS = 4;
+
+const RESOLUTIONS = [
+  { label: "4K Ultra HD", value: 2160 },
+  { label: "Full HD 1080p", value: 1080 },
+  { label: "HD 720p", value: 720 },
+  { label: "SD 480p", value: 480 },
+  { label: "Low 360p", value: 360 }
+];
+
+const ASPECT_RATIOS = [
+  { label: "Portrait 9:16", value: "9:16" },
+  { label: "Landscape 16:9", value: "16:9" },
+  { label: "Square 1:1", value: "1:1" },
+  { label: "Instagram 4:5", value: "4:5" }
+];
+
+function even(value) {
+  return Math.max(2, Math.round(value / 2) * 2);
+}
+
+function getExportDimensions(aspect, size) {
+  let width;
+  let height;
+
+  switch (aspect) {
+    case "16:9":
+      height = size;
+      width = size * 16 / 9;
+      break;
+
+    case "1:1":
+      width = size;
+      height = size;
+      break;
+
+    case "4:5":
+      width = size;
+      height = size * 5 / 4;
+      break;
+
+    case "9:16":
+    default:
+      width = size;
+      height = size * 16 / 9;
+      break;
+  }
+
+  return {
+    width: even(width),
+    height: even(height)
+  };
+}
 
 export function ExportStudio({
   photos = [],
@@ -31,13 +82,19 @@ export function ExportStudio({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [resolution, setResolution] = useState(1080);
+  const [exportAspect, setExportAspect] = useState(aspect || "9:16");
+
   const photoList = Array.isArray(photos)
     ? photos.filter((item) => item?.url)
     : [];
 
   const videoList = getValidVideos(videoAsset, []);
 
-  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+  const dimensions = getExportDimensions(
+    exportAspect,
+    resolution
+  );
 
   const photoFrames =
     photoList.length * PHOTO_SECONDS * FPS;
@@ -68,7 +125,7 @@ export function ExportStudio({
     try {
       if (typeof VideoEncoder === "undefined") {
         throw new Error(
-          "Your browser does not support WebCodecs. Please open this website in the latest Google Chrome."
+          "WebCodecs support nahi hai. Latest Google Chrome mein website kholo."
         );
       }
 
@@ -94,8 +151,8 @@ export function ExportStudio({
           component: MultiAssetFilm,
           durationInFrames,
           fps: FPS,
-          width: canvas.width,
-          height: canvas.height
+          width: dimensions.width,
+          height: dimensions.height
         },
 
         inputProps,
@@ -104,9 +161,10 @@ export function ExportStudio({
         videoCodec: "h264",
         audioCodec: audioUrl ? "aac" : undefined,
 
-        videoBitrate: "very-high",
-        audioBitrate: "high",
+        videoBitrate:
+          resolution >= 2160 ? "very-high" : "high",
 
+        audioBitrate: "high",
         pageResponsiveness: "medium",
 
         onProgress: ({ progress: currentProgress }) => {
@@ -122,14 +180,15 @@ export function ExportStudio({
       const blob = await result.getBlob();
 
       if (!blob || blob.size === 0) {
-        throw new Error("MP4 rendering returned an empty file.");
+        throw new Error("MP4 file empty hai. Dobara try karo.");
       }
 
       const fileUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
 
       link.href = fileUrl;
-      link.download = `property-studio-${Date.now()}.mp4`;
+      link.download =
+        `PropertyStudio-${resolution}p-${Date.now()}.mp4`;
 
       document.body.appendChild(link);
       link.click();
@@ -140,19 +199,39 @@ export function ExportStudio({
       }, 60000);
 
       setProgress(100);
-      setSuccess("MP4 video successfully created. Download started.");
+      setSuccess(
+        `${dimensions.width} × ${dimensions.height} MP4 download shuru ho gaya.`
+      );
 
     } catch (err) {
       console.error("MP4 export error:", err);
 
       setError(
-        err?.message ||
-        "Video export failed. Please try again."
+        err?.message || "Video export failed. Dobara try karo."
       );
     } finally {
       setRendering(false);
     }
   }
+
+  const cardStyle = {
+    padding: 12,
+    borderRadius: 10,
+    background: "#251d31",
+    border: "1px solid #49385b",
+    color: "#fff"
+  };
+
+  const selectStyle = {
+    width: "100%",
+    padding: 13,
+    marginTop: 8,
+    borderRadius: 9,
+    background: "#251d31",
+    color: "#fff",
+    border: "1px solid #76539a",
+    fontSize: 14
+  };
 
   return (
     <section
@@ -171,10 +250,72 @@ export function ExportStudio({
       </h2>
 
       <p style={{ color: "#b9afc8", fontSize: 13 }}>
-        Export your complete photo and video sequence
-        with preset effects, camera movement, text,
-        audio and lyrics.
+        Choose video resolution, size and download your finished MP4.
       </p>
+
+      <div style={{ margin: "18px 0" }}>
+        <label style={{ fontWeight: 800 }}>
+          📺 Video Resolution
+        </label>
+
+        <select
+          value={resolution}
+          onChange={(event) => setResolution(Number(event.target.value))}
+          disabled={rendering}
+          style={selectStyle}
+        >
+          {RESOLUTIONS.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div style={{ margin: "18px 0" }}>
+        <label style={{ fontWeight: 800 }}>
+          📐 Video Size / Aspect Ratio
+        </label>
+
+        <select
+          value={exportAspect}
+          onChange={(event) => setExportAspect(event.target.value)}
+          disabled={rendering}
+          style={selectStyle}
+        >
+          {ASPECT_RATIOS.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div
+        style={{
+          ...cardStyle,
+          marginBottom: 12,
+          borderColor: "#a855f7"
+        }}
+      >
+        <div style={{ color: "#c9a5ff", fontSize: 12 }}>
+          SELECTED EXPORT SIZE
+        </div>
+
+        <div
+          style={{
+            fontSize: 25,
+            fontWeight: 900,
+            marginTop: 6
+          }}
+        >
+          {dimensions.width} × {dimensions.height}
+        </div>
+
+        <div style={{ color: "#b9afc8", fontSize: 12 }}>
+          {resolution}p · MP4 · H.264 · 30 FPS
+        </div>
+      </div>
 
       <div
         style={{
@@ -184,34 +325,25 @@ export function ExportStudio({
           margin: "18px 0"
         }}
       >
-        <div className="asset-card">
-          <strong>Resolution</strong>
-          <p>
-            {canvas.width} × {canvas.height}
-          </p>
-        </div>
-
-        <div className="asset-card">
-          <strong>Frame Rate</strong>
-          <p>30 FPS</p>
-        </div>
-
-        <div className="asset-card">
+        <div style={cardStyle}>
           <strong>Photos</strong>
           <p>{photoList.length}</p>
         </div>
 
-        <div className="asset-card">
+        <div style={cardStyle}>
           <strong>Videos</strong>
           <p>{videoList.length}</p>
         </div>
-      </div>
 
-      <div className="asset-card">
-        <strong>Export Duration</strong>
-        <p>
-          {(durationInFrames / FPS).toFixed(1)} seconds
-        </p>
+        <div style={cardStyle}>
+          <strong>Frame Rate</strong>
+          <p>30 FPS</p>
+        </div>
+
+        <div style={cardStyle}>
+          <strong>Duration</strong>
+          <p>{(durationInFrames / FPS).toFixed(1)} sec</p>
+        </div>
       </div>
 
       <button
@@ -239,7 +371,7 @@ export function ExportStudio({
       >
         {rendering
           ? `Rendering MP4... ${progress}%`
-          : "⬇ Export & Download Full HD MP4"}
+          : `⬇ Download ${resolution}p MP4`}
       </button>
 
       {rendering && (
@@ -265,8 +397,8 @@ export function ExportStudio({
           </div>
 
           <p style={{ fontSize: 12, color: "#c8bdd5" }}>
-            Please keep this page open while rendering.
-            Large videos may take time on mobile.
+            Rendering ke dauran page open rakho.
+            4K export mobile par zyada time le sakta hai.
           </p>
         </div>
       )}
@@ -304,7 +436,7 @@ export function ExportStudio({
 
       {!hasMedia && (
         <p style={{ color: "#c8bdd5", fontSize: 12 }}>
-          Export शुरू करने से पहले फोटो या वीडियो जोड़ो।
+          Export se pehle photo ya video add karo.
         </p>
       )}
     </section>
