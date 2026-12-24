@@ -35,6 +35,8 @@ function formatTime(seconds) {
 
 export function LyricsEditor({
   audioFile,
+  audioCropStart = 0,
+  audioCropEnd = 0,
   lyrics = [],
   onLyricsChange,
   onLyricsSettingsChange
@@ -45,10 +47,6 @@ export function LyricsEditor({
   );
   const [loading, setLoading] = useState(false);
 
-  const [cropStart, setCropStart] = useState(0);
-  const [cropEnd, setCropEnd] = useState(60);
-  const [duration, setDuration] = useState(0);
-
   const [offset, setOffset] = useState(0);
   const [enabled, setEnabled] = useState(true);
 
@@ -57,37 +55,6 @@ export function LyricsEditor({
   useEffect(() => {
     onLyricsSettingsChange?.({ enabled, offset });
   }, [enabled, offset, onLyricsSettingsChange]);
-
-  useEffect(() => {
-    if (!audioFile) {
-      setDuration(0);
-      setCropStart(0);
-      setCropEnd(60);
-      return;
-    }
-
-    const url = URL.createObjectURL(audioFile);
-    const audio = new Audio();
-
-    audio.preload = "metadata";
-    audio.src = url;
-
-    audio.onloadedmetadata = () => {
-      const length = Number(audio.duration) || 0;
-      setDuration(length);
-      setCropStart(0);
-      setCropEnd(length);
-    };
-
-    audio.onerror = () => {
-      setStatus("Could not read audio duration.");
-    };
-
-    return () => {
-      audio.src = "";
-      URL.revokeObjectURL(url);
-    };
-  }, [audioFile]);
 
   useEffect(() => {
     setText(
@@ -112,16 +79,8 @@ export function LyricsEditor({
 
     if (loading) return;
 
-    const start = Math.max(0, Number(cropStart) || 0);
-    const end = Math.min(
-      duration || Number(cropEnd) || 0,
-      Number(cropEnd) || duration || 0
-    );
-
-    if (end <= start) {
-      setStatus("Audio crop range sahi select karo.");
-      return;
-    }
+    const start = Math.max(0, Number(audioCropStart) || 0);
+    const selectedEnd = Number(audioCropEnd) || 0;
 
     setLoading(true);
     setStatus("Secure transcription connection bana rahe hain...");
@@ -187,22 +146,28 @@ export function LyricsEditor({
 
       if (!rawWords.length) {
         throw new Error(
-          "Is audio mein clear words nahi mile. Vocals wala crop try karo."
+          "Is audio mein clear words nahi mile. Vocals wala song try karo."
         );
       }
 
       const maximum = Math.max(...rawWords.map((item) => item.end));
-      const scale =
-        duration > 0 && maximum > duration * 10 ? 0.001 : 1;
+      const scale = maximum > 10000 ? 0.001 : 1;
 
       rawWords.forEach((item) => {
         item.start *= scale;
         item.end *= scale;
       });
 
-      const cropLength = end - start;
       const maxTime = Math.max(...rawWords.map((item) => item.end));
+      const end = selectedEnd > start ? Math.min(selectedEnd, maxTime) : maxTime;
 
+      if (end <= start) {
+        throw new Error("Audio Studio mein crop range sahi select karo.");
+      }
+
+      const cropLength = end - start;
+
+      // Some transcription responses may already be crop-relative.
       const cropRelative =
         start > 0.05 && maxTime <= cropLength + 1.5;
 
@@ -248,7 +213,7 @@ export function LyricsEditor({
       }
 
       if (!entries.length) {
-        throw new Error("Selected crop mein usable words nahi mile.");
+        throw new Error("Selected Audio Studio crop mein usable words nahi mile.");
       }
 
       const nextText = entries
@@ -282,44 +247,6 @@ export function LyricsEditor({
     setStatus("Lyrics cleared.");
   }
 
-  function previewCrop() {
-    if (!audioFile) {
-      setStatus("Pehle audio upload karo.");
-      return;
-    }
-
-    const url = URL.createObjectURL(audioFile);
-    const audio = new Audio(url);
-    let cleaned = false;
-
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      audio.pause();
-      audio.src = "";
-      URL.revokeObjectURL(url);
-    };
-
-    audio.onloadedmetadata = () => {
-      audio.currentTime = Math.max(0, Number(cropStart) || 0);
-      audio.play().catch(() => {
-        setStatus("Browser ne audio preview block kiya.");
-        cleanup();
-      });
-    };
-
-    audio.ontimeupdate = () => {
-      if (audio.currentTime >= Number(cropEnd)) {
-        cleanup();
-      }
-    };
-
-    audio.onerror = () => {
-      setStatus("Audio preview nahi chal paya.");
-      cleanup();
-    };
-  }
-
   function updateWord(index, field, value) {
     const rows = parsed.map((item) => ({ ...item }));
 
@@ -343,6 +270,7 @@ export function LyricsEditor({
 
       <p className="muted">
         Hindi song transcription, word-by-word timing aur editable lyrics timeline.
+        Song crop Audio Studio se control hoga.
       </p>
 
       {!audioFile && (
@@ -352,59 +280,10 @@ export function LyricsEditor({
       )}
 
       <div className="asset-card">
-        <strong>Audio Crop</strong>
-
-        <label>
-          Start · {formatTime(cropStart)}
-          <input
-            className="range-control"
-            type="range"
-            min="0"
-            max={Math.max(0, duration)}
-            step="0.05"
-            value={Math.min(cropStart, duration || 0)}
-            onChange={(event) =>
-              setCropStart(
-                Math.min(Number(event.target.value), cropEnd - 0.05)
-              )
-            }
-            disabled={!duration}
-          />
-        </label>
-
-        <label>
-          End · {formatTime(cropEnd)}
-          <input
-            className="range-control"
-            type="range"
-            min="0"
-            max={Math.max(0, duration)}
-            step="0.05"
-            value={Math.min(cropEnd, duration || 0)}
-            onChange={(event) =>
-              setCropEnd(
-                Math.max(Number(event.target.value), cropStart + 0.05)
-              )
-            }
-            disabled={!duration}
-          />
-        </label>
-
-        <button
-          type="button"
-          className="tool-button"
-          onClick={previewCrop}
-          disabled={!audioFile}
-        >
-          ▶ Preview Selected Crop
-        </button>
-      </div>
-
-      <div className="asset-card">
         <strong>Lyrics Timing & Display</strong>
 
         <label>
-          Video mein song offset · {offset.toFixed(2)}s
+          Video mein lyrics offset · {offset.toFixed(2)}s
           <input
             className="range-control"
             type="range"
@@ -416,7 +295,6 @@ export function LyricsEditor({
           />
         </label>
 
-        {/* Original checkbox — kept as requested */}
         <label>
           <input
             type="checkbox"
@@ -426,7 +304,6 @@ export function LyricsEditor({
           Show animated lyrics in video
         </label>
 
-        {/* Separate ON/OFF button */}
         <button
           type="button"
           className={enabled ? "upload-button" : "tool-button"}
