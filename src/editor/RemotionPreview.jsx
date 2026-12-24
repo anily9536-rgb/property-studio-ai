@@ -1,3 +1,4 @@
+
 import React, { Component } from "react";
 import { Player } from "@remotion/player";
 import { AbsoluteFill, Audio, Series } from "remotion";
@@ -13,7 +14,6 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
-// Preview error ko poore editor ko crash karne se rokta hai.
 class PreviewErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -53,7 +53,7 @@ class PreviewErrorBoundary extends Component {
           <div style={{ fontSize: 42 }}>⚠️</div>
           <h3>Preview render error</h3>
           <p style={{ color: "#aaa" }}>
-            Photo ya video file load nahi ho pa rahi.
+            Photo ya video load nahi ho pa rahi.
             Media dobara upload karke try karein.
           </p>
         </div>
@@ -108,7 +108,7 @@ function MultiAssetFilm({
       {audioUrl ? (
         <Audio
           src={audioUrl}
-          volume={Math.max(0, Math.min(1, Number(volume ?? 0.8))}
+          volume={Math.max(0, Math.min(1, Number(volume ?? 0.8)))}
         />
       ) : null}
 
@@ -268,7 +268,6 @@ export function RemotionPreview({
           loop
           clickToPlay
           doubleClickToFullscreen
-          allowAudioPlayback
           initiallyMuted={false}
           style={{
             width: "100%",
