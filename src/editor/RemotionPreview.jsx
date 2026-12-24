@@ -1,5 +1,4 @@
-
-import React from "react";
+import React, { Component } from "react";
 import { Player } from "@remotion/player";
 import { AbsoluteFill, Audio, Series } from "remotion";
 import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
@@ -14,6 +13,57 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
+// Preview error ko poore editor ko crash karne se rokta hai.
+class PreviewErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error("Preview rendering error:", error);
+  }
+
+  componentDidUpdate(previousProps) {
+    if (previousProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          width: "100%",
+          aspectRatio: "9 / 16",
+          background: "#11111d",
+          color: "#fff",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          textAlign: "center",
+          borderRadius: 14
+        }}>
+          <div style={{ fontSize: 42 }}>⚠️</div>
+          <h3>Preview render error</h3>
+          <p style={{ color: "#aaa" }}>
+            Photo ya video file load nahi ho pa rahi.
+            Media dobara upload karke try karein.
+          </p>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 function getValidVideos(videoAsset, videos) {
   const source = Array.isArray(videos)
     ? videos
@@ -27,7 +77,7 @@ function getValidVideos(videoAsset, videos) {
     const start = Number(item.start ?? 0);
     const end = Number(item.end ?? 0);
 
-    return item?.url && end > start;
+    return Boolean(item?.url) && end > start;
   });
 }
 
@@ -41,7 +91,7 @@ function MultiAssetFilm({
   presetId,
   audioUrl,
   volume,
-  beatData = null
+  beatData
 }) {
   const photoList = photos.length
     ? photos
@@ -56,41 +106,38 @@ function MultiAssetFilm({
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
       {audioUrl ? (
-        <Audio src={audioUrl} volume={volume} />
+        <Audio
+          src={audioUrl}
+          volume={Math.max(0, Math.min(1, Number(volume ?? 0.8))}
+        />
       ) : null}
 
       <Series>
-        {photoList.map((item, index) => {
-          const photoOffset = index * PHOTO_SECONDS;
-
-          return (
-            <Series.Sequence
-              key={item.id || `photo-${index}`}
-              durationInFrames={PHOTO_SECONDS * FPS}
-            >
-              <WeddingFilm
-                photo={item.url}
-                title={title}
-                subtitle={subtitle}
-                presetId={presetId}
-                beatData={beatData}
-                sequenceStartSeconds={photoOffset}
-              />
-            </Series.Sequence>
-          );
-        })}
+        {photoList.map((item, index) => (
+          <Series.Sequence
+            key={item.id || `photo-${index}`}
+            durationInFrames={PHOTO_SECONDS * FPS}
+          >
+            <WeddingFilm
+              photo={item.url}
+              title={title}
+              subtitle={subtitle}
+              presetId={presetId}
+              beatData={beatData}
+              sequenceStartSeconds={index * PHOTO_SECONDS}
+            />
+          </Series.Sequence>
+        ))}
 
         {videoList.map((item, index) => {
           const start = Number(item.start ?? 0);
           const end = Number(item.end ?? 0);
-
           const frames = Math.max(
             1,
             Math.ceil((end - start) * FPS)
           );
 
           const currentOffset = videoTimelineOffset;
-
           videoTimelineOffset += end - start;
 
           return (
@@ -155,11 +202,12 @@ export function RemotionPreview({
     photoList.length * PHOTO_SECONDS * FPS;
 
   const videoFrames = videoList.reduce((total, item) => {
+    const start = Number(item.start ?? 0);
+    const end = Number(item.end ?? 0);
+
     return total + Math.max(
       1,
-      Math.ceil(
-        (Number(item.end) - Number(item.start)) * FPS
-      )
+      Math.ceil((end - start) * FPS)
     );
   }, 0);
 
@@ -178,45 +226,58 @@ export function RemotionPreview({
   const canvas =
     CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
-  const videoKey = videoList
-    .map((item) => item.id || item.url)
-    .join("|");
+  const mediaKey = [
+    ...photoList.map((item) => item.id || item.url),
+    ...videoList.map((item) => item.id || item.url)
+  ].join("|");
 
   const beatKey = beatData?.beats?.length
     ? `${beatData.bpm}-${beatData.beatCount}`
     : "no-beats";
 
+  const resetKey = [
+    aspect,
+    mediaKey,
+    audioUrl,
+    presetId,
+    beatKey
+  ].join("::");
+
   return (
     <div className="remotion-preview">
-      <Player
-        key={`${aspect}-${photoList.length}-${videoKey}-${beatKey}`}
-        component={MultiAssetFilm}
-        inputProps={{
-          photos: photoList,
-          photo,
-          videos: videoList,
-          title,
-          subtitle,
-          presetId,
-          audioUrl,
-          volume,
-          beatData
-        }}
-        durationInFrames={safeDuration}
-        compositionWidth={canvas.width}
-        compositionHeight={canvas.height}
-        fps={FPS}
-        controls
-        loop
-        clickToPlay
-        doubleClickToFullscreen
-        style={{
-          width: "100%",
-          aspectRatio: `${canvas.width} / ${canvas.height}`,
-          borderRadius: 14,
-          overflow: "hidden"
-        }}
-      />
+      <PreviewErrorBoundary resetKey={resetKey}>
+        <Player
+          key={resetKey}
+          component={MultiAssetFilm}
+          inputProps={{
+            photos: photoList,
+            photo,
+            videos: videoList,
+            title,
+            subtitle,
+            presetId,
+            audioUrl,
+            volume,
+            beatData
+          }}
+          durationInFrames={safeDuration}
+          compositionWidth={canvas.width}
+          compositionHeight={canvas.height}
+          fps={FPS}
+          controls
+          loop
+          clickToPlay
+          doubleClickToFullscreen
+          allowAudioPlayback
+          initiallyMuted={false}
+          style={{
+            width: "100%",
+            aspectRatio: `${canvas.width} / ${canvas.height}`,
+            borderRadius: 14,
+            overflow: "hidden"
+          }}
+        />
+      </PreviewErrorBoundary>
     </div>
   );
 }
