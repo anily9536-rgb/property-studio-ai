@@ -264,72 +264,27 @@ function buildPresets(cat,mode=studio){
  const isPhoto=mode==='photo';
  const recipes=isPhoto?photoAnimationRecipes:videoAnimationRecipes;
 
- // Wedding category only: 500 reference-inspired preset combinations.
+ // Wedding Studio: exactly six distinct reference-inspired presets.
+ // Other business categories continue using their original 500-preset generator.
  if(cat==='Events & Wedding'){
-  const families=[
-   {name:'Romantic Cinematic',vfx:'warm-glow',transition:'Film Burn / Light Leak',text:'glow-in',palette:['#ffe8b0','#d69b45'],particle:'gold',lyric:'golden'},
-   {name:'Night Love',vfx:'glow',transition:'Iris / Radial Wipe',text:'fade-up',palette:['#f7eaff','#b98cff'],particle:'stars',lyric:'neon'},
-   {name:'Red Floral Lyrics',vfx:'particles',transition:'Brush Stroke Paint Reveal',text:'rise',palette:['#ffe2e8','#e83d59'],particle:'rose',lyric:'red'},
-   {name:'Anime Story',vfx:'soft-bloom',transition:'Geometric Triangle Mask',text:'tracking-reveal',palette:['#ffe0e9','#c77b9b'],particle:'sparkle',lyric:'anime'},
-   {name:'Midnight Sparkle',vfx:'lens-flare',transition:'Film Burn / Light Leak',text:'typewriter',palette:['#fff1c9','#e5b65c'],particle:'sparkle',lyric:'handwritten'},
-   {name:'Multi-Frame Story',vfx:'film-grain',transition:'Layered Collage Drop',text:'slide-left',palette:['#ffffff','#f2a8bf'],particle:'hearts',lyric:'multicolor'}
+  const weddingPresets=[
+   {name:'Romantic Cinematic',motion:'push-in',transition:'Film Burn / Light Leak',vfx:'warm-glow',textMotion:'glow-in',palette:['#ffe8b0','#d69b45'],particle:'gold',lyric:'golden',profile:'cinematic',variation:'IN',direction:'UP',duration:7},
+   {name:'Night Love',motion:'orbit-right',transition:'Iris / Radial Wipe',vfx:'glow',textMotion:'fade-up',palette:['#f7eaff','#b98cff'],particle:'stars',lyric:'neon',profile:'particles',variation:'LOOP',direction:'RIGHT',duration:6.5},
+   {name:'Red Floral Lyrics',motion:'diagonal-drift',transition:'Brush Stroke Paint Reveal',vfx:'particles',textMotion:'rise',palette:['#ffe2e8','#e83d59'],particle:'rose',lyric:'red',profile:'film-frame',variation:'DIRECTIONAL',direction:'LEFT',duration:7},
+   {name:'Anime Story',motion:'whip-pan',transition:'Geometric Triangle Mask',vfx:'soft-bloom',textMotion:'tracking-reveal',palette:['#ffe0e9','#c77b9b'],particle:'sparkle',lyric:'anime',profile:'soft-glow',variation:'OUT',direction:'RIGHT',duration:6},
+   {name:'Midnight Sparkle',motion:'focus-reveal',transition:'Light Leak / Flash',vfx:'lens-flare',textMotion:'typewriter',palette:['#fff1c9','#e5b65c'],particle:'sparkle',lyric:'handwritten',profile:'light-sweep',variation:'IN',direction:'DOWN',duration:7},
+   {name:'Multi-Frame Story',motion:'ken-burns',transition:'Layered Collage Drop',vfx:'film-grain',textMotion:'slide-left',palette:['#ffffff','#f2a8bf'],particle:'hearts',lyric:'multicolor',profile:'triptych',variation:'LOOP',direction:'LEFT',duration:7}
   ];
-
-  const weddingMotions=[
-   'push-in','pull-out','pan-left','pan-right','tilt-up','tilt-down',
-   'orbit-left','orbit-right','diagonal-drift','slow-rotate',
-   '3d-parallax','crane-up','crane-down','focus-reveal',
-   'ken-burns','cinematic-hold','perspective-tilt','vertical-float',
-   'arc-pan','rack-focus','drift-up','drift-down'
-  ];
-
-  const weddingTransitions=[
-   'Cross Dissolve','Dip to Black / White','Film Burn / Light Leak',
-   'Iris / Radial Wipe','Brush Stroke Paint Reveal',
-   'Geometric Triangle Mask','Circle Expand','Diamond Reveal',
-   'Split Shutter','Layered Collage Drop','Frosted Glass Unblur',
-   '3D Cube Rotation','Domino Tile Flip','Ribbon Unravel',
-   'Glitch (Subtle / Clean)','Page Peel'
-  ];
-
-  const weddingText=[
-   'fade-up','slide-left','slide-right','typewriter',
-   'scale-pop','wipe-reveal','glow-in','rise',
-   'tracking-reveal','fade-down'
-  ];
-
-  const weddingVfx=[
-   'warm-glow','glow','particles','lens-flare',
-   'film-grain','chromatic','soft-bloom','vignette'
-  ];
-
-  return Array.from({length:500},(_,i)=>{
-   const f=families[i%families.length];
-   const n=Math.floor(i/families.length);
-
-   return {
-    id:i,
-    animationId:'wedding-reference-'+String(i+1).padStart(3,'0'),
-    name:f.name+' · Wedding Edit '+String(i+1).padStart(3,'0'),
-    style:f.name,
-    weddingFamily:f.name,
-    weddingParticle:f.particle,
-    weddingLyric:f.lyric,
-    motion:weddingMotions[(i*7+n)%weddingMotions.length],
-    transition:weddingTransitions[(i*5+n)%weddingTransitions.length],
-    transitionName:weddingTransitions[(i*5+n)%weddingTransitions.length],
-    vfx:weddingVfx[(i*3+n)%weddingVfx.length],
-    textMotion:weddingText[(i*7+n)%weddingText.length],
-    palette:f.palette,
-    speed:isPhoto?1:speeds[(i*3+n)%speeds.length],
-    duration:5+((i*11)%8)*.4,
-    variation:['IN','OUT','LOOP','DIRECTIONAL'][i%4],
-    direction:['LEFT','RIGHT','UP','DOWN'][Math.floor(i/4)%4],
-    category:cat,
-    mode,
-    aiFeature:'none'
-   };
-  });
+  return weddingPresets.map((f,i)=>({
+   id:i,animationId:'wedding-reference-'+String(i+1).padStart(2,'0'),
+   name:f.name,style:f.name,weddingFamily:f.name,
+   weddingParticle:f.particle,weddingLyric:f.lyric,effectProfile:f.profile,
+   motion:f.motion,transition:f.transition,transitionName:f.transition,
+   vfx:f.vfx,textMotion:f.textMotion,palette:f.palette,
+   speed:1,duration:f.duration,variation:f.variation,direction:f.direction,
+   category:cat,mode,aiFeature:'none',
+   beatProfile:i===1||i===4,beatCutProfile:i===5
+  }));
  }
 
  // Other categories: keep the existing preset system unchanged.
@@ -554,6 +509,12 @@ function addToStudio(file,kind){
 $('photoMedia').onchange=e=>{[...e.target.files].forEach(f=>addToStudio(f,'image'));e.target.value=''};
 $('videoMedia').onchange=e=>{[...e.target.files].forEach(f=>addToStudio(f,'video'));e.target.value=''};
 
+function updatePresetHeading(){
+ const wedding=$('business').value==='Events & Wedding';
+ if(wedding)$('presetHeading').textContent='3. Wedding Studio — 6 Reference Presets';
+ else $('presetHeading').textContent=studio==='photo'?'3. Photo Studio — 500 Professional Photo Presets — 102 integrated animation recipes':'3. Video Studio — 500 Professional Video Presets';
+}
+
 function switchStudio(mode){
  $('pause').click();
  studio=mode;
@@ -564,7 +525,7 @@ function switchStudio(mode){
   psaiAssignProfiles();
  $('photoMode').classList.toggle('primary',studio==='photo');
  $('videoMode').classList.toggle('primary',studio==='video');
- $('presetHeading').textContent=studio==='photo'?'3. Photo Studio — 500 Professional Photo Presets — 102 integrated animation recipes':'3. Video Studio — 500 Professional Video Presets';
+ updatePresetHeading();
  $('presetSub').textContent=studio==='photo'?'PDF ke photo motion, property, product, corporate effects aur photo-to-photo transitions.':'Slow motion, speed control, camera movement, video effects aur video-to-video transitions.';
  showPresets();timeline();draw(0,items[selected]);
  status(studio==='photo'?'Photo Studio active — '+photoItems.length+' photos':'Video Studio active — '+videoItems.length+' videos');
@@ -1495,10 +1456,10 @@ function drawAsset(it,t){
   ctx.fillRect(0,0,W,H);ctx.restore();
 }
 drawCinematicFX(it,t,p,style);
-if(p.category==='Events & Wedding') drawWeddingOverlay(p,t);
+if(p.category==='Events & Wedding') drawWeddingOverlay(p,t,it);
 }
   
-function drawWeddingOverlay(p,t){
+function drawWeddingOverlay(p,t,it){
  const W=canvas.width,H=canvas.height;
  const family=p.weddingFamily||'Romantic Cinematic';
  const particle=p.weddingParticle||'gold';
@@ -1598,15 +1559,50 @@ function drawWeddingOverlay(p,t){
   ctx.fillRect(0,0,W,H);
  }
 
- // Multi-frame cinematic border
- if(family==='Multi-Frame Story'){
-  ctx.globalAlpha=.75;
-  ctx.strokeStyle='#fff0d0';
-  ctx.lineWidth=Math.max(2,W*.004);
-  ctx.strokeRect(W*.035,H*.035,W*.93,H*.93);
-  ctx.globalAlpha=.25;
+ // Anime Story: manga speed lines and a comic-frame accent.
+ if(family==='Anime Story'){
+  ctx.save();
+  ctx.globalAlpha=.16;
+  ctx.strokeStyle='#fff2fb';
   ctx.lineWidth=Math.max(1,W*.0015);
-  ctx.strokeRect(W*.055,H*.055,W*.89,H*.89);
+  for(let i=0;i<22;i++){
+   const y=(i/22)*H,drift=Math.sin(time*2+i)*W*.035;
+   ctx.beginPath();ctx.moveTo(W*.58+drift,y);ctx.lineTo(W,y-H*.08);ctx.stroke();
+  }
+  ctx.globalAlpha=.5;ctx.strokeStyle='#ffe4f4';ctx.lineWidth=Math.max(2,W*.004);
+  ctx.strokeRect(W*.025,H*.025,W*.95,H*.95);
+  ctx.restore();
+ }
+
+ // Multi-Frame Story: actual collage panels using uploaded photos/videos.
+ if(family==='Multi-Frame Story'){
+  const sources=(typeof items!=='undefined'?items:[]).filter(x=>x&&x.el);
+  const current=Math.max(0,sources.indexOf(it));
+  const panels=[
+   {x:.045,y:.12,w:.43,h:.76,rot:-.018},
+   {x:.515,y:.12,w:.43,h:.355,rot:.014},
+   {x:.515,y:.525,w:.43,h:.355,rot:-.012}
+  ];
+  if(sources.length){
+   ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#100b16';ctx.fillRect(0,0,W,H);
+   panels.forEach((box,i)=>{
+    const source=sources[(current+i)%sources.length].el;
+    const sw=source.videoWidth||source.naturalWidth||W;
+    const sh=source.videoHeight||source.naturalHeight||H;
+    const x=W*box.x,y=H*box.y,w=W*box.w,h=H*box.h;
+    const cover=Math.max(w/sw,h/sh),dw=sw*cover,dh=sh*cover;
+    const lift=(1-Math.min(1,time/.55))*H*.09*(i+1);
+    ctx.save();ctx.translate(x+w/2,y+h/2+lift);ctx.rotate(box.rot);
+    ctx.beginPath();ctx.rect(-w/2,-h/2,w,h);ctx.clip();
+    ctx.fillStyle='#211528';ctx.fillRect(-w/2,-h/2,w,h);
+    try{ctx.drawImage(source,-dw/2,-dh/2,dw,dh)}catch(e){}
+    ctx.strokeStyle='#fff0d0';ctx.lineWidth=Math.max(3,W*.006);
+    ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore();
+   });
+   ctx.restore();
+  }
+  ctx.save();ctx.globalAlpha=.8;ctx.strokeStyle='#fff0d0';
+  ctx.lineWidth=Math.max(2,W*.003);ctx.strokeRect(W*.025,H*.045,W*.95,H*.91);ctx.restore();
  }
 
  ctx.restore();
@@ -1728,6 +1724,19 @@ function renderFrame(index,localSec,list=items){
   else if(/push|slide|pan|whip/.test(name)){ctx.beginPath();ctx.rect(name.includes('right')?W*(1-q):0,0,W*q,H);ctx.clip()}
   else if(/diamond|triangle|geometric/.test(name)){ctx.beginPath();ctx.moveTo(W/2,H/2-H*q);ctx.lineTo(W/2+W*q,H/2);ctx.lineTo(W/2,H/2+H*q);ctx.lineTo(W/2-W*q,H/2);ctx.closePath();ctx.clip()}
   else if(/page peel|corner fold|torn paper/.test(name)){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*q,0);ctx.lineTo(0,H*q);ctx.closePath();ctx.rect(0,0,W*q,H);ctx.clip()}
+  else if(/brush|paint/.test(name)){
+   const edge=W*q;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(edge,0);
+   for(let k=0;k<=24;k++){const y=H*k/24;ctx.lineTo(edge+Math.sin(k*2.4+q*8)*W*.018,y)}
+   ctx.lineTo(0,H);ctx.closePath();ctx.clip();
+  }
+  else if(/collage|layered/.test(name)){
+   ctx.beginPath();
+   for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+    const delay=(row+col)*.13,progress=Math.max(0,Math.min(1,(q-delay)/.58));
+    if(progress>0){const tw=W/2,th=H/2,x=col*tw,y=row*th+(1-progress)*H*.16*(row?1:-1);ctx.rect(x,y,tw,th)}
+   }
+   ctx.clip();
+  }
   else{ctx.globalAlpha=q}
   drawAsset(it,localSec);ctx.restore();
   if(/black/.test(name)){ctx.save();ctx.globalAlpha=Math.sin(q*Math.PI)*.55;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.restore()}
@@ -1831,7 +1840,7 @@ $('pause').onclick=()=>{
  items.forEach(x=>{if(x.kind==='video')x.el.pause()});
 };
 $('reset').onclick=()=>{$('pause').click();selected=0;draw(0,items[0])};
-$('business').onchange=()=>{presets=buildPresets($('business').value,studio);psaiAssignProfiles();activePreset=null;showPresets();status('500 '+studio+' presets loaded for '+$('business').value)};
+$('business').onchange=()=>{presets=buildPresets($('business').value,studio);psaiAssignProfiles();activePreset=null;showPresets();updatePresetHeading();status(presets.length+' '+studio+' presets loaded for '+$('business').value)};
 $('search').oninput=showPresets;
 $('size').onchange=resizeCanvas;
 $('remove').onclick=()=>{
@@ -2608,6 +2617,7 @@ console.log('Preset-specific animation profiles loaded.');
 // ===== END PRESET PROFILE UPGRADE =====
 
 presets=buildPresets($('business').value,'photo');
+ updatePresetHeading();
   psaiAssignProfiles();
 function psaiAssignProfiles(){
  presets.forEach((p,i)=>{
@@ -2621,12 +2631,13 @@ function psaiAssignProfiles(){
    else if(family==='Midnight Sparkle') p.effectProfile='light-sweep';
    else if(family==='Red Floral Lyrics') p.effectProfile='film-frame';
    else p.effectProfile='cinematic';
+   p.beatProfile=family==='Night Love'||family==='Midnight Sparkle';
+   p.beatCutProfile=family==='Multi-Frame Story';
   }else{
    p.effectProfile=psaiProfiles[(i*7+Math.floor(i/10))%psaiProfiles.length];
+   p.beatProfile=(i%5===0);
+   p.beatCutProfile=(i%7===0);
   }
-
-  p.beatProfile=(i%5===0);
-  p.beatCutProfile=(i%7===0);
   p.effectProfileName=psaiProfileNames[p.effectProfile]||'Cinematic Camera';
  });
 }
