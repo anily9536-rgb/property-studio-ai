@@ -4,6 +4,7 @@ import {
   AbsoluteFill,
   Audio,
   Img,
+  Video,
   useCurrentFrame,
   useVideoConfig,
   interpolate,
@@ -23,11 +24,15 @@ function findPreset(presetId) {
     const match = presets.find((item) => item.id === presetId);
     if (match) return match;
   }
+
   return PRESET_LIBRARY.wedding[0];
 }
 
 export function WeddingFilm({
   photo,
+  videoUrl = "",
+  trimStartSeconds = 0,
+  trimEndSeconds = 0,
   title = "Your Story",
   subtitle = "",
   presetId,
@@ -35,11 +40,25 @@ export function WeddingFilm({
   volume = 0.8
 }) {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, fps } = useVideoConfig();
 
   const preset = findPreset(presetId);
   const safeTitle = String(title || "");
-  const progress = frame / durationInFrames;
+  const progress = frame / Math.max(1, durationInFrames);
+
+  const hasVideo =
+    Boolean(videoUrl) &&
+    Number(trimEndSeconds) > Number(trimStartSeconds);
+
+  const videoStartFrame = Math.max(
+    0,
+    Math.round(Number(trimStartSeconds || 0) * fps)
+  );
+
+  const videoEndFrame = Math.max(
+    videoStartFrame + 1,
+    Math.round(Number(trimEndSeconds || 0) * fps)
+  );
 
   const fadeIn = interpolate(
     frame,
@@ -65,41 +84,50 @@ export function WeddingFilm({
     case "slow-pull-out":
       scale = interpolate(motionProgress, [0, 1], [1.2, 1]);
       break;
+
     case "pan-left":
       scale = 1.12;
       moveX = interpolate(motionProgress, [0, 1], [45, -45]);
       break;
+
     case "pan-right":
       scale = 1.12;
       moveX = interpolate(motionProgress, [0, 1], [-45, 45]);
       break;
+
     case "tilt-up":
       scale = 1.12;
       moveY = interpolate(motionProgress, [0, 1], [45, -45]);
       break;
+
     case "tilt-down":
       scale = 1.12;
       moveY = interpolate(motionProgress, [0, 1], [-45, 45]);
       break;
+
     case "orbit-left":
       scale = 1.15;
       moveX = interpolate(motionProgress, [0, 1], [25, -25]);
       moveY = interpolate(motionProgress, [0, 1], [15, -15]);
       break;
+
     case "orbit-right":
       scale = 1.15;
       moveX = interpolate(motionProgress, [0, 1], [-25, 25]);
       moveY = interpolate(motionProgress, [0, 1], [-15, 15]);
       break;
+
     case "handheld-drift":
       scale = 1.1;
       moveX = Math.sin(frame / 13) * 7;
       moveY = Math.cos(frame / 17) * 7;
       break;
+
     case "parallax-depth":
       scale = interpolate(motionProgress, [0, 1], [1.08, 1.24]);
       moveX = Math.sin(frame / 35) * 12;
       break;
+
     default:
       scale = interpolate(motionProgress, [0, 1], [1, 1.2]);
   }
@@ -108,7 +136,10 @@ export function WeddingFilm({
     frame,
     [durationInFrames * 0.04, durationInFrames * 0.17],
     [0, 1],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp"
+    }
   );
 
   let titleY = 0;
@@ -206,22 +237,37 @@ export function WeddingFilm({
         />
       ) : null}
 
-      {photo ? (
+      {(hasVideo || photo) ? (
         <AbsoluteFill
           style={{
             transform: `translate(${moveX}px, ${moveY}px) scale(${scale})`,
             ...transitionStyle
           }}
         >
-          <Img
-            src={photo}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              filter
-            }}
-          />
+          {hasVideo ? (
+            <Video
+              src={videoUrl}
+              startFrom={videoStartFrame}
+              endAt={videoEndFrame}
+              muted
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter
+              }}
+            />
+          ) : (
+            <Img
+              src={photo}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter
+              }}
+            />
+          )}
         </AbsoluteFill>
       ) : (
         <AbsoluteFill
