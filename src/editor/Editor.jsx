@@ -245,6 +245,7 @@ export function Editor() {
               aspect={aspect}
               audioUrl={audioUrl}
               volume={volume / 100}
+              videoAsset={videoAsset}
             />
           </div>
 
