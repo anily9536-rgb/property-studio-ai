@@ -124,7 +124,8 @@ export function Editor() {
       return;
     }
 
-    setPhoto(URL.createObjectURL(file));
+    const nextUrl = URL.createObjectURL(file);
+    setPhoto(nextUrl);
     setPhotoName(file.name);
     event.target.value = "";
   }
@@ -139,7 +140,8 @@ export function Editor() {
       return;
     }
 
-    setAudioUrl(URL.createObjectURL(file));
+    const nextUrl = URL.createObjectURL(file);
+    setAudioUrl(nextUrl);
     setAudioName(file.name);
     event.target.value = "";
   }
@@ -213,6 +215,8 @@ export function Editor() {
               presetId={preset.id}
               durationSeconds={preset.durationSeconds}
               aspect={aspect}
+              audioUrl={audioUrl}
+              volume={volume / 100}
             />
           </div>
 
@@ -492,9 +496,8 @@ export function Editor() {
               </label>
 
               <p className="muted">
-                Audio preview and browser playback volume are connected.
-                Audio mixing, trimming and MP4 audio rendering still need
-                engine integration.
+                Audio is passed to the Remotion preview.
+                MP4 audio export and audio trimming need separate export integration.
               </p>
             </div>
           )}
