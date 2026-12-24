@@ -195,6 +195,7 @@ export function Editor() {
               subtitle={subtitle}
               presetId={preset.id}
               durationSeconds={preset.durationSeconds}
+              aspect={aspect}
             />
           </div>
 
