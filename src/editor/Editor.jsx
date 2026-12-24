@@ -2,16 +2,22 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
+import { VideoEngine } from "./VideoEngine.jsx";
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
 
 export function Editor() {
   const [category, setCategory] = useState("wedding");
   const [presetId, setPresetId] = useState("wedding-001");
+
   const [photo, setPhoto] = useState("");
   const [photoName, setPhotoName] = useState("");
+
+  const [videoAsset, setVideoAsset] = useState(null);
+
   const [title, setTitle] = useState("Forever Together");
   const [subtitle, setSubtitle] = useState("A beautiful love story");
+
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Media");
   const [aspect, setAspect] = useState("9:16");
@@ -23,6 +29,7 @@ export function Editor() {
 
   const [startTrim, setStartTrim] = useState(0);
   const [endTrim, setEndTrim] = useState(100);
+
   const [history, setHistory] = useState([]);
   const [future, setFuture] = useState([]);
 
@@ -33,6 +40,7 @@ export function Editor() {
 
   const filteredPresets = useMemo(() => {
     const query = search.trim().toLowerCase();
+
     if (!query) return presets;
 
     return presets.filter((item) =>
@@ -79,6 +87,7 @@ export function Editor() {
       ...items.slice(-29),
       { title, subtitle }
     ]);
+
     setFuture([]);
     setTitle(nextTitle);
     setSubtitle(nextSubtitle);
@@ -119,13 +128,21 @@ export function Editor() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Please select an image file. Video import is not connected yet.");
+      alert("Please select an image file.");
       event.target.value = "";
       return;
     }
 
     const nextUrl = URL.createObjectURL(file);
-    setPhoto(nextUrl);
+
+    setPhoto((oldUrl) => {
+      if (oldUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(oldUrl);
+      }
+
+      return nextUrl;
+    });
+
     setPhotoName(file.name);
     event.target.value = "";
   }
@@ -141,13 +158,22 @@ export function Editor() {
     }
 
     const nextUrl = URL.createObjectURL(file);
-    setAudioUrl(nextUrl);
+
+    setAudioUrl((oldUrl) => {
+      if (oldUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(oldUrl);
+      }
+
+      return nextUrl;
+    });
+
     setAudioName(file.name);
     event.target.value = "";
   }
 
   function handleCategory(event) {
     const next = event.target.value;
+
     setCategory(next);
     setPresetId(`${next}-001`);
     setSearch("");
@@ -180,7 +206,9 @@ export function Editor() {
             ↷ Redo
           </button>
 
-          <div className="engine-status">REMOTION PREVIEW</div>
+          <div className="engine-status">
+            PHOTO + VIDEO ENGINE
+          </div>
         </div>
       </header>
 
@@ -247,7 +275,7 @@ export function Editor() {
           </div>
 
           <p className="muted preview-note">
-            {photoName || "No photo selected"} · Image-based composition preview
+            {photoName || "No photo selected"} · Photo composition preview
           </p>
 
           <div className="timeline-panel">
@@ -265,9 +293,16 @@ export function Editor() {
             </div>
 
             <div className="timeline-track">
-              <span className="track-label">MEDIA</span>
+              <span className="track-label">PHOTO</span>
               <div className="track-clip">
-                {photoName || "Add a photo to start"}
+                {photoName || "Add a photo"}
+              </div>
+            </div>
+
+            <div className="timeline-track">
+              <span className="track-label">VIDEO</span>
+              <div className="track-clip">
+                {videoAsset?.name || "No video imported"}
               </div>
             </div>
 
@@ -310,17 +345,24 @@ export function Editor() {
               </label>
 
               <div className="asset-card">
-                <strong>Image layer</strong>
+                <strong>Image Layer</strong>
                 <span>{photoName || "No image imported"}</span>
               </div>
 
               <div className="asset-card">
-                <strong>Video layer</strong>
-                <span>Video import engine not connected yet</span>
+                <strong>Video Layer</strong>
+                <span>
+                  {videoAsset?.name || "No video imported"}
+                </span>
+                <span>
+                  {videoAsset
+                    ? "Video imported successfully"
+                    : "Import a video in Video Engine"}
+                </span>
               </div>
 
               <div className="asset-card">
-                <strong>Canvas format</strong>
+                <strong>Canvas Format</strong>
                 <span>{aspect}</span>
               </div>
             </div>
@@ -329,7 +371,7 @@ export function Editor() {
           {activeTab === "Presets" && (
             <div className="tool-section">
               <p className="muted">
-                Choose a category and browse the preset library.
+                Browse the video preset library by business category.
               </p>
 
               <label className="library-label">
@@ -372,9 +414,11 @@ export function Editor() {
                     onClick={() => setPresetId(item.id)}
                   >
                     <strong>{item.name}</strong>
+
                     <small>
                       Motion: {item.motion} · Transition: {item.transition}
                     </small>
+
                     <small>
                       Look: {item.look} · Text: {item.textEntrance} · VFX: {item.vfx}
                     </small>
@@ -388,7 +432,7 @@ export function Editor() {
 
               {preset && (
                 <div className="selected-style">
-                  <strong>Selected preset</strong>
+                  <strong>Selected Video Preset</strong>
                   <br />
                   Motion: {preset.motion}
                   <br />
@@ -398,11 +442,11 @@ export function Editor() {
                   <br />
                   Typography: {preset.typography}
                   <br />
-                  Text animation: {preset.textEntrance}
+                  Text Animation: {preset.textEntrance}
                   <br />
                   VFX: {preset.vfx}
                   <br />
-                  Sound cue: {preset.soundCue}
+                  Sound Cue: {preset.soundCue}
                 </div>
               )}
             </div>
@@ -435,12 +479,12 @@ export function Editor() {
               </label>
 
               <p className="muted">
-                Text entrance animation comes from the selected preset.
-                Font, position and keyframe controls are not connected yet.
+                Text animation comes from the selected preset.
+                Advanced font positioning and keyframes are not connected yet.
               </p>
 
               <div className="asset-card">
-                <strong>Current text animation</strong>
+                <strong>Current Text Animation</strong>
                 <span>{preset.textEntrance}</span>
               </div>
             </div>
@@ -461,7 +505,7 @@ export function Editor() {
               </label>
 
               <div className="asset-card">
-                <strong>Audio file</strong>
+                <strong>Audio File</strong>
                 <span>{audioName || "No audio selected"}</span>
               </div>
 
@@ -496,8 +540,8 @@ export function Editor() {
               </label>
 
               <p className="muted">
-                Audio is passed to the Remotion preview.
-                MP4 audio export and audio trimming need separate export integration.
+                Audio is passed to the photo Remotion preview.
+                Final video audio export requires export integration.
               </p>
             </div>
           )}
@@ -553,17 +597,23 @@ export function Editor() {
               </label>
 
               <div className="asset-card">
-                <strong>Trim selection</strong>
+                <strong>Trim Selection</strong>
                 <span>{startTrim}% – {endTrim}%</span>
               </div>
 
               <p className="muted">
-                These are interface controls for now. Actual source-video
-                trimming, crop and position keyframes still need integration.
+                These percentage controls are interface settings.
+                Source-video trimming is handled separately by Video Engine.
               </p>
             </div>
           )}
         </div>
+      </section>
+
+      <section className="video-engine-panel">
+        <VideoEngine
+          onVideoChange={(asset) => setVideoAsset(asset)}
+        />
       </section>
 
       <footer className="studio-footer">
