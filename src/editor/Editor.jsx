@@ -54,6 +54,7 @@ export function Editor() {
         item.look,
         item.vfx,
         item.textEntrance,
+        item.typography,
         item.cameraMovement,
         item.photoMovement,
         item.textAnimation,
@@ -291,6 +292,7 @@ export function Editor() {
           <div className="player-frame">
             <RemotionPreview
               photo={photo || null}
+              photos={photos}
               title={title}
               subtitle={subtitle}
               presetId={preset.id}
@@ -331,7 +333,7 @@ export function Editor() {
 
           <p className="muted preview-note">
             {photos.length
-              ? `${photos.length} photos imported · Preview currently shows first photo`
+              ? `${photos.length} photos imported · All photos play in sequence`
               : "No photo selected"}
           </p>
 
