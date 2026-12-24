@@ -14,14 +14,50 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
+function PreviewErrorFallback({ error }) {
+  return (
+    <AbsoluteFill
+      style={{
+        background: "#100d18",
+        color: "#fff",
+        padding: 24,
+        justifyContent: "center",
+        alignItems: "center",
+        textAlign: "center",
+        overflow: "auto"
+      }}
+    >
+      <div style={{ fontSize: 36 }}>⚠️</div>
+      <h3>Preview Error Details</h3>
+      <pre
+        style={{
+          width: "100%",
+          maxHeight: "65%",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          overflow: "auto",
+          color: "#ffb4b4",
+          fontSize: 12,
+          textAlign: "left",
+          background: "#080810",
+          padding: 14,
+          borderRadius: 10
+        }}
+      >
+        {error?.stack || error?.message || String(error)}
+      </pre>
+    </AbsoluteFill>
+  );
+}
+
 class PreviewErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, error: null };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
   }
 
   componentDidCatch(error) {
@@ -30,32 +66,23 @@ class PreviewErrorBoundary extends Component {
 
   componentDidUpdate(previousProps) {
     if (previousProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false });
+      this.setState({ hasError: false, error: null });
     }
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          width: "100%",
-          aspectRatio: "9 / 16",
-          background: "#11111d",
-          color: "#fff",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-          textAlign: "center",
-          borderRadius: 14
-        }}>
-          <div style={{ fontSize: 42 }}>⚠️</div>
-          <h3>Preview render error</h3>
-          <p style={{ color: "#aaa" }}>
-            Photo ya video load nahi ho pa rahi.
-            Media dobara upload karke try karein.
-          </p>
+        <div
+          style={{
+            width: "100%",
+            aspectRatio: "9 / 16",
+            background: "#100d18",
+            borderRadius: 14,
+            overflow: "auto"
+          }}
+        >
+          <PreviewErrorFallback error={this.state.error} />
         </div>
       );
     }
@@ -77,7 +104,10 @@ function getValidVideos(videoAsset, videos) {
     const start = Number(item.start ?? 0);
     const end = Number(item.end ?? 0);
 
-    return Boolean(item?.url) && end > start;
+    return Boolean(item?.url) &&
+      Number.isFinite(start) &&
+      Number.isFinite(end) &&
+      end > start;
   });
 }
 
@@ -132,10 +162,7 @@ function MultiAssetFilm({
         {videoList.map((item, index) => {
           const start = Number(item.start ?? 0);
           const end = Number(item.end ?? 0);
-          const frames = Math.max(
-            1,
-            Math.ceil((end - start) * FPS)
-          );
+          const frames = Math.max(1, Math.ceil((end - start) * FPS));
 
           const currentOffset = videoTimelineOffset;
           videoTimelineOffset += end - start;
@@ -198,33 +225,22 @@ export function RemotionPreview({
 
   const videoList = getValidVideos(videoAsset, videos);
 
-  const photoFrames =
-    photoList.length * PHOTO_SECONDS * FPS;
+  const photoFrames = photoList.length * PHOTO_SECONDS * FPS;
 
   const videoFrames = videoList.reduce((total, item) => {
     const start = Number(item.start ?? 0);
     const end = Number(item.end ?? 0);
 
-    return total + Math.max(
-      1,
-      Math.ceil((end - start) * FPS)
-    );
+    return total + Math.max(1, Math.ceil((end - start) * FPS));
   }, 0);
 
   const totalFrames =
     photoFrames + videoFrames ||
-    Math.max(
-      1,
-      Math.ceil((Number(durationSeconds) || 10) * FPS)
-    );
+    Math.max(1, Math.ceil((Number(durationSeconds) || 10) * FPS));
 
-  const safeDuration = Math.max(
-    1,
-    Math.min(18000, totalFrames)
-  );
+  const safeDuration = Math.max(1, Math.min(18000, totalFrames));
 
-  const canvas =
-    CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
   const mediaKey = [
     ...photoList.map((item) => item.id || item.url),
@@ -249,6 +265,7 @@ export function RemotionPreview({
         <Player
           key={resetKey}
           component={MultiAssetFilm}
+          errorFallback={PreviewErrorFallback}
           inputProps={{
             photos: photoList,
             photo,
