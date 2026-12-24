@@ -1,8 +1,8 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
 import { VideoEngine } from "./VideoEngine.jsx";
+import { LyricsEditor } from "./LyricsEditor.jsx";
 import { analyzeSong } from "../audio/beatAnalyzer.js";
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
@@ -10,17 +10,13 @@ const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
 export function Editor() {
   const [category, setCategory] = useState("wedding");
   const [presetId, setPresetId] = useState("wedding-001");
-
   const [photos, setPhotos] = useState([]);
   const photosRef = useRef([]);
-
   const photo = photos[0]?.url || "";
-
   const [videoAsset, setVideoAsset] = useState([]);
 
   const [title, setTitle] = useState("Forever Together");
   const [subtitle, setSubtitle] = useState("A beautiful love story");
-
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Media");
   const [aspect, setAspect] = useState("9:16");
@@ -31,13 +27,13 @@ export function Editor() {
   const [volume, setVolume] = useState(80);
   const audioRef = useRef(null);
 
+  const [lyrics, setLyrics] = useState([]);
   const [songAnalysis, setSongAnalysis] = useState(null);
   const [analysisState, setAnalysisState] = useState("idle");
   const [analysisError, setAnalysisError] = useState("");
 
   const [startTrim, setStartTrim] = useState(0);
   const [endTrim, setEndTrim] = useState(100);
-
   const [history, setHistory] = useState([]);
   const [future, setFuture] = useState([]);
 
@@ -48,22 +44,14 @@ export function Editor() {
 
   const filteredPresets = useMemo(() => {
     const query = search.trim().toLowerCase();
-
     if (!query) return presets;
 
     return presets.filter((item) =>
       [
-        item.name,
-        item.motion,
-        item.transition,
-        item.look,
-        item.vfx,
-        item.textEntrance,
-        item.typography,
-        item.cameraMovement,
-        item.photoMovement,
-        item.textAnimation,
-        item.glitch
+        item.name, item.motion, item.transition, item.look,
+        item.vfx, item.textEntrance, item.typography,
+        item.cameraMovement, item.photoMovement,
+        item.textAnimation, item.glitch
       ].some((value) =>
         String(value || "").toLowerCase().includes(query)
       )
@@ -75,49 +63,38 @@ export function Editor() {
 
   const videoDuration = useMemo(() => {
     if (!Array.isArray(videoAsset)) return 0;
-
     return videoAsset.reduce((sum, item) => {
       const start = Number(item.start ?? 0);
       const end = Number(item.end ?? 0);
-
       return sum + Math.max(0, end - start);
     }, 0);
   }, [videoAsset]);
 
   const hasMedia = photos.length > 0 || videoAsset.length > 0;
-
-  const compositionDuration =
-    photos.length * 4 + videoDuration;
+  const compositionDuration = photos.length * 4 + videoDuration;
 
   useEffect(() => {
     return () => {
       photosRef.current.forEach((item) => {
-        if (item.url?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.url);
-        }
+        if (item.url?.startsWith("blob:")) URL.revokeObjectURL(item.url);
       });
     };
   }, []);
 
   useEffect(() => {
     return () => {
-      if (audioUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(audioUrl);
-      }
+      if (audioUrl.startsWith("blob:")) URL.revokeObjectURL(audioUrl);
     };
   }, [audioUrl]);
 
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = volume / 100;
-    }
+    if (audioRef.current) audioRef.current.volume = volume / 100;
   }, [volume, audioUrl]);
 
   function updatePhotos(updater) {
     setPhotos((previous) => {
       const next =
         typeof updater === "function" ? updater(previous) : updater;
-
       photosRef.current = next;
       return next;
     });
@@ -128,7 +105,6 @@ export function Editor() {
       ...items.slice(-29),
       { title, subtitle }
     ]);
-
     setFuture([]);
     setTitle(nextTitle);
     setSubtitle(nextSubtitle);
@@ -136,14 +112,9 @@ export function Editor() {
 
   function undo() {
     if (!history.length) return;
-
     const previous = history[history.length - 1];
 
-    setFuture((items) => [
-      ...items,
-      { title, subtitle }
-    ]);
-
+    setFuture((items) => [...items, { title, subtitle }]);
     setHistory((items) => items.slice(0, -1));
     setTitle(previous.title);
     setSubtitle(previous.subtitle);
@@ -151,14 +122,9 @@ export function Editor() {
 
   function redo() {
     if (!future.length) return;
-
     const next = future[future.length - 1];
 
-    setHistory((items) => [
-      ...items,
-      { title, subtitle }
-    ]);
-
+    setHistory((items) => [...items, { title, subtitle }]);
     setFuture((items) => items.slice(0, -1));
     setTitle(next.title);
     setSubtitle(next.subtitle);
@@ -172,16 +138,10 @@ export function Editor() {
       file.type.startsWith("image/")
     );
 
-    const invalidCount = files.length - validFiles.length;
-
     if (!validFiles.length) {
       alert("Please select image files.");
       event.target.value = "";
       return;
-    }
-
-    if (invalidCount > 0) {
-      alert(`${invalidCount} non-image file(s) were skipped.`);
     }
 
     const newPhotos = validFiles.map((file) => ({
@@ -201,11 +161,9 @@ export function Editor() {
   function removePhoto(id) {
     updatePhotos((previous) => {
       const selected = previous.find((item) => item.id === id);
-
       if (selected?.url?.startsWith("blob:")) {
         URL.revokeObjectURL(selected.url);
       }
-
       return previous.filter((item) => item.id !== id);
     });
   }
@@ -213,11 +171,8 @@ export function Editor() {
   function clearPhotos() {
     updatePhotos((previous) => {
       previous.forEach((item) => {
-        if (item.url?.startsWith("blob:")) {
-          URL.revokeObjectURL(item.url);
-        }
+        if (item.url?.startsWith("blob:")) URL.revokeObjectURL(item.url);
       });
-
       return [];
     });
   }
@@ -235,10 +190,7 @@ export function Editor() {
     const nextUrl = URL.createObjectURL(file);
 
     setAudioUrl((oldUrl) => {
-      if (oldUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(oldUrl);
-      }
-
+      if (oldUrl.startsWith("blob:")) URL.revokeObjectURL(oldUrl);
       return nextUrl;
     });
 
@@ -247,7 +199,7 @@ export function Editor() {
     setSongAnalysis(null);
     setAnalysisState("idle");
     setAnalysisError("");
-
+    setLyrics([]);
     event.target.value = "";
   }
 
@@ -262,23 +214,17 @@ export function Editor() {
 
     try {
       const result = await analyzeSong(audioFile);
-
       setSongAnalysis(result);
       setAnalysisState("done");
     } catch (error) {
       console.error("Song analysis failed:", error);
-
-      setAnalysisError(
-        error.message || "Song analysis failed."
-      );
-
+      setAnalysisError(error.message || "Song analysis failed.");
       setAnalysisState("error");
     }
   }
 
   function handleCategory(event) {
     const next = event.target.value;
-
     setCategory(next);
     setPresetId(`${next}-001`);
     setSearch("");
@@ -288,32 +234,18 @@ export function Editor() {
     <main className="app">
       <header className="topbar">
         <div>
-          <div className="brand">
-            PROPERTY STUDIO <span>AI</span>
-          </div>
+          <div className="brand">PROPERTY STUDIO <span>AI</span></div>
           <small>Professional Creative Workspace</small>
         </div>
 
         <div className="topbar-actions">
-          <button
-            className="tool-button"
-            onClick={undo}
-            disabled={!history.length}
-          >
+          <button className="tool-button" onClick={undo} disabled={!history.length}>
             ↶ Undo
           </button>
-
-          <button
-            className="tool-button"
-            onClick={redo}
-            disabled={!future.length}
-          >
+          <button className="tool-button" onClick={redo} disabled={!future.length}>
             ↷ Redo
           </button>
-
-          <div className="engine-status">
-            PHOTO + VIDEO ENGINE
-          </div>
+          <div className="engine-status">PHOTO + VIDEO ENGINE</div>
         </div>
       </header>
 
@@ -321,11 +253,7 @@ export function Editor() {
         {TABS.map((tab) => (
           <button
             key={tab}
-            className={
-              activeTab === tab
-                ? "editor-tab active"
-                : "editor-tab"
-            }
+            className={activeTab === tab ? "editor-tab active" : "editor-tab"}
             onClick={() => setActiveTab(tab)}
           >
             {tab}
@@ -352,28 +280,19 @@ export function Editor() {
               volume={volume / 100}
               videoAsset={videoAsset}
               beatData={songAnalysis}
+              lyrics={lyrics}
             />
           </div>
 
           <div className="preview-toolbar">
             <label className="upload-button">
               ＋ Add Photos
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhoto}
-                hidden
-              />
+              <input type="file" accept="image/*" multiple onChange={handlePhoto} hidden />
             </label>
 
             <label className="library-label">
               Canvas Ratio
-              <select
-                className="library-select"
-                value={aspect}
-                onChange={(e) => setAspect(e.target.value)}
-              >
+              <select className="library-select" value={aspect} onChange={(e) => setAspect(e.target.value)}>
                 <option>9:16</option>
                 <option>16:9</option>
                 <option>1:1</option>
@@ -392,66 +311,54 @@ export function Editor() {
             <div className="section-heading">
               <h3>Timeline</h3>
               <span>
-                {hasMedia
-                  ? `${compositionDuration.toFixed(1)}s composition`
-                  : "No media"}
+                {hasMedia ? `${compositionDuration.toFixed(1)}s composition` : "No media"}
               </span>
             </div>
 
             <div className="timeline-ruler">
-              <span>00:00</span>
-              <span>00:05</span>
-              <span>00:10</span>
-              <span>00:15</span>
-              <span>00:20</span>
+              <span>00:00</span><span>00:05</span><span>00:10</span>
+              <span>00:15</span><span>00:20</span>
             </div>
 
             <div className="timeline-track">
               <span className="track-label">PHOTO</span>
-
               <div className="photo-timeline-list">
-                {photos.length ? (
-                  photos.map((item, index) => (
-                    <div className="track-clip" key={item.id}>
-                      <span>
-                        {index + 1}. {item.name}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(item.id)}
-                        aria-label={`Remove ${item.name}`}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))
-                ) : (
-                  <span className="muted">Add photos</span>
-                )}
+                {photos.length ? photos.map((item, index) => (
+                  <div className="track-clip" key={item.id}>
+                    <span>{index + 1}. {item.name}</span>
+                    <button type="button" onClick={() => removePhoto(item.id)}>×</button>
+                  </div>
+                )) : <span className="muted">Add photos</span>}
               </div>
             </div>
 
             <div className="timeline-track">
               <span className="track-label">VIDEO</span>
               <div className="track-clip">
-                {videoAsset.length
-                  ? `${videoAsset.length} videos imported`
-                  : "No video imported"}
+                {videoAsset.length ? `${videoAsset.length} videos imported` : "No video imported"}
               </div>
             </div>
 
             <div className="timeline-track">
               <span className="track-label">TEXT</span>
-              <div className="track-clip text-clip">
-                {title || "Title layer"}
-              </div>
+              <div className="track-clip text-clip">{title || "Title layer"}</div>
             </div>
 
             <div className="timeline-track">
               <span className="track-label">AUDIO</span>
-              <div className="track-clip audio-clip">
-                {audioName || "No audio selected"}
+              <div className="track-clip audio-clip">{audioName || "No audio selected"}</div>
+            </div>
+
+            <div className="timeline-track">
+              <span className="track-label">LYRICS</span>
+              <div className="photo-timeline-list">
+                {lyrics.length
+                  ? lyrics.map((item, index) => (
+                    <div className="track-clip text-clip" key={`${index}-${item.start}`}>
+                      {item.word} · {Number(item.start).toFixed(2)}s
+                    </div>
+                  ))
+                  : <span className="muted">Generate lyrics in Audio Studio</span>}
               </div>
             </div>
           </div>
@@ -465,63 +372,33 @@ export function Editor() {
 
           {activeTab === "Media" && (
             <div className="tool-section">
-              <p className="muted">
-                Import and manage your creative assets.
-                You can select multiple photos together.
-              </p>
+              <p className="muted">Import and manage your creative assets. Multiple photos can be selected together.</p>
 
               <label className="upload-button">
                 ＋ Import Multiple Photos
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handlePhoto}
-                  hidden
-                />
+                <input type="file" accept="image/*" multiple onChange={handlePhoto} hidden />
               </label>
 
               <div className="asset-card">
                 <strong>Photo Library · {photos.length} files</strong>
-
                 {photos.length ? (
                   <>
                     {photos.map((item, index) => (
                       <div className="asset-card" key={item.id}>
-                        <span>
-                          {index + 1}. {item.name}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => removePhoto(item.id)}
-                        >
-                          Remove
-                        </button>
+                        <span>{index + 1}. {item.name}</span>
+                        <button type="button" onClick={() => removePhoto(item.id)}>Remove</button>
                       </div>
                     ))}
-
-                    <button
-                      type="button"
-                      className="tool-button"
-                      onClick={clearPhotos}
-                    >
+                    <button type="button" className="tool-button" onClick={clearPhotos}>
                       Clear All Photos
                     </button>
                   </>
-                ) : (
-                  <span>No images imported</span>
-                )}
+                ) : <span>No images imported</span>}
               </div>
 
               <div className="asset-card">
                 <strong>Video Layer</strong>
-
-                <span>
-                  {videoAsset.length
-                    ? `${videoAsset.length} videos imported`
-                    : "No video imported"}
-                </span>
+                <span>{videoAsset.length ? `${videoAsset.length} videos imported` : "No video imported"}</span>
               </div>
 
               <div className="asset-card">
@@ -533,21 +410,13 @@ export function Editor() {
 
           {activeTab === "Presets" && (
             <div className="tool-section">
-              <p className="muted">
-                Browse the video preset library by business category.
-              </p>
+              <p className="muted">Browse the video preset library by business category.</p>
 
               <label className="library-label">
                 Business Category
-                <select
-                  value={category}
-                  onChange={handleCategory}
-                  className="library-select"
-                >
+                <select value={category} onChange={handleCategory} className="library-select">
                   {PRESET_CATEGORIES.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
+                    <option key={item.id} value={item.id}>{item.name}</option>
                   ))}
                 </select>
               </label>
@@ -569,66 +438,33 @@ export function Editor() {
                   <button
                     type="button"
                     key={item.id}
-                    className={
-                      presetId === item.id
-                        ? "preset-card selected"
-                        : "preset-card"
-                    }
+                    className={presetId === item.id ? "preset-card selected" : "preset-card"}
                     onClick={() => setPresetId(item.id)}
                   >
                     <strong>{item.name}</strong>
-
-                    <small>
-                      Camera: {item.cameraMovement || item.motion}
-                      {" · "}Transition: {item.transition}
-                    </small>
-
-                    <small>
-                      Look: {item.look}
-                      {" · "}Text: {item.textAnimation || item.textEntrance}
-                      {" · "}VFX: {item.vfx}
-                    </small>
-
-                    <small>
-                      Photo: {item.photoMovement || "standard"}
-                      {" · "}Glitch: {item.glitch || "none"}
-                    </small>
+                    <small>Camera: {item.cameraMovement || item.motion} · Transition: {item.transition}</small>
+                    <small>Look: {item.look} · Text: {item.textAnimation || item.textEntrance} · VFX: {item.vfx}</small>
+                    <small>Photo: {item.photoMovement || "standard"} · Glitch: {item.glitch || "none"}</small>
                   </button>
                 ))}
-
-                {!filteredPresets.length && (
-                  <p className="muted">No presets found.</p>
-                )}
+                {!filteredPresets.length && <p className="muted">No presets found.</p>}
               </div>
 
               {preset && (
                 <div className="selected-style">
-                  <strong>Selected Video Preset</strong>
-                  <br />
-                  Camera: {preset.cameraMovement || preset.motion}
-                  <br />
-                  Transition: {preset.transition}
-                  <br />
-                  Speed Ramp: {preset.speedRamp || "constant"}
-                  <br />
-                  Glitch: {preset.glitch || "none"}
-                  <br />
-                  Photo Movement: {preset.photoMovement || "standard"}
-                  <br />
-                  Photo Crop: {preset.photoCrop || "standard"}
-                  <br />
-                  Photo Fix: {preset.photoFix || "standard"}
-                  <br />
-                  Color: {preset.look}
-                  <br />
-                  Typography: {preset.typography}
-                  <br />
-                  Text Animation: {preset.textAnimation || preset.textEntrance}
-                  <br />
-                  Text Effect: {preset.textEffect || "standard"}
-                  <br />
-                  VFX: {preset.vfx}
-                  <br />
+                  <strong>Selected Video Preset</strong><br />
+                  Camera: {preset.cameraMovement || preset.motion}<br />
+                  Transition: {preset.transition}<br />
+                  Speed Ramp: {preset.speedRamp || "constant"}<br />
+                  Glitch: {preset.glitch || "none"}<br />
+                  Photo Movement: {preset.photoMovement || "standard"}<br />
+                  Photo Crop: {preset.photoCrop || "standard"}<br />
+                  Photo Fix: {preset.photoFix || "standard"}<br />
+                  Color: {preset.look}<br />
+                  Typography: {preset.typography}<br />
+                  Text Animation: {preset.textAnimation || preset.textEntrance}<br />
+                  Text Effect: {preset.textEffect || "standard"}<br />
+                  VFX: {preset.vfx}<br />
                   Sound Cue: {preset.soundCue}
                 </div>
               )}
@@ -638,34 +474,17 @@ export function Editor() {
           {activeTab === "Text" && (
             <div className="tool-section text-controls">
               <h3>Typography & Titles</h3>
-
               <label>
                 Main Title
-                <input
-                  value={title}
-                  maxLength={50}
-                  onChange={(e) =>
-                    remember(e.target.value, subtitle)
-                  }
-                />
+                <input value={title} maxLength={50} onChange={(e) => remember(e.target.value, subtitle)} />
               </label>
-
               <label>
                 Subtitle
-                <input
-                  value={subtitle}
-                  maxLength={80}
-                  onChange={(e) =>
-                    remember(title, e.target.value)
-                  }
-                />
+                <input value={subtitle} maxLength={80} onChange={(e) => remember(title, e.target.value)} />
               </label>
-
               <p className="muted">
-                Text animation comes from the selected preset.
-                Advanced font positioning and keyframes are not connected yet.
+                Text animation comes from the selected preset. Advanced font positioning and keyframes are not connected yet.
               </p>
-
               <div className="asset-card">
                 <strong>Current Text Animation</strong>
                 <span>{preset.textAnimation || preset.textEntrance}</span>
@@ -679,12 +498,7 @@ export function Editor() {
 
               <label className="upload-button">
                 ＋ Import Audio
-                <input
-                  type="file"
-                  accept="audio/*"
-                  onChange={handleAudio}
-                  hidden
-                />
+                <input type="file" accept="audio/*" onChange={handleAudio} hidden />
               </label>
 
               <div className="asset-card">
@@ -695,16 +509,12 @@ export function Editor() {
               {audioUrl && (
                 <div className="asset-card">
                   <strong>Audio Preview</strong>
-
                   <audio
                     ref={audioRef}
                     src={audioUrl}
                     controls
                     preload="metadata"
-                    style={{
-                      width: "100%",
-                      marginTop: 12
-                    }}
+                    style={{ width: "100%", marginTop: 12 }}
                   />
                 </div>
               )}
@@ -712,39 +522,25 @@ export function Editor() {
               {audioFile && (
                 <div className="asset-card">
                   <strong>AI Music Analysis</strong>
-
                   <button
                     type="button"
                     className="tool-button"
                     onClick={handleAnalyzeSong}
                     disabled={analysisState === "analyzing"}
                   >
-                    {analysisState === "analyzing"
-                      ? "Analyzing Song..."
-                      : "Analyze Song"}
+                    {analysisState === "analyzing" ? "Analyzing Song..." : "Analyze Song"}
                   </button>
 
                   {analysisState === "done" && songAnalysis && (
                     <div>
-                      <p>
-                        Estimated BPM: {songAnalysis.bpm || "Not detected"}
-                      </p>
-
-                      <p>
-                        Detected Beats: {songAnalysis.beatCount}
-                      </p>
-
-                      <p>
-                        Song Duration: {songAnalysis.duration.toFixed(1)} seconds
-                      </p>
-
+                      <p>Estimated BPM: {songAnalysis.bpm || "Not detected"}</p>
+                      <p>Detected Beats: {songAnalysis.beatCount}</p>
+                      <p>Song Duration: {Number(songAnalysis.duration || 0).toFixed(1)} seconds</p>
                       <p>Analysis: Complete</p>
                     </div>
                   )}
 
-                  {analysisState === "error" && (
-                    <p className="muted">{analysisError}</p>
-                  )}
+                  {analysisState === "error" && <p className="muted">{analysisError}</p>}
                 </div>
               )}
 
@@ -756,15 +552,19 @@ export function Editor() {
                   min="0"
                   max="100"
                   value={volume}
-                  onChange={(e) =>
-                    setVolume(Number(e.target.value))
-                  }
+                  onChange={(e) => setVolume(Number(e.target.value))}
                 />
               </label>
 
-              <p className="muted">
-                Analyze your uploaded song to detect beat timings.
-              </p>
+              <p className="muted">Analyze your uploaded song to detect beat timings.</p>
+
+              <div className="asset-card">
+                <LyricsEditor
+                  audioFile={audioFile}
+                  lyrics={lyrics}
+                  onLyricsChange={setLyrics}
+                />
+              </div>
             </div>
           )}
 
@@ -774,11 +574,7 @@ export function Editor() {
 
               <label className="library-label">
                 Canvas Ratio
-                <select
-                  className="library-select"
-                  value={aspect}
-                  onChange={(e) => setAspect(e.target.value)}
-                >
+                <select className="library-select" value={aspect} onChange={(e) => setAspect(e.target.value)}>
                   <option>9:16</option>
                   <option>16:9</option>
                   <option>1:1</option>
@@ -794,11 +590,7 @@ export function Editor() {
                   min="0"
                   max="95"
                   value={startTrim}
-                  onChange={(e) =>
-                    setStartTrim(
-                      Math.min(Number(e.target.value), endTrim - 5)
-                    )
-                  }
+                  onChange={(e) => setStartTrim(Math.min(Number(e.target.value), endTrim - 5))}
                 />
               </label>
 
@@ -810,11 +602,7 @@ export function Editor() {
                   min="5"
                   max="100"
                   value={endTrim}
-                  onChange={(e) =>
-                    setEndTrim(
-                      Math.max(Number(e.target.value), startTrim + 5)
-                    )
-                  }
+                  onChange={(e) => setEndTrim(Math.max(Number(e.target.value), startTrim + 5))}
                 />
               </label>
 
@@ -824,8 +612,7 @@ export function Editor() {
               </div>
 
               <p className="muted">
-                These percentage controls are interface settings.
-                Source-video trimming is handled separately by Video Engine.
+                These percentage controls are interface settings. Source-video trimming is handled separately by Video Engine.
               </p>
             </div>
           )}
@@ -833,9 +620,7 @@ export function Editor() {
       </section>
 
       <section className="video-engine-panel">
-        <VideoEngine
-          onVideoChange={(asset) => setVideoAsset(asset)}
-        />
+        <VideoEngine onVideoChange={(asset) => setVideoAsset(asset)} />
       </section>
 
       <footer className="studio-footer">
