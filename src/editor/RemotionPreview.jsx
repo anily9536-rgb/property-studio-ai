@@ -14,15 +14,32 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
+function getValidVideos(videoAsset, videos) {
+  const source = Array.isArray(videos)
+    ? videos
+    : Array.isArray(videoAsset)
+      ? videoAsset
+      : videoAsset?.url
+        ? [videoAsset]
+        : [];
+
+  return source.filter(
+    (item) =>
+      item?.url &&
+      Number(item.end) > Number(item.start)
+  );
+}
+
 function MultiAssetFilm({
   photos = [],
   photo = "",
+  videos = [],
+  videoAsset = null,
   title,
   subtitle,
   presetId,
   audioUrl,
-  volume,
-  videoAsset
+  volume
 }) {
   const photoList = photos.length
     ? photos
@@ -30,18 +47,7 @@ function MultiAssetFilm({
       ? [{ id: "single-photo", url: photo }]
       : [];
 
-  const videoAvailable =
-    Boolean(videoAsset?.url) &&
-    Number(videoAsset?.end) > Number(videoAsset?.start);
-
-  const videoDuration = videoAvailable
-    ? Math.max(
-        1,
-        Math.ceil(
-          (Number(videoAsset.end) - Number(videoAsset.start)) * FPS
-        )
-      )
-    : 0;
+  const videoList = getValidVideos(videoAsset, videos);
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
@@ -64,20 +70,32 @@ function MultiAssetFilm({
           </Series.Sequence>
         ))}
 
-        {videoAvailable && (
-          <Series.Sequence durationInFrames={videoDuration}>
-            <WeddingFilm
-              videoUrl={videoAsset.url}
-              trimStartSeconds={Number(videoAsset.start)}
-              trimEndSeconds={Number(videoAsset.end)}
-              title={title}
-              subtitle={subtitle}
-              presetId={presetId}
-            />
-          </Series.Sequence>
-        )}
+        {videoList.map((item, index) => {
+          const start = Number(item.start);
+          const end = Number(item.end);
+          const frames = Math.max(
+            1,
+            Math.ceil((end - start) * FPS)
+          );
 
-        {!photoList.length && !videoAvailable && (
+          return (
+            <Series.Sequence
+              key={item.id || `video-${index}`}
+              durationInFrames={frames}
+            >
+              <WeddingFilm
+                videoUrl={item.url}
+                trimStartSeconds={start}
+                trimEndSeconds={end}
+                title={title}
+                subtitle={subtitle}
+                presetId={presetId}
+              />
+            </Series.Sequence>
+          );
+        })}
+
+        {!photoList.length && !videoList.length && (
           <Series.Sequence durationInFrames={10 * FPS}>
             <WeddingFilm
               photo=""
@@ -95,6 +113,7 @@ function MultiAssetFilm({
 export function RemotionPreview({
   photo,
   photos = [],
+  videos = [],
   title,
   subtitle,
   presetId,
@@ -110,22 +129,22 @@ export function RemotionPreview({
       ? [{ id: "single-photo", url: photo }]
       : [];
 
-  const videoAvailable =
-    Boolean(videoAsset?.url) &&
-    Number(videoAsset?.end) > Number(videoAsset?.start);
+  const videoList = getValidVideos(videoAsset, videos);
 
-  const videoDuration = videoAvailable
-    ? Math.max(
-        1,
-        Math.ceil(
-          (Number(videoAsset.end) - Number(videoAsset.start)) * FPS
-        )
+  const photoFrames =
+    photoList.length * PHOTO_SECONDS * FPS;
+
+  const videoFrames = videoList.reduce((total, item) => {
+    return total + Math.max(
+      1,
+      Math.ceil(
+        (Number(item.end) - Number(item.start)) * FPS
       )
-    : 0;
+    );
+  }, 0);
 
   const totalFrames =
-    photoList.length * PHOTO_SECONDS * FPS +
-    videoDuration ||
+    photoFrames + videoFrames ||
     Math.max(1, Math.ceil((Number(durationSeconds) || 10) * FPS));
 
   const safeDuration = Math.max(
@@ -136,20 +155,24 @@ export function RemotionPreview({
   const canvas =
     CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
+  const videoKey = videoList
+    .map((item) => item.id || item.url)
+    .join("|");
+
   return (
     <div className="remotion-preview">
       <Player
-        key={`${aspect}-${photoList.length}-${videoAsset?.url || "no-video"}`}
+        key={`${aspect}-${photoList.length}-${videoKey}`}
         component={MultiAssetFilm}
         inputProps={{
           photos: photoList,
           photo,
+          videos: videoList,
           title,
           subtitle,
           presetId,
           audioUrl,
-          volume,
-          videoAsset
+          volume
         }}
         durationInFrames={safeDuration}
         compositionWidth={canvas.width}
