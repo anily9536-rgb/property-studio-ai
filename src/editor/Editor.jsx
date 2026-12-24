@@ -1,13 +1,38 @@
-
-import React, { useEffect, useState } from "react";
-import { WEDDING_PRESETS } from "../presets/wedding.js";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  PRESET_CATEGORIES,
+  getPresets
+} from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
 
 export function Editor() {
-  const [preset, setPreset] = useState(WEDDING_PRESETS[0]);
+  const [category, setCategory] = useState("wedding");
+  const [presetId, setPresetId] = useState("wedding-001");
   const [photo, setPhoto] = useState("");
   const [title, setTitle] = useState("Forever Together");
   const [subtitle, setSubtitle] = useState("A beautiful love story");
+  const [search, setSearch] = useState("");
+
+  const presets = useMemo(
+    () => getPresets(category, "video"),
+    [category]
+  );
+
+  const filteredPresets = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) return presets;
+
+    return presets.filter((item) =>
+      item.name.toLowerCase().includes(query) ||
+      item.motion.toLowerCase().includes(query) ||
+      item.transition.toLowerCase().includes(query) ||
+      item.look.toLowerCase().includes(query)
+    );
+  }, [presets, search]);
+
+  const preset =
+    presets.find((item) => item.id === presetId) || presets[0];
 
   useEffect(() => {
     return () => {
@@ -30,6 +55,13 @@ export function Editor() {
     const url = URL.createObjectURL(file);
     setPhoto(url);
     event.target.value = "";
+  }
+
+  function handleCategory(event) {
+    const nextCategory = event.target.value;
+    setCategory(nextCategory);
+    setPresetId(`${nextCategory}-001`);
+    setSearch("");
   }
 
   return (
@@ -65,7 +97,6 @@ export function Editor() {
 
           <label className="upload-button">
             ＋ Upload Photo
-
             <input
               type="file"
               accept="image/*"
@@ -80,26 +111,62 @@ export function Editor() {
         </div>
 
         <div className="controls-panel">
-          <h2>Wedding Presets</h2>
+          <h2>Preset Library</h2>
 
           <p className="muted">
-            Choose one of the six wedding styles.
+            Select a business category.
           </p>
 
+          <label className="library-label">
+            Business Category
+            <select
+              value={category}
+              onChange={handleCategory}
+              className="library-select"
+            >
+              {PRESET_CATEGORIES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="library-count">
+            {preset ? preset.name : "No preset"} · {presets.length} video presets
+          </div>
+
+          <input
+            className="preset-search"
+            type="search"
+            placeholder="Search presets..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+
           <div className="preset-list">
-            {WEDDING_PRESETS.map((item) => (
+            {filteredPresets.map((item) => (
               <button
                 type="button"
                 key={item.id}
                 className={`preset-card ${
-                  preset.id === item.id ? "selected" : ""
+                  presetId === item.id ? "selected" : ""
                 }`}
-                onClick={() => setPreset(item)}
+                onClick={() => setPresetId(item.id)}
               >
                 <strong>{item.name}</strong>
-                <small>{item.description}</small>
+                <small>
+                  Motion: {item.motion} · Transition: {item.transition}
+                </small>
+                <small>
+                  Look: {item.look} · VFX: {item.vfx}
+                </small>
               </button>
             ))}
+
+            {filteredPresets.length === 0 && (
+              <p className="muted">No presets found.</p>
+            )}
           </div>
 
           <div className="text-controls">
@@ -107,32 +174,38 @@ export function Editor() {
 
             <label>
               Main Title
-
               <input
                 value={title}
-                onChange={(event) =>
-                  setTitle(event.target.value)
-                }
+                onChange={(event) => setTitle(event.target.value)}
                 maxLength={50}
               />
             </label>
 
             <label>
               Subtitle
-
               <input
                 value={subtitle}
-                onChange={(event) =>
-                  setSubtitle(event.target.value)
-                }
+                onChange={(event) => setSubtitle(event.target.value)}
                 maxLength={80}
               />
             </label>
           </div>
 
-          <div className="selected-style">
-            Selected Style: <strong>{preset.name}</strong>
-          </div>
+          {preset && (
+            <div className="selected-style">
+              Selected Style: <strong>{preset.name}</strong>
+              <br />
+              Motion: {preset.motion}
+              <br />
+              Transition: {preset.transition}
+              <br />
+              Color Look: {preset.look}
+              <br />
+              Text Animation: {preset.textEntrance}
+              <br />
+              VFX: {preset.vfx}
+            </div>
+          )}
         </div>
       </section>
     </main>
