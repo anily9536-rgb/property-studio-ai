@@ -1295,6 +1295,135 @@ function getMotion(t,p){
  return{z,x,y,r,u};
 }
 
+function drawCinematicFX(it,t,p,style){
+ const W=canvas.width,H=canvas.height;
+ const s=String(style||'').toLowerCase();
+ const u=t||0;
+ const seed=(n)=>Math.abs(Math.sin(n*127.1+u*1.7)*43758.5453)%1;
+
+ ctx.save();
+
+ // Cinematic floating dust and bokeh
+ if(/particle|dust|bokeh|sparkle|midnight|romantic/.test(s)){
+  ctx.save();
+  ctx.globalCompositeOperation='screen';
+  for(let i=0;i<90;i++){
+   const x=seed(i+1)*W;
+   const y=(seed(i+101)*H-u*(12+i%7)*8+H*3)%(H);
+   const r=2+seed(i+201)*W*.009;
+   ctx.globalAlpha=.12+seed(i+301)*.5;
+   ctx.fillStyle=i%4===0?'#ffd99a':'#ffffff';
+   ctx.shadowColor=ctx.fillStyle;
+   ctx.shadowBlur=r*3;
+   ctx.beginPath();
+   ctx.arc(x,y,r,0,Math.PI*2);
+   ctx.fill();
+  }
+  ctx.restore();
+ }
+
+ // Moving cinematic light rays
+ if(/light|sunbeam|volumetric|golden|spotlight/.test(s)){
+  ctx.save();
+  ctx.globalCompositeOperation='screen';
+  const sweep=((u*.16)%1)*W*1.8-W*.4;
+  for(let i=0;i<5;i++){
+   const x=sweep+i*W*.24;
+   const g=ctx.createLinearGradient(x-W*.12,0,x+W*.12,H);
+   g.addColorStop(0,'#ffffff00');
+   g.addColorStop(.5,'#ffe5ae30');
+   g.addColorStop(1,'#ffffff00');
+   ctx.fillStyle=g;
+   ctx.beginPath();
+   ctx.moveTo(x-W*.12,0);
+   ctx.lineTo(x+W*.12,0);
+   ctx.lineTo(x+W*.32,H);
+   ctx.lineTo(x-W*.32,H);
+   ctx.closePath();
+   ctx.fill();
+  }
+  ctx.restore();
+ }
+
+ // Animated lens flare
+ if(/flare|lens|glint|sheen/.test(s)){
+  ctx.save();
+  ctx.globalCompositeOperation='screen';
+  const x=W*(.15+.7*(.5+.5*Math.sin(u*.7)));
+  const y=H*(.2+.6*(.5+.5*Math.cos(u*.5)));
+  const r=W*.12;
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'#fff9dfaa');
+  g.addColorStop(.2,'#ffe9b455');
+  g.addColorStop(1,'#ffffff00');
+  ctx.fillStyle=g;
+  ctx.fillRect(x-r,y-r,r*2,r*2);
+  ctx.globalAlpha=.4;
+  ctx.fillStyle='#fff5d0';
+  ctx.fillRect(0,y-1,W,2);
+  ctx.restore();
+ }
+
+ // Animated water ripple rings
+ if(/water|ripple|liquid|pool/.test(s)){
+  ctx.save();
+  ctx.globalAlpha=.28;
+  ctx.strokeStyle='#c9f4ff';
+  ctx.lineWidth=Math.max(1,W*.002);
+  for(let i=0;i<7;i++){
+   const q=((u*.35+i/7)%1);
+   ctx.beginPath();
+   ctx.ellipse(W*.5,H*.68,W*(.04+q*.4),H*(.012+q*.09),0,0,Math.PI*2);
+   ctx.stroke();
+  }
+  ctx.restore();
+ }
+
+ // RGB glitch and scan lines
+ if(/glitch|chromatic|rgb|vhs|pixel/.test(s)){
+  ctx.save();
+  const shake=Math.sin(u*31)*W*.012;
+  ctx.globalAlpha=.16;
+  ctx.globalCompositeOperation='screen';
+  ctx.fillStyle='#ff244f';
+  ctx.fillRect(shake,0,W,H);
+  ctx.fillStyle='#00dfff';
+  ctx.fillRect(-shake,H*.025,W,H*.12);
+  ctx.globalAlpha=.12;
+  ctx.fillStyle='#ffffff';
+  for(let y=0;y<H;y+=Math.max(4,H*.012)){
+   ctx.fillRect(0,y,W,1);
+  }
+  ctx.restore();
+ }
+
+ // Floating romantic hearts
+ if(/heart|love|romantic|wedding/.test(s)){
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.font=Math.round(W*.035)+'px serif';
+  for(let i=0;i<18;i++){
+   const x=seed(i+501)*W;
+   const y=(H-seed(i+601)*H-u*(18+i%4)*10+H*3)%H;
+   ctx.globalAlpha=.18+.35*(.5+.5*Math.sin(u*2+i));
+   ctx.fillStyle=i%2?'#ff9ebd':'#ffd5e2';
+   ctx.fillText('♥',x,y);
+  }
+  ctx.restore();
+ }
+
+ // Cinematic vignette
+ if(/cinematic|dramatic|noir|midnight/.test(s)){
+  const g=ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.78);
+  g.addColorStop(0,'#00000000');
+  g.addColorStop(1,'#05000b99');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,W,H);
+ }
+
+ ctx.restore();
+}
+
 function drawAsset(it,t){
  const W=canvas.width,H=canvas.height,el=it.el,iw=el.videoWidth||el.naturalWidth||W,ih=el.videoHeight||el.naturalHeight||H,p=it.preset||activePreset||{motion:'ken-burns',duration:6,vfx:'vignette'},m=getMotion(t,p),style=String(p.style||'').toLowerCase();
  let visualEl=el;
