@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
 import { RemotionPreview } from "./RemotionPreview.jsx";
 import { VideoEngine } from "./VideoEngine.jsx";
+import { analyzeSong } from "../audio/beatAnalyzer.js";
 
 const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
 
@@ -27,8 +28,13 @@ export function Editor() {
 
   const [audioName, setAudioName] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
+  const [audioFile, setAudioFile] = useState(null);
   const [volume, setVolume] = useState(80);
   const audioRef = useRef(null);
+
+  const [songAnalysis, setSongAnalysis] = useState(null);
+  const [analysisState, setAnalysisState] = useState("idle");
+  const [analysisError, setAnalysisError] = useState("");
 
   const [startTrim, setStartTrim] = useState(0);
   const [endTrim, setEndTrim] = useState(100);
@@ -221,8 +227,38 @@ export function Editor() {
       return nextUrl;
     });
 
+    setAudioFile(file);
     setAudioName(file.name);
+    setSongAnalysis(null);
+    setAnalysisState("idle");
+    setAnalysisError("");
+
     event.target.value = "";
+  }
+
+  async function handleAnalyzeSong() {
+    if (!audioFile) {
+      alert("Please upload a song first.");
+      return;
+    }
+
+    setAnalysisState("analyzing");
+    setAnalysisError("");
+
+    try {
+      const result = await analyzeSong(audioFile);
+
+      setSongAnalysis(result);
+      setAnalysisState("done");
+    } catch (error) {
+      console.error("Song analysis failed:", error);
+
+      setAnalysisError(
+        error.message || "Song analysis failed."
+      );
+
+      setAnalysisState("error");
+    }
   }
 
   function handleCategory(event) {
@@ -301,6 +337,7 @@ export function Editor() {
               audioUrl={audioUrl}
               volume={volume / 100}
               videoAsset={videoAsset}
+              beatData={songAnalysis}
             />
           </div>
 
@@ -361,6 +398,7 @@ export function Editor() {
                       <span>
                         {index + 1}. {item.name}
                       </span>
+
                       <button
                         type="button"
                         onClick={() => removePhoto(item.id)}
@@ -379,7 +417,9 @@ export function Editor() {
             <div className="timeline-track">
               <span className="track-label">VIDEO</span>
               <div className="track-clip">
-                {videoAsset?.name || "No video imported"}
+                {Array.isArray(videoAsset)
+                  ? `${videoAsset.length} videos imported`
+                  : videoAsset?.name || "No video imported"}
               </div>
             </div>
 
@@ -433,6 +473,7 @@ export function Editor() {
                         <span>
                           {index + 1}. {item.name}
                         </span>
+
                         <button
                           type="button"
                           onClick={() => removePhoto(item.id)}
@@ -457,9 +498,13 @@ export function Editor() {
 
               <div className="asset-card">
                 <strong>Video Layer</strong>
+
                 <span>
-                  {videoAsset?.name || "No video imported"}
+                  {Array.isArray(videoAsset)
+                    ? `${videoAsset.length} videos imported`
+                    : videoAsset?.name || "No video imported"}
                 </span>
+
                 <span>
                   {videoAsset
                     ? "Video imported successfully"
@@ -638,6 +683,7 @@ export function Editor() {
               {audioUrl && (
                 <div className="asset-card">
                   <strong>Audio Preview</strong>
+
                   <audio
                     ref={audioRef}
                     src={audioUrl}
@@ -648,6 +694,47 @@ export function Editor() {
                       marginTop: 12
                     }}
                   />
+                </div>
+              )}
+
+              {audioFile && (
+                <div className="asset-card">
+                  <strong>AI Music Analysis</strong>
+
+                  <button
+                    type="button"
+                    className="tool-button"
+                    onClick={handleAnalyzeSong}
+                    disabled={analysisState === "analyzing"}
+                  >
+                    {analysisState === "analyzing"
+                      ? "Analyzing Song..."
+                      : "Analyze Song"}
+                  </button>
+
+                  {analysisState === "done" && songAnalysis && (
+                    <div>
+                      <p>
+                        Estimated BPM: {songAnalysis.bpm || "Not detected"}
+                      </p>
+
+                      <p>
+                        Detected Beats: {songAnalysis.beatCount}
+                      </p>
+
+                      <p>
+                        Song Duration: {songAnalysis.duration.toFixed(1)} seconds
+                      </p>
+
+                      <p>Analysis: Complete</p>
+                    </div>
+                  )}
+
+                  {analysisState === "error" && (
+                    <p className="muted">
+                      {analysisError}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -666,8 +753,9 @@ export function Editor() {
               </label>
 
               <p className="muted">
-                Audio is passed to the Remotion preview.
-                Final multi-clip video export still needs integration.
+                Analyze your uploaded song to detect beat timings.
+                Camera and photo movement synchronization will be connected
+                in the next rendering step.
               </p>
             </div>
           )}
