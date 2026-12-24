@@ -972,7 +972,7 @@ $('makeLyrics').onclick=async()=>{
 };
 
 
-function drawLyricsOverlay(){
+function drawLyricsOverlay(preset){
  if(!$('lyricsToggle').checked)return;
  if(!lyricsWords.length)parseLyricsEditor();
  if(!lyricsWords.length)return;
@@ -1001,6 +1001,88 @@ function drawLyricsOverlay(){
  ));
  const age=songTime-item.time;
  if(age>hold)return;
+
+ const p=preset||activePreset||{};
+ if(p.category==='Events & Wedding'){
+  const family=p.weddingFamily||'Romantic Cinematic';
+  const style=p.weddingLyric||'golden';
+  const cx=W/2,cy=H*.74;
+  const size=Math.max(28,Math.min(W*.115,W*.84/Math.max(4,word.length*.56)));
+  const pulse=1+.025*Math.sin(currentVideoTime*5);
+
+  ctx.save();
+  ctx.globalAlpha=fade;
+  ctx.translate(cx,cy);
+  ctx.scale(pulse,pulse);
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+
+  let font='900 '+size+'px system-ui,Arial,sans-serif';
+
+  if(style==='handwritten'||family==='Midnight Sparkle'){
+   font='italic 700 '+size+'px cursive';
+  }else if(style==='anime'||family==='Anime Story'){
+   font='900 '+size+'px Georgia,serif';
+  }
+
+  ctx.font=font;
+  ctx.lineJoin='round';
+  ctx.shadowBlur=W*.025;
+
+  let gradient=ctx.createLinearGradient(-size*2,0,size*2,0);
+
+  if(style==='neon'||family==='Night Love'){
+   gradient.addColorStop(0,'#8cecff');
+   gradient.addColorStop(.5,'#ffffff');
+   gradient.addColorStop(1,'#c5a1ff');
+   ctx.shadowColor='#a77cff';
+  }else if(style==='red'||family==='Red Floral Lyrics'){
+   gradient.addColorStop(0,'#ff9eae');
+   gradient.addColorStop(.5,'#ff315d');
+   gradient.addColorStop(1,'#ffd18b');
+   ctx.shadowColor='#ff315d';
+  }else if(style==='anime'||family==='Anime Story'){
+   gradient.addColorStop(0,'#fff0fa');
+   gradient.addColorStop(.5,'#ffb8d7');
+   gradient.addColorStop(1,'#cbbcff');
+   ctx.shadowColor='#ff8fc7';
+  }else if(style==='multicolor'){
+   gradient.addColorStop(0,'#ff6b8b');
+   gradient.addColorStop(.25,'#ffd166');
+   gradient.addColorStop(.5,'#7ce7ff');
+   gradient.addColorStop(.75,'#c69bff');
+   gradient.addColorStop(1,'#8cffc1');
+   ctx.shadowColor='#ffffff';
+  }else{
+   gradient.addColorStop(0,'#fff4c9');
+   gradient.addColorStop(.5,'#ffc65d');
+   gradient.addColorStop(1,'#fff0a8');
+   ctx.shadowColor='#ffc65d';
+  }
+
+  ctx.lineWidth=Math.max(3,W*.004);
+  ctx.strokeStyle='#160d20';
+  ctx.strokeText(word,0,0,W*.9);
+  ctx.fillStyle=gradient;
+
+  if(style==='multicolor'){
+   const chars=Array.from(word);
+   const widths=chars.map(c=>ctx.measureText(c).width);
+   let x=-widths.reduce((a,b)=>a+b,0)/2;
+   const colors=['#ff6685','#ffd166','#65dcff','#c49aff','#8cffc1'];
+
+   chars.forEach((c,i)=>{
+    ctx.fillStyle=colors[i%colors.length];
+    ctx.fillText(c,x+widths[i]/2,0);
+    x+=widths[i];
+   });
+  }else{
+   ctx.fillText(word,0,0,W*.9);
+  }
+
+  ctx.restore();
+  return;
+ }
 
  const W=canvas.width,H=canvas.height;
  const rawFade=Math.max(0,Math.min(1,age/.12,(hold-age)/.16));
@@ -1519,7 +1601,7 @@ function renderFrame(index,localSec,list=items){
   if(/glitch|rgb|vhs/.test(name)){ctx.save();ctx.globalAlpha=.18*(1-q);ctx.fillStyle='#ff234e';ctx.fillRect(W*.025,0,W,H);ctx.fillStyle='#18dfff';ctx.fillRect(-W*.02,H*.03,W,H);ctx.restore()}
  }else drawAsset(it,localSec);
  drawText(localSec,it);
- drawLyricsOverlay();
+ drawLyricsOverlay(p);
 }
 
 function getVideoRate(it,localSec){
