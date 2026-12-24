@@ -410,3 +410,168 @@ button, input, select {
     padding: 13px;
   }
 }
+
+/* ===== PROPERTY STUDIO AI - ADVANCED EDITOR UI ===== */
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tool-button,
+.editor-tab,
+.preview-toolbar button {
+  padding: 10px 14px;
+  color: #e9ddff;
+  background: #1b1725;
+  border: 1px solid #393047;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tool-button:hover,
+.preview-toolbar button:hover {
+  border-color: #a855f7;
+  background: #2a1c39;
+}
+
+.editor-tabs {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #302b3c;
+}
+
+.editor-tab.active {
+  color: white;
+  background: linear-gradient(110deg, #762bc0, #a855f7);
+  border-color: #c084fc;
+}
+
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.timeline-panel,
+.tool-section {
+  margin-top: 18px;
+  padding: 16px;
+  background: #111019;
+  border: 1px solid #302b3c;
+  border-radius: 13px;
+}
+
+.timeline-ruler,
+.timeline-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 10px;
+  padding: 8px;
+  background: #191622;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.track-label {
+  min-width: 55px;
+  color: #aaa0bc;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.track-clip {
+  min-width: 100px;
+  padding: 10px;
+  color: #eee4ff;
+  background: #49306b;
+  border: 1px solid #8755b6;
+  border-radius: 7px;
+  font-size: 10px;
+}
+
+.text-clip {
+  background: #57336d;
+}
+
+.audio-clip {
+  background: #214d50;
+  border-color: #398c83;
+}
+
+.asset-card {
+  padding: 13px;
+  background: #191622;
+  border: 1px solid #393047;
+  border-radius: 10px;
+}
+
+.range-control {
+  width: 100%;
+  accent-color: #a855f7;
+  cursor: pointer;
+}
+
+.tool-section label {
+  display: block;
+  margin: 12px 0 7px;
+  color: #c9c2d8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tool-section input,
+.tool-section select,
+.tool-section textarea {
+  width: 100%;
+  padding: 11px;
+  color: #fff;
+  background: #0d0d15;
+  border: 1px solid #393047;
+  border-radius: 9px;
+  outline: none;
+}
+
+.tool-section input:focus,
+.tool-section select:focus,
+.tool-section textarea:focus {
+  border-color: #a855f7;
+}
+
+.studio-footer {
+  margin-top: 25px;
+  padding: 18px;
+  color: #9991a9;
+  text-align: center;
+  border-top: 1px solid #302b3c;
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .tool-button,
+  .editor-tab {
+    padding: 9px 10px;
+    font-size: 10px;
+  }
+
+  .timeline-panel,
+  .tool-section {
+    padding: 12px;
+  }
+}
