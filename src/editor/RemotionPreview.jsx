@@ -113,7 +113,10 @@ function MultiAssetFilm({
   presetId,
   audioUrl,
   volume,
-  beatData
+  beatData,
+  lyrics = [],
+  lyricsEnabled = true,
+  lyricsOffset = 0
 }) {
   let videoOffset = photos.length * PHOTO_SECONDS;
 
@@ -139,6 +142,9 @@ function MultiAssetFilm({
               presetId={presetId}
               beatData={beatData}
               sequenceStartSeconds={index * PHOTO_SECONDS}
+              lyrics={lyrics}
+              lyricsEnabled={lyricsEnabled}
+              lyricsOffset={lyricsOffset}
             />
           </Series.Sequence>
         ))}
@@ -166,6 +172,9 @@ function MultiAssetFilm({
                 presetId={presetId}
                 beatData={beatData}
                 sequenceStartSeconds={currentOffset}
+                lyrics={lyrics}
+                lyricsEnabled={lyricsEnabled}
+                lyricsOffset={lyricsOffset}
               />
             </Series.Sequence>
           );
@@ -186,7 +195,10 @@ export function RemotionPreview({
   audioUrl = "",
   volume = 0.8,
   videoAsset = null,
-  beatData = null
+  beatData = null,
+  lyrics = [],
+  lyricsEnabled = true,
+  lyricsOffset = 0
 }) {
   const photoList = photos.length
     ? photos.filter((item) => item?.url)
@@ -195,9 +207,7 @@ export function RemotionPreview({
       : [];
 
   const videoList = getValidVideos(videoAsset, videos);
-
   const hasMedia = photoList.length > 0 || videoList.length > 0;
-
   const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
   if (!hasMedia) {
@@ -245,15 +255,11 @@ export function RemotionPreview({
     ...videoList.map((item) => item.id || item.url)
   ].join("|");
 
-  const beatKey = beatData?.beats?.length
-    ? `${beatData.bpm}-${beatData.beatCount}`
-    : "no-beats";
-
   const resetKey = [
-  aspect,
-  mediaKey,
-  audioUrl
-].join("::");
+    aspect,
+    mediaKey,
+    audioUrl
+  ].join("::");
 
   return (
     <div className="remotion-preview">
@@ -270,7 +276,10 @@ export function RemotionPreview({
             presetId,
             audioUrl,
             volume,
-            beatData
+            beatData,
+            lyrics,
+            lyricsEnabled,
+            lyricsOffset
           }}
           durationInFrames={safeDuration}
           compositionWidth={canvas.width}
