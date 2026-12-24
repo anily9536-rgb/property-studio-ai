@@ -1,3 +1,4 @@
+
 import React from "react";
 import {
   AbsoluteFill,
@@ -26,14 +27,15 @@ function findPreset(presetId) {
 
 export function WeddingFilm({
   photo,
-  title,
-  subtitle,
+  title = "Your Story",
+  subtitle = "",
   presetId
 }) {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
 
   const preset = findPreset(presetId);
+  const safeTitle = String(title || "");
   const progress = frame / durationInFrames;
 
   const fadeIn = interpolate(
@@ -107,17 +109,17 @@ export function WeddingFilm({
   );
 
   let titleY = 0;
-  
-  let titleY = 0;
   let titleScale = 1;
   let titleOpacity = titleProgress;
   let titleClip = "inset(0 0 0 0)";
   let titleRotation = 0;
   let titleBlur = 0;
+  let tracking = 2;
 
   switch (preset.textEntrance) {
     case "fade-up":
       titleY = interpolate(titleProgress, [0, 1], [65, 0]);
+      titleBlur = interpolate(titleProgress, [0, 1], [8, 0]);
       break;
 
     case "scale-pop":
@@ -129,6 +131,8 @@ export function WeddingFilm({
       break;
 
     case "tracking-reveal":
+      tracking = interpolate(titleProgress, [0, 1], [18, 2]);
+      titleRotation = interpolate(titleProgress, [0, 1], [4, 0]);
       break;
 
     case "mask-wipe":
@@ -143,14 +147,13 @@ export function WeddingFilm({
       titleBlur = interpolate(titleProgress, [0, 1], [12, 0]);
   }
 
-  if (preset.textEntrance === "fade-up") {
-    titleBlur = interpolate(titleProgress, [0, 1], [8, 0]);
-  }
-
-  if (preset.textEntrance === "tracking-reveal") {
-    titleRotation = interpolate(titleProgress, [0, 1], [4, 0]);
-  }
-
+  const titleText =
+    preset.textEntrance === "type-on"
+      ? safeTitle.slice(
+          0,
+          Math.ceil(safeTitle.length * titleProgress)
+        )
+      : safeTitle;
 
   const lookFilters = {
     "warm-cinema": "contrast(1.08) saturate(1.08) sepia(0.12)",
@@ -184,16 +187,6 @@ export function WeddingFilm({
   const isFlash =
     preset.transition === "flash-cut" ||
     preset.transition === "zoom-blur";
-
-  const titleText =
-    preset.textEntrance === "type-on"
-      ? title.slice(0, Math.ceil(title.length * titleProgress))
-      : title;
-
-  const tracking =
-    preset.textEntrance === "tracking-reveal"
-      ? interpolate(titleProgress, [0, 1], [18, 2])
-      : 2;
 
   return (
     <AbsoluteFill
@@ -250,9 +243,8 @@ export function WeddingFilm({
               Math.sin((frame + particle.delay) / 12)
             );
 
-            const floatY = Math.sin(
-              (frame + particle.delay) / 30
-            ) * 35;
+            const floatY =
+              Math.sin((frame + particle.delay) / 30) * 35;
 
             const isDust = preset.vfx === "floating-dust";
             const isBokeh = preset.vfx === "bokeh";
@@ -310,16 +302,17 @@ export function WeddingFilm({
             width: "100%",
             opacity: titleOpacity,
             transform: `translateY(${titleY}px) scale(${titleScale}) rotate(${titleRotation}deg)`,
-clipPath: titleClip,
-filter: `blur(${titleBlur}px)`
+            clipPath: titleClip,
+            filter: `blur(${titleBlur}px)`
           }}
         >
           <div
             style={{
               color: preset.accent,
-              fontFamily: preset.typography === "serif"
-                ? "Georgia, serif"
-                : "Arial, sans-serif",
+              fontFamily:
+                preset.typography === "serif"
+                  ? "Georgia, serif"
+                  : "Arial, sans-serif",
               fontSize: 76,
               fontWeight: preset.typography === "bold" ? 900 : 600,
               letterSpacing: tracking,
