@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   AbsoluteFill,
@@ -8,14 +7,22 @@ import {
   interpolate,
   Easing
 } from "remotion";
-import { WEDDING_PRESETS } from "../presets/wedding.js";
+import { PRESET_LIBRARY } from "../presets/library.js";
 
-const particles = Array.from({ length: 24 }, (_, i) => ({
+const particles = Array.from({ length: 35 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,
   top: `${(i * 61) % 100}%`,
   delay: i * 7,
-  size: 3 + (i % 4) * 2
+  size: 2 + (i % 5) * 2
 }));
+
+function findPreset(presetId) {
+  for (const presets of Object.values(PRESET_LIBRARY)) {
+    const match = presets.find((item) => item.id === presetId);
+    if (match) return match;
+  }
+  return PRESET_LIBRARY.wedding[0];
+}
 
 export function WeddingFilm({
   photo,
@@ -24,17 +31,14 @@ export function WeddingFilm({
   presetId
 }) {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { durationInFrames } = useVideoConfig();
 
-  const preset =
-    WEDDING_PRESETS.find((item) => item.id === presetId) ||
-    WEDDING_PRESETS[0];
-
+  const preset = findPreset(presetId);
   const progress = frame / durationInFrames;
 
   const fadeIn = interpolate(
     frame,
-    [0, 25],
+    [0, 24],
     [0, 1],
     { extrapolateRight: "clamp" }
   );
@@ -46,28 +50,125 @@ export function WeddingFilm({
     { extrapolateLeft: "clamp" }
   );
 
-  const zoom = preset.motion === "pull"
-    ? interpolate(progress, [0, 1], [1.22, 1])
-    : interpolate(progress, [0, 1], [1, 1.2]);
+  const motionProgress = Easing.inOut(Easing.ease)(progress);
 
-  const drift = interpolate(
-    frame,
-    [0, durationInFrames],
-    [-2, 2],
-    { easing: Easing.inOut(Easing.ease) }
-  );
+  let scale = 1;
+  let moveX = 0;
+  let moveY = 0;
+
+  switch (preset.motion) {
+    case "slow-pull-out":
+      scale = interpolate(motionProgress, [0, 1], [1.2, 1]);
+      break;
+    case "pan-left":
+      scale = 1.12;
+      moveX = interpolate(motionProgress, [0, 1], [45, -45]);
+      break;
+    case "pan-right":
+      scale = 1.12;
+      moveX = interpolate(motionProgress, [0, 1], [-45, 45]);
+      break;
+    case "tilt-up":
+      scale = 1.12;
+      moveY = interpolate(motionProgress, [0, 1], [45, -45]);
+      break;
+    case "tilt-down":
+      scale = 1.12;
+      moveY = interpolate(motionProgress, [0, 1], [-45, 45]);
+      break;
+    case "orbit-left":
+      scale = 1.15;
+      moveX = interpolate(motionProgress, [0, 1], [25, -25]);
+      moveY = interpolate(motionProgress, [0, 1], [15, -15]);
+      break;
+    case "orbit-right":
+      scale = 1.15;
+      moveX = interpolate(motionProgress, [0, 1], [-25, 25]);
+      moveY = interpolate(motionProgress, [0, 1], [-15, 15]);
+      break;
+    case "handheld-drift":
+      scale = 1.1;
+      moveX = Math.sin(frame / 13) * 7;
+      moveY = Math.cos(frame / 17) * 7;
+      break;
+    case "parallax-depth":
+      scale = interpolate(motionProgress, [0, 1], [1.08, 1.24]);
+      moveX = Math.sin(frame / 35) * 12;
+      break;
+    default:
+      scale = interpolate(motionProgress, [0, 1], [1, 1.2]);
+  }
 
   const titleProgress = interpolate(
     frame,
-    [15, 55],
+    [12, 52],
     [0, 1],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
 
-  const titleY = interpolate(titleProgress, [0, 1], [65, 0]);
-  const titleOpacity = titleProgress * fadeIn * fadeOut;
+  let titleY = 0;
+  let titleScale = 1;
+  let titleOpacity = titleProgress;
 
-  const split = preset.layout === "split";
+  switch (preset.textEntrance) {
+    case "fade-up":
+      titleY = interpolate(titleProgress, [0, 1], [65, 0]);
+      break;
+    case "scale-pop":
+      titleScale = interpolate(titleProgress, [0, 1], [0.65, 1]);
+      break;
+    case "tracking-reveal":
+      break;
+    case "mask-wipe":
+      break;
+    case "type-on":
+      break;
+    default:
+      titleY = interpolate(titleProgress, [0, 1], [35, 0]);
+  }
+
+  const lookFilters = {
+    "warm-cinema": "contrast(1.08) saturate(1.08) sepia(0.12)",
+    "clean-luxe": "contrast(1.12) saturate(0.96) brightness(1.04)",
+    moody: "contrast(1.2) saturate(0.82) brightness(0.86)",
+    vibrant: "contrast(1.08) saturate(1.3)",
+    "soft-film": "contrast(0.96) saturate(0.92) brightness(1.06)"
+  };
+
+  const filter = lookFilters[preset.look] || "none";
+
+  const transitionProgress = interpolate(
+    frame,
+    [0, 18],
+    [1, 0],
+    { extrapolateRight: "clamp" }
+  );
+
+  let transitionStyle = {};
+
+  if (preset.transition === "vertical-wipe") {
+    transitionStyle = {
+      clipPath: `inset(${transitionProgress * 100}% 0 0 0)`
+    };
+  } else if (preset.transition === "radial-wipe") {
+    transitionStyle = {
+      clipPath: `circle(${(1 - transitionProgress) * 100}% at 50% 50%)`
+    };
+  }
+
+  const isFlash =
+    preset.transition === "flash-cut" ||
+    preset.transition === "zoom-blur";
+
+  const titleText =
+    preset.textEntrance === "type-on"
+      ? title.slice(0, Math.ceil(title.length * titleProgress))
+      : title;
+
+  const tracking =
+    preset.textEntrance === "tracking-reveal"
+      ? interpolate(titleProgress, [0, 1], [18, 2])
+      : 2;
 
   return (
     <AbsoluteFill
@@ -77,10 +178,11 @@ export function WeddingFilm({
         opacity: fadeIn * fadeOut
       }}
     >
-      {photo && (
+      {photo ? (
         <AbsoluteFill
           style={{
-            transform: `scale(${zoom}) translateX(${drift}px)`
+            transform: `translate(${moveX}px, ${moveY}px) scale(${scale})`,
+            ...transitionStyle
           }}
         >
           <Img
@@ -89,65 +191,47 @@ export function WeddingFilm({
               width: "100%",
               height: "100%",
               objectFit: "cover",
-              filter: preset.filter
+              filter
             }}
           />
         </AbsoluteFill>
-      )}
-
-      {!photo && (
+      ) : (
         <AbsoluteFill
           style={{
-            background:
-              "linear-gradient(135deg,#30203f,#10172c)"
+            background: "linear-gradient(135deg,#30203f,#10172c)"
           }}
         />
       )}
 
-      {split && photo && (
-        <AbsoluteFill
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 8,
-            padding: 24
-          }}
-        >
-          <Img
-            src={photo}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              borderRadius: 12
-            }}
-          />
-          <Img
-            src={photo}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              borderRadius: 12,
-              transform: "scaleX(-1)"
-            }}
-          />
-        </AbsoluteFill>
-      )}
-
       <AbsoluteFill
         style={{
-          background: preset.overlay
+          background:
+            "linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.18) 45%,rgba(0,0,0,.65))"
         }}
       />
 
-      {preset.sparkle && (
+      <AbsoluteFill
+        style={{
+          background: `linear-gradient(135deg,${preset.accent}22,transparent 60%)`,
+          pointerEvents: "none"
+        }}
+      />
+
+      {preset.vfx !== "none" && (
         <AbsoluteFill>
           {particles.map((particle, index) => {
-            const blink = Math.max(
+            const wave = Math.max(
               0,
               Math.sin((frame + particle.delay) / 12)
             );
+
+            const floatY = Math.sin(
+              (frame + particle.delay) / 30
+            ) * 35;
+
+            const isDust = preset.vfx === "floating-dust";
+            const isBokeh = preset.vfx === "bokeh";
+            const isRays = preset.vfx === "light-rays";
 
             return (
               <div
@@ -156,12 +240,16 @@ export function WeddingFilm({
                   position: "absolute",
                   left: particle.left,
                   top: particle.top,
-                  width: particle.size,
-                  height: particle.size,
+                  width: isBokeh ? particle.size * 4 : particle.size,
+                  height: isBokeh ? particle.size * 4 : particle.size,
                   borderRadius: "50%",
-                  background: "#fff",
-                  opacity: blink * 0.85,
-                  boxShadow: "0 0 14px #fff"
+                  background: isRays
+                    ? "rgba(255,235,190,.3)"
+                    : "#fff",
+                  opacity: wave * (isDust ? 0.45 : 0.7),
+                  transform: `translateY(${floatY}px)`,
+                  filter: isBokeh ? "blur(5px)" : "none",
+                  boxShadow: "0 0 14px rgba(255,255,255,.7)"
                 }}
               />
             );
@@ -169,43 +257,60 @@ export function WeddingFilm({
         </AbsoluteFill>
       )}
 
+      {isFlash && (
+        <AbsoluteFill
+          style={{
+            background: "#fff",
+            opacity: interpolate(
+              frame,
+              [0, 3, 12],
+              [0.9, 0.45, 0],
+              { extrapolateRight: "clamp" }
+            )
+          }}
+        />
+      )}
+
       <AbsoluteFill
         style={{
           justifyContent: "flex-end",
           alignItems: "center",
-          padding: 90,
-          paddingBottom: 260,
+          padding: 70,
+          paddingBottom: 250,
           textAlign: "center"
         }}
       >
         <div
           style={{
+            width: "100%",
             opacity: titleOpacity,
-            transform: `translateY(${titleY}px)`,
-            width: "100%"
+            transform: `translateY(${titleY}px) scale(${titleScale})`
           }}
         >
           <div
             style={{
               color: preset.accent,
-              fontFamily: preset.font,
-              fontSize: preset.titleSize,
-              fontWeight: preset.weight,
-              letterSpacing: preset.letterSpacing,
-              lineHeight: 1.2,
-              textShadow: "0 3px 20px rgba(0,0,0,.55)"
+              fontFamily: preset.typography === "serif"
+                ? "Georgia, serif"
+                : "Arial, sans-serif",
+              fontSize: 76,
+              fontWeight: preset.typography === "bold" ? 900 : 600,
+              letterSpacing: tracking,
+              lineHeight: 1.15,
+              textShadow: "0 3px 22px rgba(0,0,0,.65)"
             }}
           >
-            {title}
+            {titleText}
           </div>
 
           <div
             style={{
-              color: preset.accent,
-              fontSize: 30,
-              marginTop: 28,
-              letterSpacing: 5,
-              opacity: titleProgress
+              color: "#fff",
+              fontSize: 29,
+              marginTop: 25,
+              letterSpacing: 4,
+              opacity: titleProgress,
+              textShadow: "0 2px 12px #000"
             }}
           >
             {subtitle}
