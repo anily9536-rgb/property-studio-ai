@@ -107,25 +107,50 @@ export function WeddingFilm({
   );
 
   let titleY = 0;
+  
+  let titleY = 0;
   let titleScale = 1;
   let titleOpacity = titleProgress;
+  let titleClip = "inset(0 0 0 0)";
+  let titleRotation = 0;
+  let titleBlur = 0;
 
   switch (preset.textEntrance) {
     case "fade-up":
       titleY = interpolate(titleProgress, [0, 1], [65, 0]);
       break;
+
     case "scale-pop":
-      titleScale = interpolate(titleProgress, [0, 1], [0.65, 1]);
+      titleScale = interpolate(
+        titleProgress,
+        [0, 0.7, 1],
+        [0.5, 1.12, 1]
+      );
       break;
+
     case "tracking-reveal":
       break;
+
     case "mask-wipe":
+      titleClip = `inset(0 ${100 - titleProgress * 100}% 0 0)`;
       break;
+
     case "type-on":
       break;
+
     default:
       titleY = interpolate(titleProgress, [0, 1], [35, 0]);
+      titleBlur = interpolate(titleProgress, [0, 1], [12, 0]);
   }
+
+  if (preset.textEntrance === "fade-up") {
+    titleBlur = interpolate(titleProgress, [0, 1], [8, 0]);
+  }
+
+  if (preset.textEntrance === "tracking-reveal") {
+    titleRotation = interpolate(titleProgress, [0, 1], [4, 0]);
+  }
+
 
   const lookFilters = {
     "warm-cinema": "contrast(1.08) saturate(1.08) sepia(0.12)",
@@ -284,7 +309,9 @@ export function WeddingFilm({
           style={{
             width: "100%",
             opacity: titleOpacity,
-            transform: `translateY(${titleY}px) scale(${titleScale})`
+            transform: `translateY(${titleY}px) scale(${titleScale}) rotate(${titleRotation}deg)`,
+clipPath: titleClip,
+filter: `blur(${titleBlur}px)`
           }}
         >
           <div
