@@ -195,6 +195,7 @@ function getActiveLyric(lyrics, seconds, offset) {
   }) || null;
 }
 
+
 function LyricOverlay({
   lyric,
   presetId,
@@ -339,17 +340,48 @@ function LyricOverlay({
       style={{
         justifyContent: "flex-end",
         alignItems: "center",
-        padding: 34,
+        padding: 20,
         paddingBottom: 105,
         pointerEvents: "none"
       }}
     >
+      {/* Wide luminous light reflection */}
       <div
         style={{
-          maxWidth: "94%",
-          padding: "13px 24px",
+          position: "absolute",
+          left: "-5%",
+          bottom: "0%",
+          width: "110%",
+          height: "55%",
+          background: `
+            radial-gradient(
+              ellipse at 50% 100%,
+              ${color} 0%,
+              ${accent || color} 24%,
+              transparent 72%
+            ),
+            radial-gradient(
+              ellipse at 50% 85%,
+              ${accent || color} 0%,
+              transparent 68%
+            )
+          `,
+          opacity: 0.62 * opacity,
+          filter: "blur(48px)",
+          mixBlendMode: "screen",
+          pointerEvents: "none"
+        }}
+      />
+
+      {/* Large glowing lyric text */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          maxWidth: "96%",
+          padding: "8px 20px",
           borderRadius: 18,
-          background: "rgba(0,0,0,.32)",
+          background: "transparent",
           opacity,
           transform:
             `translate(${translateX}px, ${translateY}px) ` +
@@ -360,12 +392,18 @@ function LyricOverlay({
           filter: `blur(${blur}px)`,
           color,
           fontFamily: font,
-          fontSize: 48,
-          fontWeight: 800,
+          fontSize: 96,
+          fontWeight: 900,
           letterSpacing,
-          lineHeight: 1.18,
+          lineHeight: 1.08,
           textAlign: "center",
-          textShadow: `0 3px 8px #000, 0 0 18px ${accent || color}`,
+          textShadow: `
+            0 2px 5px #000,
+            0 0 8px ${color},
+            0 0 22px ${accent || color},
+            0 0 48px ${accent || color},
+            0 0 82px ${color}
+          `,
           transformStyle: "preserve-3d",
           overflowWrap: "anywhere"
         }}
@@ -375,7 +413,6 @@ function LyricOverlay({
     </AbsoluteFill>
   );
 }
-
 
 export function WeddingFilm({
   photo,
