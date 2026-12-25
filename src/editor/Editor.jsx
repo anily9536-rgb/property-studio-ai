@@ -950,6 +950,8 @@ export function Editor() {
               <div className="asset-card">
                 <LyricsEditor
                   audioFile={audioFile}
+                  audioCropStart={audioCropStart}
+                  audioCropEnd={audioCropEnd}
                   lyrics={lyrics}
                   onLyricsChange={setLyrics}
                   onLyricsSettingsChange={handleLyricsSettings}
