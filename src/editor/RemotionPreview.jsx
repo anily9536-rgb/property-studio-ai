@@ -5,17 +5,26 @@ import { Audio } from "@remotion/media";
 import {
   AbsoluteFill,
   Sequence,
-  useCurrentFrame
+  useCurrentFrame,
+  useVideoConfig,
+  interpolate
 } from "remotion";
 import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
-const PHOTO_SECONDS = 5;
-const PHOTO_OVERLAP_SECONDS = 1;
 
-const PHOTO_FRAMES = PHOTO_SECONDS * FPS;
-const OVERLAP_FRAMES = PHOTO_OVERLAP_SECONDS * FPS;
-const PHOTO_STEP_FRAMES = PHOTO_FRAMES - OVERLAP_FRAMES;
+// Photo conveyor timing
+const PHOTO_ENTER_FRAMES = 30; // 1 second
+const PHOTO_HOLD_FRAMES = 60;  // 2 seconds
+const PHOTO_MOVE_FRAMES = 30;  // 1 second
+
+const PHOTO_STEP_FRAMES =
+  PHOTO_ENTER_FRAMES + PHOTO_HOLD_FRAMES;
+
+const PHOTO_FULL_FRAMES =
+  PHOTO_ENTER_FRAMES +
+  PHOTO_HOLD_FRAMES +
+  PHOTO_MOVE_FRAMES;
 
 const CANVAS_SIZES = {
   "9:16": { width: 1080, height: 1920 },
@@ -31,10 +40,7 @@ export function getPhotoTimelineFrames(photoCount) {
 
   if (count === 0) return 0;
 
-  return (
-    count * PHOTO_FRAMES -
-    (count - 1) * OVERLAP_FRAMES
-  );
+  return count * PHOTO_STEP_FRAMES;
 }
 
 export function getValidVideos(videoAsset, videos) {
@@ -137,7 +143,7 @@ class PreviewErrorBoundary extends Component {
 function PhotoScene({
   item,
   index,
-  totalPhotos,
+  isLast,
   title,
   subtitle,
   presetId,
@@ -147,46 +153,54 @@ function PhotoScene({
   lyricsOffset
 }) {
   const frame = useCurrentFrame();
+  const { width } = useVideoConfig();
 
-  const fadeIn = index === 0
-    ? 1
-    : Math.min(1, Math.max(0, frame / OVERLAP_FRAMES));
-
-  const framesRemaining = PHOTO_FRAMES - frame;
-
-  const fadeOut = index === totalPhotos - 1
-    ? 1
-    : Math.min(
-        1,
-        Math.max(0, framesRemaining / OVERLAP_FRAMES)
-      );
-
-  const opacity = Math.min(fadeIn, fadeOut);
+  // Photo right se enter hokar center mein aati hai.
+  // Phir 2 seconds center mein rukti hai.
+  // Agli photo ke saath left ki taraf nikalti hai.
+  const translateX = interpolate(
+    frame,
+    [
+      0,
+      PHOTO_ENTER_FRAMES,
+      PHOTO_ENTER_FRAMES + PHOTO_HOLD_FRAMES,
+      PHOTO_FULL_FRAMES
+    ],
+    [
+      width,
+      0,
+      0,
+      -width
+    ],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp"
+    }
+  );
 
   return (
-    <AbsoluteFill style={{ overflow: "hidden" }}>
-      <AbsoluteFill
-        style={{
-          opacity,
-          transform: "scale(1.045)",
-          transformOrigin: "center center"
-        }}
-      >
-        <WeddingFilm
-          photo={item.url}
-          title={title}
-          subtitle={subtitle}
-          presetId={presetId}
-          beatData={beatData}
-          sequenceStartSeconds={
-            (index * PHOTO_STEP_FRAMES) / FPS
-          }
-          sequenceIndex={index}
-          lyrics={lyrics}
-          lyricsEnabled={lyricsEnabled}
-          lyricsOffset={lyricsOffset}
-        />
-      </AbsoluteFill>
+    <AbsoluteFill
+      style={{
+        overflow: "hidden",
+        transform: `translate3d(${translateX}px, 0, 0)`,
+        backgroundColor: "#090914",
+        backfaceVisibility: "hidden"
+      }}
+    >
+      <WeddingFilm
+        photo={item.url}
+        title={title}
+        subtitle={subtitle}
+        presetId={presetId}
+        beatData={beatData}
+        sequenceStartSeconds={
+          (index * PHOTO_STEP_FRAMES) / FPS
+        }
+        sequenceIndex={index}
+        lyrics={lyrics}
+        lyricsEnabled={lyricsEnabled}
+        lyricsOffset={lyricsOffset}
+      />
     </AbsoluteFill>
   );
 }
@@ -212,46 +226,74 @@ export function MultiAssetFilm({
 
   let videoOffsetFrames = photoTimelineFrames;
 
-  const cropStart = Math.max(0, Number(audioCropStart) || 0);
-  const cropEnd = Math.max(0, Number(audioCropEnd) || 0);
+  const cropStart = Math.max(
+    0,
+    Number(audioCropStart) || 0
+  );
+
+  const cropEnd = Math.max(
+    0,
+    Number(audioCropEnd) || 0
+  );
+
   const validCrop = cropEnd > cropStart;
 
   const audioDurationFrames = validCrop
-    ? Math.max(1, Math.round((cropEnd - cropStart) * FPS))
+    ? Math.max(
+        1,
+        Math.round((cropEnd - cropStart) * FPS)
+      )
     : undefined;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#090914" }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: "#090914",
+        overflow: "hidden"
+      }}
+    >
       <AbsoluteFill
         style={{
           width: `${100 / PREVIEW_SCALE}%`,
           height: `${100 / PREVIEW_SCALE}%`,
           transform: `scale(${PREVIEW_SCALE})`,
-          transformOrigin: "top left"
+          transformOrigin: "top left",
+          overflow: "hidden"
         }}
       >
         {audioUrl && (
           <Audio
             src={audioUrl}
-            volume={Math.max(0, Math.min(1, Number(volume ?? 0.8)))}
+            volume={Math.max(
+              0,
+              Math.min(1, Number(volume ?? 0.8))
+            )}
             trimBefore={Math.round(cropStart * FPS)}
             durationInFrames={audioDurationFrames}
           />
         )}
 
+        {/* CONNECTED PHOTO CONVEYOR */}
         {photos.map((item, index) => {
           const from = index * PHOTO_STEP_FRAMES;
+          const isLast = index === photos.length - 1;
+
+          // Last photo stays on screen.
+          // Other photos exit while the next enters.
+          const duration = isLast
+            ? PHOTO_STEP_FRAMES
+            : PHOTO_FULL_FRAMES;
 
           return (
             <Sequence
               key={item.id || `photo-${index}`}
               from={from}
-              durationInFrames={PHOTO_FRAMES}
+              durationInFrames={duration}
             >
               <PhotoScene
                 item={item}
                 index={index}
-                totalPhotos={photos.length}
+                isLast={isLast}
                 title={title}
                 subtitle={subtitle}
                 presetId={presetId}
@@ -264,13 +306,18 @@ export function MultiAssetFilm({
           );
         })}
 
+        {/* VIDEOS PLAY AFTER THE PHOTO TIMELINE */}
         {videos.map((item, index) => {
           const start = Number(item.start ?? 0);
           const end = Number(item.end ?? 0);
           const duration = end - start;
-          const frames = Math.max(1, Math.ceil(duration * FPS));
-          const currentOffset = videoOffsetFrames;
 
+          const frames = Math.max(
+            1,
+            Math.ceil(duration * FPS)
+          );
+
+          const currentOffset = videoOffsetFrames;
           videoOffsetFrames += frames;
 
           return (
@@ -287,7 +334,9 @@ export function MultiAssetFilm({
                 subtitle={subtitle}
                 presetId={presetId}
                 beatData={beatData}
-                sequenceStartSeconds={currentOffset / FPS}
+                sequenceStartSeconds={
+                  currentOffset / FPS
+                }
                 sequenceIndex={photos.length + index}
                 lyrics={lyrics}
                 lyricsEnabled={lyricsEnabled}
@@ -325,13 +374,24 @@ export function RemotionPreview({
       ? [{ id: "single-photo", url: photo }]
       : [];
 
-  const videoList = getValidVideos(videoAsset, videos);
-  const hasMedia = photoList.length > 0 || videoList.length > 0;
+  const videoList = getValidVideos(
+    videoAsset,
+    videos
+  );
 
-  const canvas = CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+  const hasMedia =
+    photoList.length > 0 || videoList.length > 0;
 
-  const previewWidth = Math.round(canvas.width * PREVIEW_SCALE);
-  const previewHeight = Math.round(canvas.height * PREVIEW_SCALE);
+  const canvas =
+    CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
+
+  const previewWidth = Math.round(
+    canvas.width * PREVIEW_SCALE
+  );
+
+  const previewHeight = Math.round(
+    canvas.height * PREVIEW_SCALE
+  );
 
   if (!hasMedia) {
     return (
@@ -355,10 +415,20 @@ export function RemotionPreview({
         }}
       >
         <div style={{ fontSize: 48 }}>＋</div>
-        <strong style={{ color: "#fff", fontSize: 17 }}>
+
+        <strong
+          style={{
+            color: "#fff",
+            fontSize: 17
+          }}
+        >
           Your Preview Is Ready
         </strong>
-        <span>Add Photos or Videos to start editing</span>
+
+        <span>
+          Add Photos or Videos to start editing
+        </span>
+
         <span style={{ fontSize: 12 }}>
           Your timeline duration will appear automatically.
         </span>
@@ -366,18 +436,35 @@ export function RemotionPreview({
     );
   }
 
-  const photoFrames = getPhotoTimelineFrames(photoList.length);
+  const photoFrames = getPhotoTimelineFrames(
+    photoList.length
+  );
 
-  const videoFrames = videoList.reduce((total, item) => {
-    const duration = Number(item.end) - Number(item.start ?? 0);
-    return total + Math.max(1, Math.ceil(duration * FPS));
-  }, 0);
+  const videoFrames = videoList.reduce(
+    (total, item) => {
+      const duration =
+        Number(item.end) - Number(item.start ?? 0);
 
-  const safeDuration = Math.max(1, photoFrames + videoFrames);
+      return (
+        total +
+        Math.max(1, Math.ceil(duration * FPS))
+      );
+    },
+    0
+  );
+
+  const safeDuration = Math.max(
+    1,
+    photoFrames + videoFrames
+  );
 
   const mediaKey = [
-    ...photoList.map((item) => item.id || item.url),
-    ...videoList.map((item) => item.id || item.url)
+    ...photoList.map(
+      (item) => item.id || item.url
+    ),
+    ...videoList.map(
+      (item) => item.id || item.url
+    )
   ].join("|");
 
   const resetKey = [
