@@ -1,3 +1,4 @@
+
 import React, { Component } from "react";
 import { Player } from "@remotion/player";
 import { Audio } from "@remotion/media";
@@ -160,6 +161,7 @@ export function MultiAssetFilm({
               presetId={presetId}
               beatData={beatData}
               sequenceStartSeconds={index * PHOTO_SECONDS}
+              sequenceIndex={index}
               lyrics={lyrics}
               lyricsEnabled={lyricsEnabled}
               lyricsOffset={lyricsOffset}
@@ -190,6 +192,7 @@ export function MultiAssetFilm({
                 presetId={presetId}
                 beatData={beatData}
                 sequenceStartSeconds={currentOffset}
+                sequenceIndex={photos.length + index}
                 lyrics={lyrics}
                 lyricsEnabled={lyricsEnabled}
                 lyricsOffset={lyricsOffset}
