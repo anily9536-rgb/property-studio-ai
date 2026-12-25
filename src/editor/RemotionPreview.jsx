@@ -34,6 +34,8 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
+// Preview uses half-resolution composition dimensions.
+// Do not scale the composition contents a second time.
 const PREVIEW_SCALE = 0.5;
 
 export function getPhotoTimelineFrames(photoCount) {
@@ -320,81 +322,71 @@ export function MultiAssetFilm({
         overflow: "hidden"
       }}
     >
-      <AbsoluteFill
-        style={{
-          width: `${100 / PREVIEW_SCALE}%`,
-          height: `${100 / PREVIEW_SCALE}%`,
-          transform: `scale(${PREVIEW_SCALE})`,
-          transformOrigin: "top left",
-          overflow: "hidden"
-        }}
-      >
-        {audioUrl && (
-          <Audio
-            src={audioUrl}
-            volume={Math.max(
-              0,
-              Math.min(1, Number(volume ?? 0.8))
-            )}
-            trimBefore={Math.round(cropStart * FPS)}
-            durationInFrames={audioDurationFrames}
-          />
-        )}
+      {audioUrl && (
+        <Audio
+          src={audioUrl}
+          volume={Math.max(
+            0,
+            Math.min(1, Number(volume ?? 0.8))
+          )}
+          trimBefore={Math.round(cropStart * FPS)}
+          durationInFrames={audioDurationFrames}
+        />
+      )}
 
-        {/* ONE CONTINUOUS PHOTO STRIP */}
-        {photos.length > 0 && (
-          <PhotoConveyor
-            photos={photos}
-            title={title}
-            subtitle={subtitle}
-            presetId={presetId}
-            beatData={beatData}
-            lyrics={lyrics}
-            lyricsEnabled={lyricsEnabled}
-            lyricsOffset={lyricsOffset}
-          />
-        )}
+      {/* ONE CONTINUOUS PHOTO STRIP */}
+      {photos.length > 0 && (
+        <PhotoConveyor
+          photos={photos}
+          title={title}
+          subtitle={subtitle}
+          presetId={presetId}
+          beatData={beatData}
+          lyrics={lyrics}
+          lyricsEnabled={lyricsEnabled}
+          lyricsOffset={lyricsOffset}
+        />
+      )}
 
-        {/* VIDEOS PLAY AFTER ALL PHOTOS */}
-        {videos.map((item, index) => {
-          const start = Number(item.start ?? 0);
-          const end = Number(item.end ?? 0);
-          const duration = end - start;
+      {/* VIDEOS PLAY AFTER ALL PHOTOS */}
+      {videos.map((item, index) => {
+        const start = Number(item.start ?? 0);
+        const end = Number(item.end ?? 0);
+        const duration = end - start;
 
-          const frames = Math.max(
-            1,
-            Math.ceil(duration * FPS)
-          );
+        const frames = Math.max(
+          1,
+          Math.ceil(duration * FPS)
+        );
 
-          const currentOffset = videoOffsetFrames;
-          videoOffsetFrames += frames;
+        const currentOffset = videoOffsetFrames;
+        videoOffsetFrames += frames;
 
-          return (
-            <Sequence
-              key={item.id || `video-${index}`}
-              from={currentOffset}
-              durationInFrames={frames}
-            >
-              <WeddingFilm
-                videoUrl={item.url}
-                trimStartSeconds={start}
-                trimEndSeconds={end}
-                title={title}
-                subtitle={subtitle}
-                presetId={presetId}
-                beatData={beatData}
-                sequenceStartSeconds={
-                  currentOffset / FPS
-                }
-                sequenceIndex={photos.length + index}
-                lyrics={lyrics}
-                lyricsEnabled={lyricsEnabled}
-                lyricsOffset={lyricsOffset}
-              />
-            </Sequence>
-          );
-        })}
-      </AbsoluteFill>
+        return (
+          <Sequence
+            key={item.id || `video-${index}`}
+            from={currentOffset}
+            durationInFrames={frames}
+          >
+            <WeddingFilm
+              videoUrl={item.url}
+              trimStartSeconds={start}
+              trimEndSeconds={end}
+              title={title}
+              subtitle={subtitle}
+              presetId={presetId}
+              beatData={beatData}
+              sequenceStartSeconds={
+                currentOffset / FPS
+              }
+              sequenceIndex={photos.length + index}
+              lyrics={lyrics}
+              lyricsEnabled={lyricsEnabled}
+              lyricsOffset={lyricsOffset}
+            />
+          </Sequence>
+        );
+      })}
     </AbsoluteFill>
   );
 }
