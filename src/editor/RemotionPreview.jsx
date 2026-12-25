@@ -2,13 +2,21 @@
 import React, { Component } from "react";
 import { Player } from "@remotion/player";
 import { Audio } from "@remotion/media";
-import { AbsoluteFill, Series } from "remotion";
+import {
+  AbsoluteFill,
+  Sequence,
+  useCurrentFrame
+} from "remotion";
 import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
-const PHOTO_SECONDS = 4;
+const PHOTO_SECONDS = 5;
+const PHOTO_OVERLAP_SECONDS = 1;
 
-// Preview render resolution: half size to reduce browser/GPU load.
+const PHOTO_FRAMES = PHOTO_SECONDS * FPS;
+const OVERLAP_FRAMES = PHOTO_OVERLAP_SECONDS * FPS;
+const PHOTO_STEP_FRAMES = PHOTO_FRAMES - OVERLAP_FRAMES;
+
 const CANVAS_SIZES = {
   "9:16": { width: 1080, height: 1920 },
   "16:9": { width: 1920, height: 1080 },
@@ -17,6 +25,17 @@ const CANVAS_SIZES = {
 };
 
 const PREVIEW_SCALE = 0.5;
+
+export function getPhotoTimelineFrames(photoCount) {
+  const count = Math.max(0, Number(photoCount) || 0);
+
+  if (count === 0) return 0;
+
+  return (
+    count * PHOTO_FRAMES -
+    (count - 1) * OVERLAP_FRAMES
+  );
+}
 
 export function getValidVideos(videoAsset, videos) {
   const source = Array.isArray(videos)
@@ -115,6 +134,63 @@ class PreviewErrorBoundary extends Component {
   }
 }
 
+function PhotoScene({
+  item,
+  index,
+  totalPhotos,
+  title,
+  subtitle,
+  presetId,
+  beatData,
+  lyrics,
+  lyricsEnabled,
+  lyricsOffset
+}) {
+  const frame = useCurrentFrame();
+
+  const fadeIn = index === 0
+    ? 1
+    : Math.min(1, Math.max(0, frame / OVERLAP_FRAMES));
+
+  const framesRemaining = PHOTO_FRAMES - frame;
+
+  const fadeOut = index === totalPhotos - 1
+    ? 1
+    : Math.min(
+        1,
+        Math.max(0, framesRemaining / OVERLAP_FRAMES)
+      );
+
+  const opacity = Math.min(fadeIn, fadeOut);
+
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <AbsoluteFill
+        style={{
+          opacity,
+          transform: "scale(1.045)",
+          transformOrigin: "center center"
+        }}
+      >
+        <WeddingFilm
+          photo={item.url}
+          title={title}
+          subtitle={subtitle}
+          presetId={presetId}
+          beatData={beatData}
+          sequenceStartSeconds={
+            (index * PHOTO_STEP_FRAMES) / FPS
+          }
+          sequenceIndex={index}
+          lyrics={lyrics}
+          lyricsEnabled={lyricsEnabled}
+          lyricsOffset={lyricsOffset}
+        />
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+}
+
 export function MultiAssetFilm({
   photos = [],
   videos = [],
@@ -130,7 +206,11 @@ export function MultiAssetFilm({
   lyricsEnabled = true,
   lyricsOffset = 0
 }) {
-  let videoOffset = photos.length * PHOTO_SECONDS;
+  const photoTimelineFrames = getPhotoTimelineFrames(
+    photos.length
+  );
+
+  let videoOffsetFrames = photoTimelineFrames;
 
   const cropStart = Math.max(0, Number(audioCropStart) || 0);
   const cropEnd = Math.max(0, Number(audioCropEnd) || 0);
@@ -142,7 +222,6 @@ export function MultiAssetFilm({
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#090914" }}>
-      {/* Keep original visual proportions inside the smaller preview canvas */}
       <AbsoluteFill
         style={{
           width: `${100 / PREVIEW_SCALE}%`,
@@ -160,59 +239,63 @@ export function MultiAssetFilm({
           />
         )}
 
-        <Series>
-          {photos.map((item, index) => (
-            <Series.Sequence
+        {photos.map((item, index) => {
+          const from = index * PHOTO_STEP_FRAMES;
+
+          return (
+            <Sequence
               key={item.id || `photo-${index}`}
-              durationInFrames={PHOTO_SECONDS * FPS}
+              from={from}
+              durationInFrames={PHOTO_FRAMES}
             >
-              <WeddingFilm
-                photo={item.url}
+              <PhotoScene
+                item={item}
+                index={index}
+                totalPhotos={photos.length}
                 title={title}
                 subtitle={subtitle}
                 presetId={presetId}
                 beatData={beatData}
-                sequenceStartSeconds={index * PHOTO_SECONDS}
-                sequenceIndex={index}
                 lyrics={lyrics}
                 lyricsEnabled={lyricsEnabled}
                 lyricsOffset={lyricsOffset}
               />
-            </Series.Sequence>
-          ))}
+            </Sequence>
+          );
+        })}
 
-          {videos.map((item, index) => {
-            const start = Number(item.start ?? 0);
-            const end = Number(item.end ?? 0);
-            const duration = end - start;
-            const frames = Math.max(1, Math.ceil(duration * FPS));
-            const currentOffset = videoOffset;
+        {videos.map((item, index) => {
+          const start = Number(item.start ?? 0);
+          const end = Number(item.end ?? 0);
+          const duration = end - start;
+          const frames = Math.max(1, Math.ceil(duration * FPS));
+          const currentOffset = videoOffsetFrames;
 
-            videoOffset += duration;
+          videoOffsetFrames += frames;
 
-            return (
-              <Series.Sequence
-                key={item.id || `video-${index}`}
-                durationInFrames={frames}
-              >
-                <WeddingFilm
-                  videoUrl={item.url}
-                  trimStartSeconds={start}
-                  trimEndSeconds={end}
-                  title={title}
-                  subtitle={subtitle}
-                  presetId={presetId}
-                  beatData={beatData}
-                  sequenceStartSeconds={currentOffset}
-                  sequenceIndex={photos.length + index}
-                  lyrics={lyrics}
-                  lyricsEnabled={lyricsEnabled}
-                  lyricsOffset={lyricsOffset}
-                />
-              </Series.Sequence>
-            );
-          })}
-        </Series>
+          return (
+            <Sequence
+              key={item.id || `video-${index}`}
+              from={currentOffset}
+              durationInFrames={frames}
+            >
+              <WeddingFilm
+                videoUrl={item.url}
+                trimStartSeconds={start}
+                trimEndSeconds={end}
+                title={title}
+                subtitle={subtitle}
+                presetId={presetId}
+                beatData={beatData}
+                sequenceStartSeconds={currentOffset / FPS}
+                sequenceIndex={photos.length + index}
+                lyrics={lyrics}
+                lyricsEnabled={lyricsEnabled}
+                lyricsOffset={lyricsOffset}
+              />
+            </Sequence>
+          );
+        })}
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -283,7 +366,7 @@ export function RemotionPreview({
     );
   }
 
-  const photoFrames = photoList.length * PHOTO_SECONDS * FPS;
+  const photoFrames = getPhotoTimelineFrames(photoList.length);
 
   const videoFrames = videoList.reduce((total, item) => {
     const duration = Number(item.end) - Number(item.start ?? 0);
