@@ -22,37 +22,52 @@
 
 html {
   min-width: 320px;
+  width: 100%;
   background: var(--bg);
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   background:
     radial-gradient(ellipse at 50% -20%, #30144d 0%, transparent 45%),
     #09090d;
 }
 
-button, input, select {
+button,
+input,
+select,
+textarea {
   font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 .app {
   width: 100%;
   min-height: 100vh;
-  padding: 0 30px 40px;
+  padding: 0 24px 35px;
+  margin: 0 auto;
 }
 
 /* HEADER */
 
 .topbar {
-  min-height: 82px;
+  min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
   border-bottom: 1px solid #252331;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
+  padding: 12px 0;
 }
 
 .brand {
@@ -89,20 +104,22 @@ button, input, select {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(350px, 0.85fr);
-  gap: 24px;
-  max-width: 1600px;
-  margin: auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+  gap: 20px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   align-items: start;
 }
 
 .preview-panel,
 .controls-panel {
   min-width: 0;
+  width: 100%;
   background: linear-gradient(145deg, #171620, #101017);
   border: 1px solid var(--border);
-  border-radius: 19px;
-  padding: 22px;
+  border-radius: 17px;
+  padding: 20px;
   box-shadow: 0 15px 50px #0005;
 }
 
@@ -111,7 +128,7 @@ button, input, select {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .section-heading h2,
@@ -133,20 +150,21 @@ button, input, select {
 
 .player-frame {
   width: 100%;
-  max-width: 470px;
+  max-width: none;
   margin: 0 auto;
-  padding: 12px;
+  padding: 10px;
   background: #08080d;
   border: 1px solid #393047;
-  border-radius: 20px;
+  border-radius: 17px;
   box-shadow: 0 0 35px #8b35d51a;
   overflow: hidden;
 }
 
 .remotion-preview {
   width: 100%;
+  max-width: 100%;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
 .remotion-preview > div {
@@ -158,9 +176,10 @@ button, input, select {
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-width: 470px;
+  max-width: none;
   min-height: 48px;
-  margin: 18px auto 0;
+  margin: 16px auto 0;
+  padding: 12px;
   border-radius: 11px;
   color: #fff;
   background: linear-gradient(100deg, #792bd0, #a855f7);
@@ -195,7 +214,7 @@ button, input, select {
 
 .library-label {
   display: block;
-  margin: 22px 0 12px;
+  margin: 20px 0 11px;
   color: #d8d3e6;
   font-size: 12px;
   font-weight: 700;
@@ -206,9 +225,9 @@ button, input, select {
 .text-controls input {
   display: block;
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   margin-top: 9px;
-  padding: 12px 14px;
+  padding: 11px 13px;
   color: #fff;
   background: #0d0d15;
   border: 1px solid #343044;
@@ -230,8 +249,8 @@ button, input, select {
 }
 
 .library-count {
-  margin: 14px 0;
-  padding: 13px;
+  margin: 13px 0;
+  padding: 12px;
   color: #e1c7ff;
   background: linear-gradient(100deg, #251635, #191323);
   border: 1px solid #58347a;
@@ -241,15 +260,16 @@ button, input, select {
 }
 
 .preset-search {
-  margin-bottom: 14px;
+  margin-bottom: 13px;
 }
 
 .preset-list {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  max-height: 480px;
+  max-height: 520px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 2px 5px 8px 0;
 }
 
@@ -269,7 +289,7 @@ button, input, select {
   flex-direction: column;
   gap: 7px;
   width: 100%;
-  padding: 14px;
+  padding: 13px;
   text-align: left;
   color: #f4efff;
   background: linear-gradient(120deg, #1b1925, #15141d);
@@ -282,7 +302,6 @@ button, input, select {
 .preset-card:hover {
   background: #241b31;
   border-color: #8b4bc0;
-  transform: translateX(2px);
 }
 
 .preset-card.selected {
@@ -305,20 +324,20 @@ button, input, select {
 /* TEXT CONTROLS */
 
 .text-controls {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: 23px;
+  padding-top: 19px;
   border-top: 1px solid #302b3c;
 }
 
 .text-controls h3 {
-  margin: 0 0 16px;
+  margin: 0 0 15px;
   color: #fff;
   font-size: 15px;
 }
 
 .text-controls label {
   display: block;
-  margin-bottom: 15px;
+  margin-bottom: 14px;
   color: #c9c2d8;
   font-size: 11px;
   font-weight: 700;
@@ -332,8 +351,8 @@ button, input, select {
 /* SELECTED STYLE */
 
 .selected-style {
-  margin-top: 20px;
-  padding: 16px;
+  margin-top: 19px;
+  padding: 15px;
   color: #c9bddc;
   background: #171320;
   border: 1px solid #49305f;
@@ -346,84 +365,19 @@ button, input, select {
   color: #d8a9ff;
 }
 
-/* MOBILE */
-
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .preview-panel,
-  .controls-panel {
-    width: 100%;
-  }
-
-  .player-frame {
-    max-width: 390px;
-  }
-}
-
-@media (max-width: 600px) {
-  .app {
-    padding: 0 12px 25px;
-  }
-
-  .topbar {
-    min-height: 70px;
-    margin-bottom: 16px;
-  }
-
-  .brand {
-    font-size: 17px;
-  }
-
-  .engine-status {
-    padding: 7px 9px;
-    font-size: 8px;
-  }
-
-  .preview-panel,
-  .controls-panel {
-    padding: 14px;
-    border-radius: 15px;
-  }
-
-  .section-heading h2,
-  .controls-panel h2 {
-    font-size: 16px;
-  }
-
-  .section-heading span {
-    font-size: 8px;
-  }
-
-  .player-frame {
-    padding: 7px;
-    border-radius: 14px;
-  }
-
-  .preset-list {
-    max-height: 390px;
-  }
-
-  .preset-card {
-    padding: 13px;
-  }
-}
-
-/* ===== PROPERTY STUDIO AI - ADVANCED EDITOR UI ===== */
+/* ADVANCED EDITOR UI */
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex-wrap: wrap;
 }
 
 .tool-button,
 .editor-tab,
 .preview-toolbar button {
-  padding: 10px 14px;
+  padding: 10px 13px;
   color: #e9ddff;
   background: #1b1725;
   border: 1px solid #393047;
@@ -443,8 +397,8 @@ button, input, select {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
-  margin: 18px 0;
-  padding-bottom: 13px;
+  margin: 17px 0;
+  padding-bottom: 12px;
   border-bottom: 1px solid #302b3c;
 }
 
@@ -460,13 +414,14 @@ button, input, select {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 13px;
 }
 
 .timeline-panel,
 .tool-section {
-  margin-top: 18px;
-  padding: 16px;
+  min-width: 0;
+  margin-top: 17px;
+  padding: 15px;
   background: #111019;
   border: 1px solid #302b3c;
   border-radius: 13px;
@@ -483,6 +438,7 @@ button, input, select {
   background: #191622;
   border-radius: 8px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .track-label {
@@ -512,6 +468,7 @@ button, input, select {
 }
 
 .asset-card {
+  min-width: 0;
   padding: 13px;
   background: #191622;
   border: 1px solid #393047;
@@ -536,6 +493,7 @@ button, input, select {
 .tool-section select,
 .tool-section textarea {
   width: 100%;
+  min-width: 0;
   padding: 11px;
   color: #fff;
   background: #0d0d15;
@@ -551,7 +509,7 @@ button, input, select {
 }
 
 .studio-footer {
-  margin-top: 25px;
+  margin-top: 24px;
   padding: 18px;
   color: #9991a9;
   text-align: center;
@@ -559,19 +517,120 @@ button, input, select {
   font-size: 11px;
 }
 
+/* TABLET */
+
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-panel,
+  .controls-panel {
+    width: 100%;
+  }
+
+  .player-frame {
+    max-width: 100%;
+  }
+}
+
+/* MOBILE */
+
 @media (max-width: 600px) {
+  .app {
+    padding: 0 10px 22px;
+  }
+
+  .topbar {
+    min-height: 65px;
+    margin-bottom: 13px;
+  }
+
+  .brand {
+    font-size: 17px;
+  }
+
+  .engine-status {
+    padding: 7px 9px;
+    font-size: 8px;
+  }
+
+  .preview-panel,
+  .controls-panel {
+    padding: 12px;
+    border-radius: 13px;
+  }
+
+  .workspace {
+    gap: 13px;
+  }
+
+  .section-heading {
+    margin-bottom: 13px;
+  }
+
+  .section-heading h2,
+  .controls-panel h2 {
+    font-size: 16px;
+  }
+
+  .section-heading span {
+    font-size: 8px;
+  }
+
+  .player-frame {
+    width: 100%;
+    max-width: 100%;
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .preset-list {
+    max-height: 420px;
+  }
+
+  .preset-card {
+    padding: 12px;
+  }
+
   .topbar-actions {
     gap: 6px;
   }
 
   .tool-button,
   .editor-tab {
-    padding: 9px 10px;
+    padding: 8px 9px;
     font-size: 10px;
   }
 
   .timeline-panel,
   .tool-section {
-    padding: 12px;
+    padding: 11px;
+  }
+
+  .upload-button {
+    min-height: 45px;
+  }
+}
+
+/* SMALL MOBILE */
+
+@media (max-width: 380px) {
+  .app {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .preview-panel,
+  .controls-panel {
+    padding: 9px;
+  }
+
+  .brand {
+    font-size: 15px;
+  }
+
+  .engine-status {
+    font-size: 7px;
   }
 }
