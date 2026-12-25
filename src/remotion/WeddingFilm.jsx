@@ -33,8 +33,9 @@ const clamp = (v, min = 0, max = 1) =>
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-const PARTICLE_COLS = 12;
-const PARTICLE_ROWS = 16;
+// MOBILE OPTIMIZED PARTICLES: 80 instead of 192
+const PARTICLE_COLS = 8;
+const PARTICLE_ROWS = 10;
 
 const PARTICLES = Array.from(
   { length: PARTICLE_COLS * PARTICLE_ROWS },
@@ -50,7 +51,7 @@ const PARTICLES = Array.from(
       width: 100 / PARTICLE_COLS,
       height: 100 / PARTICLE_ROWS,
       angle: i * 137.5,
-      distance: 90 + (i % 8) * 28,
+      distance: 55 + (i % 6) * 18,
       delay: i * 3
     };
   }
@@ -395,7 +396,7 @@ function LyricOverlay({
   );
 }
 
-/* PARTICLE PHOTO REVEAL ENGINE */
+/* MOBILE OPTIMIZED PARTICLE PHOTO REVEAL */
 function ParticlePhotoEffect({
   photo,
   frame,
@@ -422,8 +423,8 @@ function ParticlePhotoEffect({
         const scatterX = Math.cos(angle) * distance;
         const scatterY = Math.sin(angle) * distance;
 
-        const wave = Math.sin((frame + p.delay) / 6);
-        const rotation = (1 - assembled) * wave * 35;
+        const wave = Math.sin((frame + p.delay) / 10);
+        const rotation = (1 - assembled) * wave * 18;
 
         return (
           <div
@@ -448,16 +449,10 @@ function ParticlePhotoEffect({
               transform:
                 `translate3d(${scatterX}px,${scatterY}px,0) ` +
                 `rotate(${rotation}deg) ` +
-                `scale(${0.65 + assembled * 0.35})`,
+                `scale(${0.82 + assembled * 0.18})`,
 
               transformOrigin: "center",
-              boxShadow:
-                assembled < 0.85
-                  ? `0 0 12px ${accent || "#ffffff"}`
-                  : "none",
-
-              borderRadius: assembled < 0.5 ? 2 : 0,
-              willChange: "transform, opacity"
+              borderRadius: assembled < 0.5 ? 1 : 0
             }}
           />
         );
