@@ -1,1088 +1,577 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { PRESET_CATEGORIES, getPresets } from "../presets/library.js";
-import { RemotionPreview } from "./RemotionPreview.jsx";
-import { VideoEngine } from "./VideoEngine.jsx";
-import { LyricsEditor } from "./LyricsEditor.jsx";
-import { ExportStudio } from "./ExportStudio.jsx";
-import { analyzeSong } from "../audio/beatAnalyzer.js";
 
-function readPhotoAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+import React, { Component } from "react";
+import { Player } from "@remotion/player";
+import { Audio } from "@remotion/media";
+import {
+  AbsoluteFill,
+  Sequence,
+  useCurrentFrame,
+  useVideoConfig,
+  interpolate
+} from "remotion";
 
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Photo loading failed."));
-      }
-    };
+import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
-    reader.onerror = () => {
-      reject(reader.error || new Error("Photo could not be read."));
-    };
+const FPS = 30;
 
-    reader.readAsDataURL(file);
+// Each photo occupies exactly 5 seconds.
+const PHOTO_ENTER_FRAMES = 30;
+const PHOTO_HOLD_FRAMES = 120;
+const PHOTO_MOVE_FRAMES = 30;
+
+const PHOTO_STEP_FRAMES =
+  PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES;
+
+const PHOTO_FULL_FRAMES =
+  FPS * 5;
+
+const FIRST_PHOTO_HOLD_FRAMES =
+  PHOTO_FULL_FRAMES -
+  PHOTO_ENTER_FRAMES -
+  PHOTO_MOVE_FRAMES;
+
+const CANVAS_SIZES = {
+  "9:16": { width: 1080, height: 1920 },
+  "16:9": { width: 1920, height: 1080 },
+  "1:1": { width: 1080, height: 1080 },
+  "4:5": { width: 1080, height: 1350 }
+};
+
+// Preview uses half-resolution composition dimensions.
+// Do not scale the composition contents a second time.
+const PREVIEW_SCALE = 0.5;
+
+export function getPhotoTimelineFrames(photoCount) {
+  const count = Math.max(0, Number(photoCount) || 0);
+  return count === 0 ? 0 : count * PHOTO_FULL_FRAMES;
+}
+
+export function getValidVideos(videoAsset, videos) {
+  const source = Array.isArray(videos)
+    ? videos
+    : Array.isArray(videoAsset)
+      ? videoAsset
+      : videoAsset?.url
+        ? [videoAsset]
+        : [];
+
+  return source.filter(item => {
+    const start = Number(item.start ?? 0);
+    const end = Number(item.end ?? 0);
+
+    return Boolean(item?.url) &&
+      Number.isFinite(start) &&
+      Number.isFinite(end) &&
+      end > start;
   });
 }
 
-const TABS = ["Media", "Presets", "Text", "Audio", "Adjust"];
-
-function formatAudioTime(seconds) {
-  const value = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(value / 60);
-  const secs = (value % 60).toFixed(1).padStart(4, "0");
-  return `${String(minutes).padStart(2, "0")}:${secs}`;
+function PreviewErrorFallback({ error }) {
+  return (
+    <AbsoluteFill
+      style={{
+        background: "#100d18",
+        color: "#fff",
+        padding: 24,
+        justifyContent: "center",
+        alignItems: "center",
+        textAlign: "center",
+        overflow: "auto"
+      }}
+    >
+      <div style={{ fontSize: 36 }}>⚠️</div>
+      <h3>Preview Error</h3>
+      <pre
+        style={{
+          width: "100%",
+          maxHeight: "65%",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          overflow: "auto",
+          color: "#ffb4b4",
+          fontSize: 12,
+          textAlign: "left",
+          background: "#080810",
+          padding: 14,
+          borderRadius: 10
+        }}
+      >
+        {error?.stack || error?.message || String(error)}
+      </pre>
+    </AbsoluteFill>
+  );
 }
 
-export function Editor() {
-  const [category, setCategory] = useState("wedding");
-  const [presetId, setPresetId] = useState("wedding-001");
+class PreviewErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
 
-  const [photos, setPhotos] = useState([]);
-  const photosRef = useRef([]);
-  const photo = photos[0]?.url || "";
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
 
-  const [videoAsset, setVideoAsset] = useState([]);
+  componentDidCatch(error) {
+    console.error("Preview rendering error:", error);
+  }
 
-  const [title, setTitle] = useState("Forever Together");
-  const [subtitle, setSubtitle] = useState("A beautiful love story");
+  componentDidUpdate(previousProps) {
+    if (previousProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
 
-  const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("Media");
-  const [aspect, setAspect] = useState("9:16");
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            width: "100%",
+            aspectRatio: "9 / 16",
+            background: "#100d18",
+            borderRadius: 14,
+            overflow: "auto"
+          }}
+        >
+          <PreviewErrorFallback error={this.state.error} />
+        </div>
+      );
+    }
 
-  const [audioName, setAudioName] = useState("");
-  const [audioUrl, setAudioUrl] = useState("");
-  const [audioFile, setAudioFile] = useState(null);
-  const [volume, setVolume] = useState(80);
-  const audioRef = useRef(null);
+    return this.props.children;
+  }
+}
 
-  const [audioDuration, setAudioDuration] = useState(0);
-  const [audioCropStart, setAudioCropStart] = useState(0);
-  const [audioCropEnd, setAudioCropEnd] = useState(0);
-  const [audioCropPlaying, setAudioCropPlaying] = useState(false);
+/*
+  CONTINUOUS PHOTO CONVEYOR
 
-  const [lyrics, setLyrics] = useState([]);
-  const [lyricsEnabled, setLyricsEnabled] = useState(true);
-  const [lyricsOffset, setLyricsOffset] = useState(0);
+  All photos are placed side by side in one horizontal strip.
+  There is no gap between adjacent photos.
 
-  const [songAnalysis, setSongAnalysis] = useState(null);
-  const [analysisState, setAnalysisState] = useState("idle");
-  const [analysisError, setAnalysisError] = useState("");
+  Each photo gets exactly 150 frames (5 seconds).
+*/
+function PhotoConveyor({
+  photos,
+  title,
+  subtitle,
+  presetId,
+  beatData,
+  lyrics,
+  lyricsEnabled,
+  lyricsOffset
+}) {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
 
-  const [startTrim, setStartTrim] = useState(0);
-  const [endTrim, setEndTrim] = useState(100);
+  let translateX;
 
-  const [history, setHistory] = useState([]);
-  const [future, setFuture] = useState([]);
-
-  const presets = useMemo(
-    () => getPresets(category, "video"),
-    [category]
-  );
-
-  const filteredPresets = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return presets;
-
-    return presets.filter((item) =>
-      [
-        item.name,
-        item.motion,
-        item.transition,
-        item.look,
-        item.vfx,
-        item.textEntrance,
-        item.typography,
-        item.cameraMovement,
-        item.photoMovement,
-        item.textAnimation,
-        item.glitch
-      ].some((value) =>
-        String(value || "").toLowerCase().includes(query)
-      )
-    );
-  }, [presets, search]);
-
-  const preset =
-    presets.find((item) => item.id === presetId) || presets[0];
-
-  const videoDuration = useMemo(() => {
-    if (!Array.isArray(videoAsset)) return 0;
-
-    return videoAsset.reduce((sum, item) => {
-      const start = Number(item.start ?? 0);
-      const end = Number(item.end ?? 0);
-      return sum + Math.max(0, end - start);
-    }, 0);
-  }, [videoAsset]);
-
-  const hasMedia = photos.length > 0 || videoAsset.length > 0;
-
-// Each photo uses 5 seconds.
-const PHOTO_DURATION_SECONDS = 5;
-
-const compositionDuration =
-  photos.length * PHOTO_DURATION_SECONDS + videoDuration;
-  useEffect(() => {
-    return () => {
-      if (audioUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(audioUrl);
+  // First photo enters from the right.
+  if (frame < PHOTO_ENTER_FRAMES) {
+    translateX = interpolate(
+      frame,
+      [0, PHOTO_ENTER_FRAMES],
+      [width, 0],
+      {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp"
       }
-    };
-  }, [audioUrl]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = volume / 100;
-    }
-  }, [volume, audioUrl]);
-
-  function updatePhotos(updater) {
-    setPhotos((previous) => {
-      const next =
-        typeof updater === "function"
-          ? updater(previous)
-          : updater;
-
-      photosRef.current = next;
-      return next;
-    });
-  }
-
-  function remember(nextTitle, nextSubtitle) {
-    setHistory((items) => [
-      ...items.slice(-29),
-      { title, subtitle }
-    ]);
-
-    setFuture([]);
-    setTitle(nextTitle);
-    setSubtitle(nextSubtitle);
-  }
-
-  function undo() {
-    if (!history.length) return;
-
-    const previous = history[history.length - 1];
-
-    setFuture((items) => [
-      ...items,
-      { title, subtitle }
-    ]);
-
-    setHistory((items) => items.slice(0, -1));
-    setTitle(previous.title);
-    setSubtitle(previous.subtitle);
-  }
-
-  function redo() {
-    if (!future.length) return;
-
-    const next = future[future.length - 1];
-
-    setHistory((items) => [
-      ...items,
-      { title, subtitle }
-    ]);
-
-    setFuture((items) => items.slice(0, -1));
-    setTitle(next.title);
-    setSubtitle(next.subtitle);
-  }
-
-  async function handlePhoto(event) {
-    const files = Array.from(event.target.files || []);
-
-    if (!files.length) return;
-
-    const validFiles = files.filter((file) =>
-      file.type.startsWith("image/")
     );
+  } else if (frame < PHOTO_FULL_FRAMES) {
+    // First photo: hold after entry, then move.
+    const elapsed = frame - PHOTO_ENTER_FRAMES;
 
-    if (!validFiles.length) {
-      alert("Please select image files.");
-      event.target.value = "";
-      return;
-    }
+    translateX = 0;
 
-    try {
-      const newPhotos = await Promise.all(
-        validFiles.map(async (file) => ({
-          id:
-            typeof crypto !== "undefined" && crypto.randomUUID
-              ? crypto.randomUUID()
-              : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          name: file.name,
-          url: await readPhotoAsDataURL(file),
-          file
-        }))
+    if (elapsed > FIRST_PHOTO_HOLD_FRAMES) {
+      const moveProgress = interpolate(
+        elapsed,
+        [
+          FIRST_PHOTO_HOLD_FRAMES,
+          FIRST_PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES
+        ],
+        [0, 1],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp"
+        }
       );
 
-      updatePhotos((previous) => [
-        ...previous,
-        ...newPhotos
-      ]);
-    } catch (error) {
-      console.error("Photo import failed:", error);
-      alert("Photo load nahi hui. Please dobara try karo.");
-    } finally {
-      event.target.value = "";
+      translateX -= moveProgress * width;
     }
-  }
+  } else {
+    // Every following photo gets its own 5-second slot.
+    const elapsedAfterFirst =
+      frame - PHOTO_FULL_FRAMES;
 
-  function removePhoto(id) {
-    updatePhotos((previous) =>
-      previous.filter((item) => item.id !== id)
-    );
-  }
+    const completedMoves =
+      1 + Math.floor(
+        elapsedAfterFirst / PHOTO_FULL_FRAMES
+      );
 
-  function clearPhotos() {
-    updatePhotos([]);
-  }
+    const stepFrame =
+      elapsedAfterFirst % PHOTO_FULL_FRAMES;
 
-  function handleAudio(event) {
-    const file = event.target.files?.[0];
+    translateX = -completedMoves * width;
 
-    if (!file) return;
+    // Hold the photo, then move exactly one photo-width.
+    if (stepFrame > PHOTO_HOLD_FRAMES) {
+      const moveProgress = interpolate(
+        stepFrame,
+        [
+          PHOTO_HOLD_FRAMES,
+          PHOTO_FULL_FRAMES
+        ],
+        [0, 1],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp"
+        }
+      );
 
-    if (!file.type.startsWith("audio/")) {
-      alert("Please select an audio file.");
-      event.target.value = "";
-      return;
-    }
-
-    const nextUrl = URL.createObjectURL(file);
-
-    setAudioUrl((oldUrl) => {
-      if (oldUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(oldUrl);
-      }
-      return nextUrl;
-    });
-
-    setAudioFile(file);
-    setAudioName(file.name);
-
-    setAudioDuration(0);
-    setAudioCropStart(0);
-    setAudioCropEnd(0);
-    setAudioCropPlaying(false);
-
-    setSongAnalysis(null);
-    setAnalysisState("idle");
-    setAnalysisError("");
-
-    setLyrics([]);
-    setLyricsOffset(0);
-    setLyricsEnabled(true);
-
-    event.target.value = "";
-  }
-
-  function handleAudioMetadata(event) {
-    const duration = Number(event.currentTarget.duration) || 0;
-
-    setAudioDuration(duration);
-    setAudioCropStart(0);
-    setAudioCropEnd(duration);
-  }
-
-  function handleAudioTimeUpdate(event) {
-    const audio = event.currentTarget;
-
-    if (
-      audioCropPlaying &&
-      audioCropEnd > audioCropStart &&
-      audio.currentTime >= audioCropEnd
-    ) {
-      audio.pause();
-      audio.currentTime = audioCropStart;
-      setAudioCropPlaying(false);
-    }
-  }
-
-  function previewAudioCrop() {
-    const audio = audioRef.current;
-
-    if (!audio || !audioDuration) return;
-
-    audio.pause();
-    audio.currentTime = audioCropStart;
-    setAudioCropPlaying(true);
-
-    audio.play().catch(() => {
-      setAudioCropPlaying(false);
-    });
-  }
-
-  function stopAudioCropPreview() {
-    const audio = audioRef.current;
-
-    if (audio) {
-      audio.pause();
-      audio.currentTime = audioCropStart;
-    }
-
-    setAudioCropPlaying(false);
-  }
-  function handleResetSongAnalysis() {
-    if (analysisState === "analyzing") return;
-
-    setSongAnalysis(null);
-    setAnalysisState("idle");
-    setAnalysisError("");
-  }
-  async function handleAnalyzeSong() {
-    if (!audioFile) {
-      alert("Please upload a song first.");
-      return;
-    }
-
-    setAnalysisState("analyzing");
-    setAnalysisError("");
-
-    try {
-      const result = await analyzeSong(audioFile);
-      setSongAnalysis(result);
-      setAnalysisState("done");
-    } catch (error) {
-      console.error("Song analysis failed:", error);
-      setAnalysisError(error.message || "Song analysis failed.");
-      setAnalysisState("error");
-    }
-  }
-
-  function handleCategory(event) {
-    const next = event.target.value;
-    setCategory(next);
-    setPresetId(`${next}-001`);
-    setSearch("");
-  }
-
-  function handleLyricsSettings(settings) {
-    if (!settings) return;
-
-    setLyricsEnabled(Boolean(settings.enabled));
-
-    const nextOffset = Number(settings.offset);
-
-    if (Number.isFinite(nextOffset)) {
-      setLyricsOffset(nextOffset);
+      translateX -= moveProgress * width;
     }
   }
 
   return (
-    <main className="app">
-      <header className="topbar">
-        <div>
-          <div className="brand">
-            PROPERTY STUDIO <span>AI</span>
-          </div>
-          <small>Professional Creative Workspace</small>
-        </div>
+    <AbsoluteFill
+      style={{
+        overflow: "hidden",
+        backgroundColor: "#090914"
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: photos.length * width,
+          height,
+          display: "flex",
+          flexDirection: "row",
+          flexWrap: "nowrap",
+          gap: 0,
+          margin: 0,
+          padding: 0,
+          transform: `translate3d(${translateX}px,0,0)`,
+          willChange: "transform"
+        }}
+      >
+        {photos.map((item, index) => {
+          return (
+            <div
+              key={item.id || `photo-${index}`}
+              style={{
+                position: "relative",
+                flex: `0 0 ${width}px`,
+                width,
+                minWidth: width,
+                maxWidth: width,
+                height,
+                overflow: "hidden",
+                margin: 0,
+                padding: 0,
+                border: 0
+              }}
+            >
+              <Sequence
+                from={index * PHOTO_FULL_FRAMES}
+                durationInFrames={PHOTO_FULL_FRAMES}
+              >
+                <WeddingFilm
+                  photo={item.url}
+                  title={title}
+                  subtitle={subtitle}
+                  presetId={presetId}
+                  beatData={beatData}
+                  sequenceStartSeconds={
+                    (index * PHOTO_FULL_FRAMES) / FPS
+                  }
+                  sequenceIndex={index}
+                  lyrics={lyrics}
+                  lyricsEnabled={lyricsEnabled}
+                  lyricsOffset={lyricsOffset}
+                />
+              </Sequence>
+            </div>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+}
 
-        <div className="topbar-actions">
-          <button
-            className="tool-button"
-            onClick={undo}
-            disabled={!history.length}
+export function MultiAssetFilm({
+  photos = [],
+  videos = [],
+  title,
+  subtitle,
+  presetId,
+  audioUrl,
+  volume,
+  audioCropStart = 0,
+  audioCropEnd = 0,
+  beatData,
+  lyrics = [],
+  lyricsEnabled = true,
+  lyricsOffset = 0
+}) {
+  const photoTimelineFrames =
+    getPhotoTimelineFrames(photos.length);
+
+  let videoOffsetFrames = photoTimelineFrames;
+
+  const cropStart = Math.max(
+    0,
+    Number(audioCropStart) || 0
+  );
+
+  const cropEnd = Math.max(
+    0,
+    Number(audioCropEnd) || 0
+  );
+
+  const validCrop = cropEnd > cropStart;
+
+  const audioDurationFrames = validCrop
+    ? Math.max(
+        1,
+        Math.round((cropEnd - cropStart) * FPS)
+      )
+    : undefined;
+
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: "#090914",
+        overflow: "hidden"
+      }}
+    >
+      {audioUrl && (
+        <Audio
+          src={audioUrl}
+          volume={Math.max(
+            0,
+            Math.min(1, Number(volume ?? 0.8))
+          )}
+          trimBefore={Math.round(cropStart * FPS)}
+          durationInFrames={audioDurationFrames}
+        />
+      )}
+
+      {/* ONE CONTINUOUS PHOTO STRIP */}
+      {photos.length > 0 && (
+        <PhotoConveyor
+          photos={photos}
+          title={title}
+          subtitle={subtitle}
+          presetId={presetId}
+          beatData={beatData}
+          lyrics={lyrics}
+          lyricsEnabled={lyricsEnabled}
+          lyricsOffset={lyricsOffset}
+        />
+      )}
+
+      {/* VIDEOS PLAY AFTER ALL PHOTOS */}
+      {videos.map((item, index) => {
+        const start = Number(item.start ?? 0);
+        const end = Number(item.end ?? 0);
+        const duration = end - start;
+
+        const frames = Math.max(
+          1,
+          Math.ceil(duration * FPS)
+        );
+
+        const currentOffset = videoOffsetFrames;
+        videoOffsetFrames += frames;
+
+        return (
+          <Sequence
+            key={item.id || `video-${index}`}
+            from={currentOffset}
+            durationInFrames={frames}
           >
-            ↶ Undo
-          </button>
-
-          <button
-            className="tool-button"
-            onClick={redo}
-            disabled={!future.length}
-          >
-            ↷ Redo
-          </button>
-
-          <div className="engine-status">
-            PHOTO + VIDEO ENGINE
-          </div>
-        </div>
-      </header>
-
-      <nav className="editor-tabs" aria-label="Editor sections">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            className={
-              activeTab === tab
-                ? "editor-tab active"
-                : "editor-tab"
-            }
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
-
-      <section className="workspace">
-        <div className="preview-panel">
-          <div className="section-heading">
-            <h2>Live Preview</h2>
-            <span>{aspect} · 30 FPS</span>
-          </div>
-
-          <div className="player-frame">
-            <RemotionPreview
-              photo={photo || null}
-              photos={photos}
+            <WeddingFilm
+              videoUrl={item.url}
+              trimStartSeconds={start}
+              trimEndSeconds={end}
               title={title}
               subtitle={subtitle}
-              presetId={preset.id}
-              aspect={aspect}
-              audioUrl={audioUrl}
-              volume={volume / 100}
-              videoAsset={videoAsset}
-              beatData={songAnalysis}
+              presetId={presetId}
+              beatData={beatData}
+              sequenceStartSeconds={
+                currentOffset / FPS
+              }
+              sequenceIndex={photos.length + index}
               lyrics={lyrics}
               lyricsEnabled={lyricsEnabled}
               lyricsOffset={lyricsOffset}
-              audioCropStart={audioCropStart}
-              audioCropEnd={audioCropEnd}
             />
-          </div>
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
+}
 
-          <div className="preview-toolbar">
-            <label className="upload-button">
-              ＋ Add Photos
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhoto}
-                hidden
-              />
-            </label>
+export function RemotionPreview({
+  photo,
+  photos = [],
+  videos = [],
+  title,
+  subtitle,
+  presetId,
+  aspect = "9:16",
+  audioUrl = "",
+  volume = 0.8,
+  videoAsset = null,
+  beatData = null,
+  lyrics = [],
+  lyricsEnabled = true,
+  lyricsOffset = 0,
+  audioCropStart = 0,
+  audioCropEnd = 0
+}) {
+  const photoList = photos.length
+    ? photos.filter(item => item?.url)
+    : photo
+      ? [{ id: "single-photo", url: photo }]
+      : [];
 
-            <label className="library-label">
-              Canvas Ratio
-              <select
-                className="library-select"
-                value={aspect}
-                onChange={(event) => setAspect(event.target.value)}
-              >
-                <option>9:16</option>
-                <option>16:9</option>
-                <option>1:1</option>
-                <option>4:5</option>
-              </select>
-            </label>
-          </div>
+  const videoList = getValidVideos(
+    videoAsset,
+    videos
+  );
 
-          <p className="muted preview-note">
-            {photos.length
-              ? `${photos.length} photos imported · All photos play in sequence`
-              : "No photo selected"}
-          </p>
+  const hasMedia =
+    photoList.length > 0 || videoList.length > 0;
 
-          <div className="timeline-panel">
-            <div className="section-heading">
-              <h3>Timeline</h3>
-              <span>
-                {hasMedia
-                  ? `${compositionDuration.toFixed(1)}s composition`
-                  : "No media"}
-              </span>
-            </div>
+  const canvas =
+    CANVAS_SIZES[aspect] || CANVAS_SIZES["9:16"];
 
-            <div className="timeline-ruler">
-              <span>00:00</span>
-              <span>00:05</span>
-              <span>00:10</span>
-              <span>00:15</span>
-              <span>00:20</span>
-            </div>
+  const previewWidth = Math.round(
+    canvas.width * PREVIEW_SCALE
+  );
 
-            <div className="timeline-track">
-              <span className="track-label">PHOTO</span>
-              <div className="photo-timeline-list">
-                {photos.length ? (
-                  photos.map((item, index) => (
-                    <div className="track-clip" key={item.id}>
-                      <span>{index + 1}. {item.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(item.id)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))
-                ) : (
-                  <span className="muted">Add photos</span>
-                )}
-              </div>
-            </div>
+  const previewHeight = Math.round(
+    canvas.height * PREVIEW_SCALE
+  );
 
-            <div className="timeline-track">
-              <span className="track-label">VIDEO</span>
-              <div className="track-clip">
-                {videoAsset.length
-                  ? `${videoAsset.length} videos imported`
-                  : "No video imported"}
-              </div>
-            </div>
+  if (!hasMedia) {
+    return (
+      <div
+        style={{
+          width: "100%",
+          aspectRatio: `${canvas.width} / ${canvas.height}`,
+          minHeight: 280,
+          background: "#090914",
+          border: "1px solid #30243d",
+          borderRadius: 14,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 12,
+          color: "#aaa3b8",
+          textAlign: "center",
+          padding: 20,
+          boxSizing: "border-box"
+        }}
+      >
+        <div style={{ fontSize: 48 }}>＋</div>
 
-            <div className="timeline-track">
-              <span className="track-label">TEXT</span>
-              <div className="track-clip text-clip">
-                {title || "Title layer"}
-              </div>
-            </div>
+        <strong
+          style={{
+            color: "#fff",
+            fontSize: 17
+          }}
+        >
+          Your Preview Is Ready
+        </strong>
 
-            <div className="timeline-track">
-              <span className="track-label">AUDIO</span>
-              <div className="track-clip audio-clip">
-                {audioName
-                  ? `${audioName} · ${formatAudioTime(audioCropStart)}–${formatAudioTime(audioCropEnd)}`
-                  : "No audio selected"}
-              </div>
-            </div>
+        <span>
+          Add Photos or Videos to start editing
+        </span>
 
-            <div className="timeline-track">
-              <span className="track-label">LYRICS</span>
-              <div className="photo-timeline-list">
-                {lyrics.length ? (
-                  lyrics.map((item, index) => (
-                    <div
-                      className="track-clip text-clip"
-                      key={`${index}-${item.start}`}
-                    >
-                      {item.word} · {Number(item.start).toFixed(2)}s
-                    </div>
-                  ))
-                ) : (
-                  <span className="muted">
-                    Generate lyrics in Audio Studio
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <span style={{ fontSize: 12 }}>
+          Your timeline duration will appear automatically.
+        </span>
+      </div>
+    );
+  }
 
-        <div className="controls-panel">
-          <div className="section-heading">
-            <h2>{activeTab} Studio</h2>
-            <span>EDITOR TOOLS</span>
-          </div>
+  const photoFrames = getPhotoTimelineFrames(
+    photoList.length
+  );
 
-          {activeTab === "Media" && (
-            <div className="tool-section">
-              <p className="muted">
-                Import and manage your creative assets.
-                Multiple photos can be selected together.
-              </p>
+  const videoFrames = videoList.reduce(
+    (total, item) => {
+      const duration =
+        Number(item.end) - Number(item.start ?? 0);
 
-              <label className="upload-button">
-                ＋ Import Multiple Photos
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handlePhoto}
-                  hidden
-                />
-              </label>
+      return total +
+        Math.max(1, Math.ceil(duration * FPS));
+    },
+    0
+  );
 
-              <div className="asset-card">
-                <strong>Photo Library · {photos.length} files</strong>
+  const safeDuration = Math.max(
+    1,
+    photoFrames + videoFrames
+  );
 
-                {photos.length ? (
-                  <>
-                    {photos.map((item, index) => (
-                      <div className="asset-card" key={item.id}>
-                        <span>{index + 1}. {item.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => removePhoto(item.id)}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
+  const mediaKey = [
+    ...photoList.map(item => item.id || item.url),
+    ...videoList.map(item => item.id || item.url)
+  ].join("|");
 
-                    <button
-                      type="button"
-                      className="tool-button"
-                      onClick={clearPhotos}
-                    >
-                      Clear All Photos
-                    </button>
-                  </>
-                ) : (
-                  <span>No images imported</span>
-                )}
-              </div>
+  const resetKey = [
+    aspect,
+    mediaKey,
+    audioUrl
+  ].join("::");
 
-              <div className="asset-card">
-                <strong>Video Layer</strong>
-                <span>
-                  {videoAsset.length
-                    ? `${videoAsset.length} videos imported`
-                    : "No video imported"}
-                </span>
-              </div>
-
-              <div className="asset-card">
-                <strong>Canvas Format</strong>
-                <span>{aspect}</span>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "Presets" && (
-            <div className="tool-section">
-              <p className="muted">
-                Browse the video preset library by business category.
-              </p>
-
-              <label className="library-label">
-                Business Category
-                <select
-                  value={category}
-                  onChange={handleCategory}
-                  className="library-select"
-                >
-                  {PRESET_CATEGORIES.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="library-count">
-                {preset.name} · {presets.length} video preset combinations
-              </div>
-
-              <input
-                className="preset-search"
-                type="search"
-                placeholder="Search motion, transition, look..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-
-              <div className="preset-list">
-                {filteredPresets.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={
-                      presetId === item.id
-                        ? "preset-card selected"
-                        : "preset-card"
-                    }
-                    onClick={() => setPresetId(item.id)}
-                  >
-                    <strong>{item.name}</strong>
-                    <small>
-                      Camera: {item.cameraMovement || item.motion}
-                      {" · "}
-                      Transition: {item.transition}
-                    </small>
-                    <small>
-                      Look: {item.look}
-                      {" · "}
-                      Text: {item.textAnimation || item.textEntrance}
-                      {" · "}
-                      VFX: {item.vfx}
-                    </small>
-                    <small>
-                      Photo: {item.photoMovement || "standard"}
-                      {" · "}
-                      Glitch: {item.glitch || "none"}
-                    </small>
-                  </button>
-                ))}
-
-                {!filteredPresets.length && (
-                  <p className="muted">No presets found.</p>
-                )}
-              </div>
-
-              {preset && (
-                <div className="selected-style">
-                  <strong>Selected Video Preset</strong>
-                  <br />
-                  Camera: {preset.cameraMovement || preset.motion}
-                  <br />
-                  Transition: {preset.transition}
-                  <br />
-                  Speed Ramp: {preset.speedRamp || "constant"}
-                  <br />
-                  Glitch: {preset.glitch || "none"}
-                  <br />
-                  Photo Movement: {preset.photoMovement || "standard"}
-                  <br />
-                  Photo Crop: {preset.photoCrop || "standard"}
-                  <br />
-                  Photo Fix: {preset.photoFix || "standard"}
-                  <br />
-                  Color: {preset.look}
-                  <br />
-                  Typography: {preset.typography}
-                  <br />
-                  Text Animation: {preset.textAnimation || preset.textEntrance}
-                  <br />
-                  Text Effect: {preset.textEffect || "standard"}
-                  <br />
-                  VFX: {preset.vfx}
-                  <br />
-                  Sound Cue: {preset.soundCue}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === "Text" && (
-            <div className="tool-section text-controls">
-              <h3>Typography & Titles</h3>
-
-              <label>
-                Main Title
-                <input
-                  value={title}
-                  maxLength={50}
-                  onChange={(event) =>
-                    remember(event.target.value, subtitle)
-                  }
-                />
-              </label>
-
-              <label>
-                Subtitle
-                <input
-                  value={subtitle}
-                  maxLength={80}
-                  onChange={(event) =>
-                    remember(title, event.target.value)
-                  }
-                />
-              </label>
-
-              <p className="muted">
-                Text animation comes from the selected preset.
-                Advanced font positioning and keyframes are not
-                connected yet.
-              </p>
-
-              <div className="asset-card">
-                <strong>Current Text Animation</strong>
-                <span>
-                  {preset.textAnimation || preset.textEntrance}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "Audio" && (
-            <div className="tool-section">
-              <h3>🎵 Audio Studio</h3>
-
-              <label className="upload-button">
-                ＋ Import Audio
-                <input
-                  type="file"
-                  accept="audio/*"
-                  onChange={handleAudio}
-                  hidden
-                />
-              </label>
-
-              <div className="asset-card">
-                <strong>Audio File</strong>
-                <span>{audioName || "No audio selected"}</span>
-              </div>
-
-              {audioUrl && (
-                <div className="asset-card">
-                  <strong>🎵 Audio Crop Studio</strong>
-
-                  <p className="muted">
-                    Song ka Start aur End select karke sirf wahi part video mein lagao.
-                  </p>
-
-                  <audio
-                    ref={audioRef}
-                    src={audioUrl}
-                    controls
-                    preload="metadata"
-                    onLoadedMetadata={handleAudioMetadata}
-                    onTimeUpdate={handleAudioTimeUpdate}
-                    onEnded={() => setAudioCropPlaying(false)}
-                    style={{
-                      width: "100%",
-                      marginTop: 12
-                    }}
-                  />
-
-                  <p className="muted">
-                    Total Duration: {formatAudioTime(audioDuration)}
-                  </p>
-
-                  <label className="library-label">
-                    Crop Start · {formatAudioTime(audioCropStart)}
-                    <input
-                      className="range-control"
-                      type="range"
-                      min="0"
-                      max={audioDuration || 0}
-                      step="0.1"
-                      value={Math.min(audioCropStart, audioDuration || 0)}
-                      disabled={!audioDuration}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-                        setAudioCropStart(
-                          Math.min(value, Math.max(0, audioCropEnd - 0.1))
-                        );
-                        setAudioCropPlaying(false);
-                        if (audioRef.current) audioRef.current.pause();
-                      }}
-                    />
-                  </label>
-
-                  <label className="library-label">
-                    Crop End · {formatAudioTime(audioCropEnd)}
-                    <input
-                      className="range-control"
-                      type="range"
-                      min="0"
-                      max={audioDuration || 0}
-                      step="0.1"
-                      value={Math.min(audioCropEnd, audioDuration || 0)}
-                      disabled={!audioDuration}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-                        setAudioCropEnd(
-                          Math.max(value, audioCropStart + 0.1)
-                        );
-                        setAudioCropPlaying(false);
-                        if (audioRef.current) audioRef.current.pause();
-                      }}
-                    />
-                  </label>
-
-                  <div className="asset-card">
-                    <strong>Selected Song Part</strong>
-                    <p>
-                      {formatAudioTime(audioCropStart)} – {formatAudioTime(audioCropEnd)}
-                    </p>
-                    <p>
-                      Clip Length: {formatAudioTime(
-                        Math.max(0, audioCropEnd - audioCropStart)
-                      )}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="upload-button"
-                    onClick={
-                      audioCropPlaying
-                        ? stopAudioCropPreview
-                        : previewAudioCrop
-                    }
-                    disabled={!audioDuration || audioCropEnd <= audioCropStart}
-                    style={{ width: "100%", padding: 13 }}
-                  >
-                    {audioCropPlaying
-                      ? "⏹ Stop Crop Preview"
-                      : "▶ Play Selected Song Crop"}
-                  </button>
-                </div>
-              )}
-
-              {audioFile && (
-                <div className="asset-card">
-                  <strong>AI Music Analysis</strong>
-
-                  <button
-                    type="button"
-                    className="tool-button"
-                    onClick={handleAnalyzeSong}
-                    disabled={analysisState === "analyzing"}
-                  >
-                    {analysisState === "analyzing"
-                      ? "Analyzing Song..."
-                      : "Analyze Song"}
-                  </button>
-                  <button
-                    type="button"
-                    className="tool-button"
-                    onClick={handleResetSongAnalysis}
-                    disabled={
-                      analysisState === "idle" ||
-                      analysisState === "analyzing"
-                    }
-                    style={{ width: "100%", marginTop: 8 }}
-                  >
-                    ↺ Reset Analysis
-                  </button>
-                  {analysisState === "done" && songAnalysis && (
-                    <div>
-                      <p>
-                        Estimated BPM: {songAnalysis.bpm || "Not detected"}
-                      </p>
-                      <p>
-                        Detected Beats: {songAnalysis.beatCount}
-                      </p>
-                      <p>
-                        Song Duration:{" "}
-                        {Number(songAnalysis.duration || 0).toFixed(1)} seconds
-                      </p>
-                      <p>Analysis: Complete</p>
-                    </div>
-                  )}
-
-                  {analysisState === "error" && (
-                    <p className="muted">{analysisError}</p>
-                  )}
-                </div>
-              )}
-
-              <label className="library-label">
-                Volume · {volume}%
-                <input
-                  className="range-control"
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={volume}
-                  onChange={(event) =>
-                    setVolume(Number(event.target.value))
-                  }
-                />
-              </label>
-
-              <p className="muted">
-                Analyze your uploaded song to detect beat timings.
-              </p>
-
-              <div className="asset-card">
-                <LyricsEditor
-                  audioFile={audioFile}
-                  audioCropStart={audioCropStart}
-                  audioCropEnd={audioCropEnd}
-                  lyrics={lyrics}
-                  onLyricsChange={setLyrics}
-                  onLyricsSettingsChange={handleLyricsSettings}
-                />
-              </div>
-
-              <div className="asset-card">
-                <strong>Lyrics Preview Connection</strong>
-                <p>
-                  Animated Lyrics:{" "}
-                  {lyricsEnabled ? "Enabled" : "Disabled"}
-                </p>
-                <p>
-                  Lyrics Offset: {lyricsOffset.toFixed(2)} seconds
-                </p>
-                <p>Words: {lyrics.length}</p>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "Adjust" && (
-            <div className="tool-section">
-              <h3>Clip & Canvas Adjustments</h3>
-
-              <label className="library-label">
-                Canvas Ratio
-                <select
-                  className="library-select"
-                  value={aspect}
-                  onChange={(event) => setAspect(event.target.value)}
-                >
-                  <option>9:16</option>
-                  <option>16:9</option>
-                  <option>1:1</option>
-                  <option>4:5</option>
-                </select>
-              </label>
-
-              <label className="library-label">
-                Clip In · {startTrim}%
-                <input
-                  className="range-control"
-                  type="range"
-                  min="0"
-                  max="95"
-                  value={startTrim}
-                  onChange={(event) =>
-                    setStartTrim(
-                      Math.min(Number(event.target.value), endTrim - 5)
-                    )
-                  }
-                />
-              </label>
-
-              <label className="library-label">
-                Clip Out · {endTrim}%
-                <input
-                  className="range-control"
-                  type="range"
-                  min="5"
-                  max="100"
-                  value={endTrim}
-                  onChange={(event) =>
-                    setEndTrim(
-                      Math.max(Number(event.target.value), startTrim + 5)
-                    )
-                  }
-                />
-              </label>
-
-              <div className="asset-card">
-                <strong>Trim Selection</strong>
-                <span>{startTrim}% – {endTrim}%</span>
-              </div>
-
-              <p className="muted">
-                These percentage controls are interface settings.
-                Source-video trimming is handled separately by Video Engine.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="video-engine-panel">
-        <VideoEngine
-          onVideoChange={(asset) => setVideoAsset(asset)}
+  return (
+    <div className="remotion-preview">
+      <PreviewErrorBoundary resetKey={resetKey}>
+        <Player
+          key={resetKey}
+          component={MultiAssetFilm}
+          errorFallback={PreviewErrorFallback}
+          inputProps={{
+            photos: photoList,
+            videos: videoList,
+            title,
+            subtitle,
+            presetId,
+            audioUrl,
+            volume,
+            audioCropStart,
+            audioCropEnd,
+            beatData,
+            lyrics,
+            lyricsEnabled,
+            lyricsOffset
+          }}
+          durationInFrames={safeDuration}
+          compositionWidth={previewWidth}
+          compositionHeight={previewHeight}
+          fps={FPS}
+          controls
+          loop
+          clickToPlay
+          doubleClickToFullscreen
+          initiallyMuted={false}
+          style={{
+            width: "100%",
+            aspectRatio: `${canvas.width} / ${canvas.height}`,
+            borderRadius: 14,
+            overflow: "hidden"
+          }}
         />
-      </section>
-
-      <ExportStudio
-        photos={photos}
-        videoAsset={videoAsset}
-        title={title}
-        subtitle={subtitle}
-        presetId={preset.id}
-        aspect={aspect}
-        audioUrl={audioUrl}
-        volume={volume / 100}
-        beatData={songAnalysis}
-        lyrics={lyrics}
-        lyricsEnabled={lyricsEnabled}
-        lyricsOffset={lyricsOffset}
-        audioCropStart={audioCropStart}
-        audioCropEnd={audioCropEnd}
-      />
-
-      <footer className="studio-footer">
-        PROPERTY STUDIO AI · Creative workspace
-      </footer>
-    </main>
+      </PreviewErrorBoundary>
+    </div>
   );
 }
