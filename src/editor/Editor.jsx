@@ -912,7 +912,18 @@ export function Editor() {
                       ? "Analyzing Song..."
                       : "Analyze Song"}
                   </button>
-
+                  <button
+                    type="button"
+                    className="tool-button"
+                    onClick={handleResetSongAnalysis}
+                    disabled={
+                      analysisState === "idle" ||
+                      analysisState === "analyzing"
+                    }
+                    style={{ width: "100%", marginTop: 8 }}
+                  >
+                    ↺ Reset Analysis
+                  </button>
                   {analysisState === "done" && songAnalysis && (
                     <div>
                       <p>
