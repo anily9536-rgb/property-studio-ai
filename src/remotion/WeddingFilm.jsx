@@ -748,14 +748,24 @@ export function WeddingFilm({
   const usePhotoAnimation =
     photoEffect !== "none" && Boolean(photoEffect);
 
+  // Additional visual channels exposed by the 190-style animation engine.
+  // Defaults keep older presets fully compatible.
+  const animationGlow = clamp(Number(photoAnimation.glow || 0));
+  const animationFlash = clamp(Number(photoAnimation.flash || 0));
+  const animationVignette = clamp(Number(photoAnimation.vignette || 0));
+  const animationColorShift = Number(photoAnimation.colorShift || 0);
+  const animationLightSweep = clamp(Number(photoAnimation.lightSweep || 0));
+  const animationLetterbox = clamp(Number(photoAnimation.letterbox || 0));
+  const animationMotionBlur = clamp(Number(photoAnimation.motionBlur || 0), 0, 1);
+
   const photoAnimationStyle = usePhotoAnimation
     ? {
         transform: getPhotoAnimationTransform(photoAnimation),
         opacity: photoAnimation.opacity,
-        filter: `blur(${photoAnimation.blur}px)`,
+        filter: `blur(${Math.max(0, Number(photoAnimation.blur || 0)) + animationMotionBlur * 8}px)`,
         transformStyle: "preserve-3d",
         perspective: `${photoAnimation.perspective}px`,
-        boxShadow: `0 25px 60px rgba(0,0,0,${photoAnimation.shadow * 0.55})`
+        boxShadow: `0 25px 60px rgba(0,0,0,${Number(photoAnimation.shadow || 0) * 0.55})`
       }
     : {
         transform:
@@ -1027,6 +1037,72 @@ export function WeddingFilm({
           pointerEvents: "none"
         }}
       />
+
+      {/* Additive visual channels from the expanded photo animation engine. */}
+      {animationGlow > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            boxShadow: `inset 0 0 ${24 + animationGlow * 90}px rgba(255,255,255,${animationGlow * 0.42})`,
+            background: `radial-gradient(ellipse at 50% 50%, rgba(255,255,255,${animationGlow * 0.12}), transparent 72%)`,
+            mixBlendMode: "screen"
+          }}
+        />
+      )}
+
+      {animationLightSweep > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: "linear-gradient(110deg, transparent 34%, rgba(255,255,255,.72) 49%, transparent 64%)",
+            transform: `translateX(${interpolate(animationLightSweep, [0, 1], [-115, 115])}%)`,
+            mixBlendMode: "screen",
+            opacity: 0.8
+          }}
+        />
+      )}
+
+      {animationColorShift !== 0 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: `linear-gradient(${animationColorShift}deg, rgba(255,70,120,.12), transparent 48%, rgba(40,190,255,.12))`,
+            mixBlendMode: "color",
+            opacity: Math.min(0.65, Math.abs(animationColorShift) / 180)
+          }}
+        />
+      )}
+
+      {animationVignette > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: `radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,${animationVignette * 0.78}) 100%)`
+          }}
+        />
+      )}
+
+      {animationLetterbox > 0.005 && (
+        <>
+          <AbsoluteFill
+            style={{
+              pointerEvents: "none",
+              background: `linear-gradient(to bottom, #000 ${animationLetterbox * 12}%, transparent ${animationLetterbox * 12.2}%, transparent ${100 - animationLetterbox * 12.2}%, #000 ${100 - animationLetterbox * 12}%)`
+            }}
+          />
+        </>
+      )}
+
+      {animationFlash > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: "#fff",
+            opacity: animationFlash,
+            mixBlendMode: "screen"
+          }}
+        />
+      )}
 
       {beatFlashOpacity > 0.005 && (
         <AbsoluteFill
