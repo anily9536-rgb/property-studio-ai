@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   AbsoluteFill,
@@ -21,13 +20,25 @@ import {
   getEngineVfxStyle
 } from "./engine/effectsEngine.js";
 
+import {
+  getPhotoAnimationState,
+  getPhotoAnimationTransform
+} from "./engine/photoAnimationEngine.js";
+
 const FPS_DEFAULT = 30;
 
-const PARTICLES = Array.from({ length: 48 }, (_, i) => ({
-  left: `${(i * 37) % 100}%`,
-  top: `${(i * 61) % 100}%`,
+const clamp = (v, min = 0, max = 1) =>
+  Math.max(min, Math.min(max, Number(v) || 0));
+
+const mix = (a, b, t) => a + (b - a) * t;
+
+const PARTICLES = Array.from({ length: 110 }, (_, i) => ({
+  x: ((i * 37) % 100),
+  y: ((i * 61) % 100),
   delay: i * 7,
-  size: 2 + (i % 5) * 2
+  size: 2 + (i % 5) * 2,
+  angle: i * 137.5,
+  distance: 80 + (i % 9) * 35
 }));
 
 const LYRIC_FONTS = [
@@ -153,11 +164,7 @@ function getBeatMotion(beatData, seconds, bpm) {
   const pulse =
     nearestDistance < beatDuration * 0.28 ? Math.max(0, decay) : 0;
 
-  const energy = Math.max(
-    0,
-    Math.min(1, Number(beatData.energy || 0.12) * 4)
-  );
-
+  const energy = clamp(Number(beatData.energy || 0.12) * 4);
   const intensity =
     safeBpm >= 125 ? 1 : safeBpm <= 85 ? 0.55 : 0.78;
 
@@ -173,7 +180,7 @@ function getBeatMotion(beatData, seconds, bpm) {
       nearestBeat === null
         ? 0
         : (seconds - nearestBeat) / beatDuration,
-    intensity: Math.max(0.4, Math.min(1, intensity + energy * 0.15))
+    intensity: clamp(intensity + energy * 0.15, 0.4, 1)
   };
 }
 
@@ -195,8 +202,6 @@ function getActiveLyric(lyrics, seconds, offset) {
   }) || null;
 }
 
-
-
 function LyricOverlay({
   lyric,
   presetId,
@@ -214,18 +219,8 @@ function LyricOverlay({
   const font = LYRIC_FONTS[hash % LYRIC_FONTS.length];
 
   const animationList = [
-    "zoom",
-    "pop",
-    "bounce",
-    "rise",
-    "flicker",
-    "glitch",
-    "blur",
-    "flip",
-    "tracking",
-    "wave",
-    "soft",
-    "speed-ramp"
+    "zoom", "pop", "bounce", "rise", "flicker", "glitch",
+    "blur", "flip", "tracking", "wave", "soft", "speed-ramp"
   ];
 
   const animation =
@@ -264,77 +259,51 @@ function LyricOverlay({
     case "zoom":
       scale = interpolate(progress, [0, 1], [0.15, 1]);
       break;
-
     case "pop":
       scale = interpolate(progress, [0, 0.65, 1], [0.25, 1.22, 1]);
       break;
-
     case "bounce":
-      translateY = interpolate(
-        progress,
-        [0, 0.55, 0.8, 1],
-        [65, -18, 7, 0]
-      );
+      translateY = interpolate(progress, [0, 0.55, 0.8, 1], [65, -18, 7, 0]);
       break;
-
     case "rise":
       translateY = interpolate(progress, [0, 1], [75, 0]);
       break;
-
     case "flicker":
-      opacity =
-        progress *
-        (localFrame < 12
-          ? (localFrame % 3 === 0 ? 0.35 : 1)
-          : 1);
+      opacity = progress * (localFrame < 12
+        ? (localFrame % 3 === 0 ? 0.35 : 1)
+        : 1);
       break;
-
     case "glitch":
-      translateX =
-        localFrame < 12
-          ? Math.sin(localFrame * 8) * (12 - localFrame)
-          : 0;
-      rotateZ =
-        localFrame < 8
-          ? Math.sin(localFrame * 5) * 3
-          : 0;
+      translateX = localFrame < 12
+        ? Math.sin(localFrame * 8) * (12 - localFrame)
+        : 0;
+      rotateZ = localFrame < 8
+        ? Math.sin(localFrame * 5) * 3
+        : 0;
       break;
-
     case "blur":
       blur = interpolate(progress, [0, 1], [24, 0]);
       scale = interpolate(progress, [0, 1], [1.2, 1]);
       break;
-
     case "flip":
       rotateX = interpolate(progress, [0, 1], [90, 0]);
       break;
-
     case "tracking":
       letterSpacing = interpolate(progress, [0, 1], [24, 1]);
       scale = interpolate(progress, [0, 1], [0.9, 1]);
       break;
-
     case "wave":
       translateY = Math.sin(localFrame / 2) * 8 * progress;
       break;
-
     case "speed-ramp":
-      scale = interpolate(
-        progress,
-        [0, 0.25, 0.55, 1],
-        [0.3, 1.3, 0.94, 1]
-      );
+      scale = interpolate(progress, [0, 0.25, 0.55, 1], [0.3, 1.3, 0.94, 1]);
       break;
-
-    case "soft":
     default:
       blur = interpolate(progress, [0, 1], [10, 0]);
       scale = interpolate(progress, [0, 1], [0.94, 1]);
-      break;
   }
 
   const pulseScale = 1 + Math.max(0, beatPulse || 0) * 0.055;
-
   const lyricText = lyric.word || lyric.text || "";
 
   return (
@@ -348,7 +317,6 @@ function LyricOverlay({
         perspective: 1000
       }}
     >
-      {/* Blue upward light beams */}
       <div
         style={{
           position: "absolute",
@@ -356,24 +324,13 @@ function LyricOverlay({
           bottom: "0%",
           width: "90%",
           height: "75%",
-          background: `
-            repeating-conic-gradient(
-              from 0deg at 50% 100%,
-              transparent 0deg,
-              transparent 8deg,
-              rgba(40,150,255,0.16) 9deg,
-              transparent 11deg,
-              transparent 22deg
-            )
-          `,
+          background: "repeating-conic-gradient(from 0deg at 50% 100%, transparent 0deg, transparent 8deg, rgba(40,150,255,0.16) 9deg, transparent 11deg, transparent 22deg)",
           opacity: 0.65 * opacity,
           filter: "blur(18px)",
-          mixBlendMode: "screen",
-          pointerEvents: "none"
+          mixBlendMode: "screen"
         }}
       />
 
-      {/* Blue luminous floor reflection */}
       <div
         style={{
           position: "absolute",
@@ -381,42 +338,24 @@ function LyricOverlay({
           bottom: "0%",
           width: "110%",
           height: "55%",
-          background: `
-            radial-gradient(
-              ellipse at 50% 100%,
-              rgba(80,190,255,0.95) 0%,
-              ${accent || color} 24%,
-              transparent 72%
-            ),
-            radial-gradient(
-              ellipse at 50% 85%,
-              ${accent || color} 0%,
-              transparent 68%
-            )
-          `,
+          background: `radial-gradient(ellipse at 50% 100%, rgba(80,190,255,.95) 0%, ${accent || color} 24%, transparent 72%)`,
           opacity: 0.58 * opacity,
           filter: "blur(48px)",
-          mixBlendMode: "screen",
-          pointerEvents: "none"
+          mixBlendMode: "screen"
         }}
       />
 
-      {/* 3D raised icy blue lyrics */}
       <div
         style={{
           position: "relative",
           zIndex: 2,
           maxWidth: "98%",
           padding: "12px 14px",
-          borderRadius: 18,
-          background: "transparent",
           opacity,
           transform:
             `translate(${translateX}px, ${translateY}px) ` +
             `scale(${scale * pulseScale}) ` +
-            `rotateX(${rotateX}deg) ` +
-            `rotateY(${rotateY}deg) ` +
-            `rotateZ(${rotateZ}deg)`,
+            `rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg)`,
           filter: `blur(${blur}px)`,
           color: "#eafaff",
           fontFamily: font,
@@ -425,39 +364,103 @@ function LyricOverlay({
           letterSpacing,
           lineHeight: 1.02,
           textAlign: "center",
-          backgroundImage: `
-            linear-gradient(
-              180deg,
-              #ffffff 0%,
-              #e8faff 22%,
-              #9eeaff 48%,
-              #42baff 72%,
-              #dffaff 100%
-            )
-          `,
+          backgroundImage: "linear-gradient(180deg,#fff 0%,#e8faff 22%,#9eeaff 48%,#42baff 72%,#dffaff 100%)",
           backgroundClip: "text",
           WebkitBackgroundClip: "text",
           WebkitTextFillColor: "transparent",
-          textShadow: `
-            0 1px 0 #d9f7ff,
-            0 2px 0 #9edfff,
-            0 3px 0 #64b9ee,
-            0 4px 0 #348ed0,
-            0 5px 0 #1765a5,
-            0 6px 0 #0c477e,
-            0 7px 12px rgba(0,18,48,0.9),
-            0 0 10px #ffffff,
-            0 0 22px #8be5ff,
-            0 0 42px #35aaff,
-            0 0 70px #168cff
-          `,
+          textShadow: "0 1px 0 #d9f7ff,0 2px 0 #9edfff,0 3px 0 #64b9ee,0 4px 0 #348ed0,0 5px 0 #1765a5,0 6px 0 #0c477e,0 7px 12px rgba(0,18,48,.9),0 0 10px #fff,0 0 22px #8be5ff,0 0 42px #35aaff,0 0 70px #168cff",
           transformStyle: "preserve-3d",
           overflowWrap: "anywhere",
-          WebkitTextStroke: "1px rgba(225,250,255,0.45)"
+          WebkitTextStroke: "1px rgba(225,250,255,.45)"
         }}
       >
         {lyricText}
       </div>
+    </AbsoluteFill>
+  );
+}
+
+function ParticlePhotoEffect({
+  photo,
+  frame,
+  opacity,
+  progress,
+  accent
+}) {
+  if (!photo || opacity <= 0.01) return null;
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+      {PARTICLES.map((p, i) => {
+        const angle = (p.angle * Math.PI) / 180;
+        const distance = p.distance * (1 - progress);
+        const x = Math.cos(angle) * distance;
+        const y = Math.sin(angle) * distance;
+        const pulse = Math.sin((frame + p.delay) / 5);
+        const size = p.size + Math.max(0, pulse) * 2;
+
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: `${p.x}%`,
+              top: `${p.y}%`,
+              width: size,
+              height: size,
+              backgroundImage: `url(${photo})`,
+              backgroundSize: "100vw 100vh",
+              backgroundPosition: `${p.x}% ${p.y}%`,
+              backgroundColor: accent || "#ffffff",
+              boxShadow: `0 0 10px ${accent || "#ffffff"}`,
+              opacity: clamp(opacity),
+              transform: `translate(${x}px,${y}px) rotate(${frame + i * 12}deg)`,
+              borderRadius: i % 3 === 0 ? "50%" : 1
+            }}
+          />
+        );
+      })}
+    </AbsoluteFill>
+  );
+}
+
+function SplitPhotoEffect({ photo, state, filter, crop }) {
+  if (!photo) return null;
+
+  const gap = state.splitGap || 0;
+  const separation = state.splitProgress || 0;
+
+  const panels = [
+    { clip: "inset(0 66.66% 0 0)", x: -gap, y: -gap * 0.12, r: -separation * 8 },
+    { clip: "inset(0 33.33% 0 33.33%)", x: 0, y: gap, r: separation * 4 },
+    { clip: "inset(0 0 0 66.66%)", x: gap, y: -gap * 0.12, r: separation * 8 }
+  ];
+
+  return (
+    <AbsoluteFill style={{ perspective: 1100 }}>
+      {panels.map((panel, i) => (
+        <AbsoluteFill
+          key={i}
+          style={{
+            clipPath: panel.clip,
+            transform: `translate3d(${panel.x}px,${panel.y}px,0) rotateY(${panel.r}deg)`,
+            transformStyle: "preserve-3d",
+            filter,
+            overflow: "hidden"
+          }}
+        >
+          <Img
+            src={photo}
+            alt="Photo panel"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: crop
+            }}
+          />
+        </AbsoluteFill>
+      ))}
     </AbsoluteFill>
   );
 }
@@ -472,6 +475,7 @@ export function WeddingFilm({
   presetId,
   beatData = null,
   sequenceStartSeconds = 0,
+  sequenceIndex = 0,
   lyrics = [],
   lyricsEnabled = true,
   lyricsOffset = 0
@@ -659,10 +663,7 @@ export function WeddingFilm({
   }
 
   const engineSpeed = getEngineSpeedRate(effectsProfile, frame, 1);
-  const engineProgress = Math.min(
-    1,
-    Math.max(0, motionProgress * engineSpeed)
-  );
+  const engineProgress = clamp(motionProgress * engineSpeed);
 
   const engineMotion = getEngineMotion(
     effectsProfile,
@@ -695,6 +696,35 @@ export function WeddingFilm({
 
   const imageFilter =
     `${lookFilter} ${fixFilter} ${engineColorFilter} brightness(${beatBrightness})`;
+
+  // NEW PHOTO ANIMATION ENGINE
+  const photoEffect = preset.animationEffect || "none";
+
+  const photoAnimation = getPhotoAnimationState({
+    effect: photoEffect,
+    frame,
+    durationInFrames,
+    fps,
+    beatPulse: hasBeatSync ? beat.pulse : 0,
+    sequenceIndex
+  });
+
+  const usePhotoAnimation =
+    photoEffect !== "none" && Boolean(photoEffect);
+
+  const photoAnimationStyle = usePhotoAnimation
+    ? {
+        transform: getPhotoAnimationTransform(photoAnimation),
+        opacity: photoAnimation.opacity,
+        filter: `blur(${photoAnimation.blur}px)`,
+        transformStyle: "preserve-3d",
+        perspective: `${photoAnimation.perspective}px`,
+        boxShadow: `0 25px 60px rgba(0,0,0,${photoAnimation.shadow * 0.55})`
+      }
+    : {
+        transform:
+          `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`
+      };
 
   const titleProgress = interpolate(
     frame,
@@ -832,6 +862,21 @@ export function WeddingFilm({
     Math.min(2, Number(preset.speedMultiplier || 1))
   );
 
+  const isParticleEffect = photoEffect === "particle-assemble";
+  const isSplitEffect = photoEffect === "three-part-reassemble";
+
+  const splitState = photoAnimation;
+
+  const particleVisible = isParticleEffect
+    ? photoAnimation.particleOpacity
+    : 0;
+
+  const photoOpacity = isParticleEffect
+    ? 0
+    : photoAnimation.opacity;
+
+  const crop = getCropPosition(preset.photoCrop);
+
   return (
     <AbsoluteFill
       style={{
@@ -843,39 +888,52 @@ export function WeddingFilm({
       {(hasVideo || photo) ? (
         <AbsoluteFill
           style={{
-            transform:
-              `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
+            overflow: "hidden",
+            ...photoAnimationStyle,
             ...transitionStyle
           }}
         >
-          {hasVideo ? (
-            <Video
-              src={videoUrl}
-              trimBefore={videoStartFrame}
-              durationInFrames={videoDurationInFrames}
-              playbackRate={videoPlaybackRate}
-              muted
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: getCropPosition(preset.photoCrop),
-                filter: imageFilter
-              }}
+          {isSplitEffect && !hasVideo && photo ? (
+            <SplitPhotoEffect
+              photo={photo}
+              state={splitState}
+              filter={imageFilter}
+              crop={crop}
             />
           ) : (
-            <Img
-              src={photo}
-              alt="Preview"
-              style={{
-                display: "block",
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: getCropPosition(preset.photoCrop),
-                filter: imageFilter
-              }}
-            />
+            <>
+              {hasVideo ? (
+                <Video
+                  src={videoUrl}
+                  trimBefore={videoStartFrame}
+                  durationInFrames={videoDurationInFrames}
+                  playbackRate={videoPlaybackRate}
+                  muted
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    objectPosition: crop,
+                    filter: imageFilter,
+                    opacity: photoOpacity
+                  }}
+                />
+              ) : (
+                <Img
+                  src={photo}
+                  alt="Preview"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    objectPosition: crop,
+                    filter: imageFilter,
+                    opacity: photoOpacity
+                  }}
+                />
+              )}
+            </>
           )}
         </AbsoluteFill>
       ) : (
@@ -883,6 +941,16 @@ export function WeddingFilm({
           style={{
             background: "linear-gradient(135deg,#30203f,#10172c)"
           }}
+        />
+      )}
+
+      {isParticleEffect && (
+        <ParticlePhotoEffect
+          photo={photo}
+          frame={frame}
+          opacity={particleVisible}
+          progress={photoAnimation.particleProgress}
+          accent={preset.accent}
         />
       )}
 
@@ -898,6 +966,20 @@ export function WeddingFilm({
           background:
             `linear-gradient(135deg,${preset.accent || "#ffffff"}22,transparent 60%)`,
           pointerEvents: "none"
+        }}
+      />
+
+      {/* Cinematic volumetric lighting */}
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          mixBlendMode: "screen",
+          opacity: 0.22 + beat.pulse * 0.3,
+          background: `
+            radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.22), transparent 55%),
+            linear-gradient(115deg, transparent 35%, rgba(120,190,255,.10) 48%, transparent 60%)
+          `,
+          filter: "blur(18px)"
         }}
       />
 
@@ -920,7 +1002,7 @@ export function WeddingFilm({
 
       {showParticles && (
         <AbsoluteFill>
-          {PARTICLES.map((particle, index) => {
+          {PARTICLES.slice(0, 48).map((particle, index) => {
             const wave = Math.max(
               0,
               Math.sin((frame + particle.delay) / 12)
@@ -940,8 +1022,8 @@ export function WeddingFilm({
                 key={index}
                 style={{
                   position: "absolute",
-                  left: particle.left,
-                  top: particle.top,
+                  left: `${particle.x}%`,
+                  top: `${particle.y}%`,
                   width: isBokeh ? particle.size * 4 : particle.size,
                   height: isBokeh ? particle.size * 4 : particle.size,
                   borderRadius: isConfetti ? 2 : "50%",
@@ -1019,6 +1101,7 @@ export function WeddingFilm({
         />
       )}
 
+      {/* Main title */}
       <AbsoluteFill
         style={{
           justifyContent: "flex-end",
