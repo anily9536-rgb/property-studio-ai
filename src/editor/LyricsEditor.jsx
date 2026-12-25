@@ -7,13 +7,17 @@ function parseRows(text) {
     .map((line) => {
       const parts = line.split("|").map((part) => part.trim());
 
-      if (parts.length < 3) return null;
+      // Start aur End hone par frame preserve rahega.
+      if (parts.length < 2) return null;
 
       const start = Number(parts[0]);
       const end = Number(parts[1]);
-      const word = parts.slice(2).join(" | ").trim();
 
-      // Empty word is allowed. Its timeline frame must remain.
+      const word =
+        parts.length >= 3
+          ? parts.slice(2).join(" | ").trim()
+          : "";
+
       if (
         !Number.isFinite(start) ||
         !Number.isFinite(end) ||
@@ -34,6 +38,14 @@ function formatTime(seconds) {
   const minutes = Math.floor(safe / 60);
   const secs = (safe % 60).toFixed(2).padStart(5, "0");
   return `${minutes}:${secs}`;
+}
+
+function serializeRows(rows) {
+  return rows
+    .map((item) =>
+      `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
+    )
+    .join("\n");
 }
 
 export function LyricsEditor({
@@ -60,18 +72,23 @@ export function LyricsEditor({
   }, [enabled, offset, onLyricsSettingsChange]);
 
   useEffect(() => {
-    setText(
-      (lyrics || [])
-        .map((item) =>
-          `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
-        )
-        .join("\n")
-    );
+    setText(serializeRows(lyrics || []));
   }, [lyrics]);
 
   function publish(nextText) {
     setText(nextText);
     onLyricsChange?.(parseRows(nextText));
+  }
+
+  function updateWord(index, field, value) {
+    const rows = [...parsed].map((item) => ({ ...item }));
+
+    if (!rows[index]) return;
+
+    rows[index][field] =
+      field === "word" ? value : Number(value);
+
+    publish(serializeRows(rows));
   }
 
   async function generateLyrics() {
@@ -125,6 +142,7 @@ export function LyricsEditor({
 
       if (!response.ok) {
         const detail = result.detail;
+
         throw new Error(
           typeof detail === "string"
             ? detail
@@ -132,7 +150,9 @@ export function LyricsEditor({
         );
       }
 
-      const rawWords = (Array.isArray(result.words) ? result.words : [])
+      const rawWords = (
+        Array.isArray(result.words) ? result.words : []
+      )
         .map((item) => ({
           type: item.type,
           word: String(item.text || "").replace(/\s+/g, " ").trim(),
@@ -162,11 +182,16 @@ export function LyricsEditor({
       });
 
       const maxTime = Math.max(...rawWords.map((item) => item.end));
+
       const end =
-        selectedEnd > start ? Math.min(selectedEnd, maxTime) : maxTime;
+        selectedEnd > start
+          ? Math.min(selectedEnd, maxTime)
+          : maxTime;
 
       if (end <= start) {
-        throw new Error("Audio Studio mein crop range sahi select karo.");
+        throw new Error(
+          "Audio Studio mein crop range sahi select karo."
+        );
       }
 
       const cropLength = end - start;
@@ -221,16 +246,13 @@ export function LyricsEditor({
         );
       }
 
-      const nextText = entries
-        .map((item) =>
-          `${item.start.toFixed(2)} | ${item.end.toFixed(2)} | ${item.word}`
-        )
-        .join("\n");
+      const nextText = serializeRows(entries);
 
       setText(nextText);
       onLyricsChange?.(entries);
 
       const confidence = Number(result.language_probability);
+
       const confidenceText = Number.isFinite(confidence)
         ? ` Language confidence: ${Math.round(confidence * 100)}%.`
         : "";
@@ -252,30 +274,13 @@ export function LyricsEditor({
     setStatus("Lyrics cleared.");
   }
 
-  function updateWord(index, field, value) {
-    const rows = parsed.map((item) => ({ ...item }));
-
-    if (!rows[index]) return;
-
-    rows[index][field] =
-      field === "word" ? value : Number(value);
-
-    const nextText = rows
-      .map((item) =>
-        `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
-      )
-      .join("\n");
-
-    publish(nextText);
-  }
-
   return (
     <div className="tool-section">
       <h3>🎤 Auto Song Lyrics Studio</h3>
 
       <p className="muted">
-        Hindi song transcription, word-by-word timing aur editable lyrics timeline.
-        Song crop Audio Studio se control hoga.
+        Hindi song transcription, word-by-word timing aur editable lyrics
+        timeline. Song crop Audio Studio se control hoga.
       </p>
 
       {!audioFile && (
@@ -296,7 +301,9 @@ export function LyricsEditor({
             max="30"
             step="0.05"
             value={offset}
-            onChange={(event) => setOffset(Number(event.target.value))}
+            onChange={(event) =>
+              setOffset(Number(event.target.value))
+            }
           />
         </label>
 
@@ -379,9 +386,7 @@ export function LyricsEditor({
                   textAlign: "center"
                 }}
               >
-                <strong>
-                  {item.word || "खाली टेक्स्ट"}
-                </strong>
+                <strong>{item.word || "खाली टेक्स्ट"}</strong>
                 <div>{formatTime(item.start)}</div>
               </div>
             ))}
@@ -393,8 +398,8 @@ export function LyricsEditor({
         <strong>Edit Every Word · Start | End | Word</strong>
 
         <p className="muted">
-          Text ko poora delete karne par bhi uska frame aur timing safe rahega.
-          Dobara isi field mein text likh sakte ho.
+          Sirf word delete karo. Start aur End ko mat mitana.
+          Word blank hone par bhi timeline frame safe rahega.
         </p>
 
         <textarea
@@ -403,14 +408,20 @@ export function LyricsEditor({
           onChange={(event) => publish(event.target.value)}
           spellCheck
           placeholder={"0.00 | 0.42 | नमस्ते\n0.43 | 0.85 | दुनिया"}
-          style={{ width: "100%", fontFamily: "monospace" }}
+          style={{
+            width: "100%",
+            fontFamily: "monospace"
+          }}
         />
 
         {parsed.map((item, index) => (
           <div
             key={`${index}-${item.start}`}
             className="asset-card"
-            style={{ display: "grid", gap: 7 }}
+            style={{
+              display: "grid",
+              gap: 7
+            }}
           >
             <strong>Word {index + 1}</strong>
 
@@ -455,8 +466,8 @@ export function LyricsEditor({
       </div>
 
       <p className="muted">
-        AI transcription noisy music ya unclear vocals mein galat ho sakti hai.
-        Final video se pehle words aur timing check kar lena.
+        AI transcription noisy music ya unclear vocals mein galat ho
+        sakti hai. Final video se pehle words aur timing check kar lena.
       </p>
     </div>
   );
