@@ -14,17 +14,20 @@ import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
 
-// Conveyor timing
+// Each photo occupies exactly 5 seconds.
 const PHOTO_ENTER_FRAMES = 30;
-const PHOTO_HOLD_FRAMES = 60;
+const PHOTO_HOLD_FRAMES = 120;
 const PHOTO_MOVE_FRAMES = 30;
 
 const PHOTO_STEP_FRAMES =
   PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES;
 
 const PHOTO_FULL_FRAMES =
-  PHOTO_ENTER_FRAMES +
-  PHOTO_HOLD_FRAMES +
+  FPS * 5;
+
+const FIRST_PHOTO_HOLD_FRAMES =
+  PHOTO_FULL_FRAMES -
+  PHOTO_ENTER_FRAMES -
   PHOTO_MOVE_FRAMES;
 
 const CANVAS_SIZES = {
@@ -40,7 +43,7 @@ const PREVIEW_SCALE = 0.5;
 
 export function getPhotoTimelineFrames(photoCount) {
   const count = Math.max(0, Number(photoCount) || 0);
-  return count === 0 ? 0 : count * PHOTO_STEP_FRAMES;
+  return count === 0 ? 0 : count * PHOTO_FULL_FRAMES;
 }
 
 export function getValidVideos(videoAsset, videos) {
@@ -145,6 +148,8 @@ class PreviewErrorBoundary extends Component {
 
   All photos are placed side by side in one horizontal strip.
   There is no gap between adjacent photos.
+
+  Each photo gets exactly 150 frames (5 seconds).
 */
 function PhotoConveyor({
   photos,
@@ -172,25 +177,51 @@ function PhotoConveyor({
         extrapolateRight: "clamp"
       }
     );
-  } else {
-    // After first entry, move the complete strip.
+  } else if (frame < PHOTO_FULL_FRAMES) {
+    // First photo: hold after entry, then move.
     const elapsed = frame - PHOTO_ENTER_FRAMES;
 
-    const completedMoves = Math.floor(
-      elapsed / PHOTO_STEP_FRAMES
-    );
+    translateX = 0;
+
+    if (elapsed > FIRST_PHOTO_HOLD_FRAMES) {
+      const moveProgress = interpolate(
+        elapsed,
+        [
+          FIRST_PHOTO_HOLD_FRAMES,
+          FIRST_PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES
+        ],
+        [0, 1],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp"
+        }
+      );
+
+      translateX -= moveProgress * width;
+    }
+  } else {
+    // Every following photo gets its own 5-second slot.
+    const elapsedAfterFirst =
+      frame - PHOTO_FULL_FRAMES;
+
+    const completedMoves =
+      1 + Math.floor(
+        elapsedAfterFirst / PHOTO_FULL_FRAMES
+      );
 
     const stepFrame =
-      elapsed % PHOTO_STEP_FRAMES;
+      elapsedAfterFirst % PHOTO_FULL_FRAMES;
 
     translateX = -completedMoves * width;
 
-    // Hold each photo in the center for 2 seconds.
-    // Then move exactly one photo-width to the left.
+    // Hold the photo, then move exactly one photo-width.
     if (stepFrame > PHOTO_HOLD_FRAMES) {
       const moveProgress = interpolate(
         stepFrame,
-        [PHOTO_HOLD_FRAMES, PHOTO_STEP_FRAMES],
+        [
+          PHOTO_HOLD_FRAMES,
+          PHOTO_FULL_FRAMES
+        ],
         [0, 1],
         {
           extrapolateLeft: "clamp",
@@ -227,12 +258,6 @@ function PhotoConveyor({
         }}
       >
         {photos.map((item, index) => {
-          const isLast = index === photos.length - 1;
-
-          const duration = isLast
-            ? PHOTO_STEP_FRAMES
-            : PHOTO_FULL_FRAMES;
-
           return (
             <div
               key={item.id || `photo-${index}`}
@@ -250,8 +275,8 @@ function PhotoConveyor({
               }}
             >
               <Sequence
-                from={index * PHOTO_STEP_FRAMES}
-                durationInFrames={duration}
+                from={index * PHOTO_FULL_FRAMES}
+                durationInFrames={PHOTO_FULL_FRAMES}
               >
                 <WeddingFilm
                   photo={item.url}
@@ -260,7 +285,7 @@ function PhotoConveyor({
                   presetId={presetId}
                   beatData={beatData}
                   sequenceStartSeconds={
-                    (index * PHOTO_STEP_FRAMES) / FPS
+                    (index * PHOTO_FULL_FRAMES) / FPS
                   }
                   sequenceIndex={index}
                   lyrics={lyrics}
