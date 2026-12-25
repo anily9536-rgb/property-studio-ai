@@ -6,19 +6,22 @@ function parseRows(text) {
     .split(/\r?\n/)
     .map((line) => {
       const parts = line.split("|").map((part) => part.trim());
+
       if (parts.length < 3) return null;
 
       const start = Number(parts[0]);
       const end = Number(parts[1]);
       const word = parts.slice(2).join(" | ").trim();
 
+      // Empty word is allowed. Its timeline frame must remain.
       if (
         !Number.isFinite(start) ||
         !Number.isFinite(end) ||
         start < 0 ||
-        end <= start ||
-        !word
-      ) return null;
+        end <= start
+      ) {
+        return null;
+      }
 
       return { start, end, word };
     })
@@ -60,7 +63,7 @@ export function LyricsEditor({
     setText(
       (lyrics || [])
         .map((item) =>
-          `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word}`
+          `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
         )
         .join("\n")
     );
@@ -159,7 +162,8 @@ export function LyricsEditor({
       });
 
       const maxTime = Math.max(...rawWords.map((item) => item.end));
-      const end = selectedEnd > start ? Math.min(selectedEnd, maxTime) : maxTime;
+      const end =
+        selectedEnd > start ? Math.min(selectedEnd, maxTime) : maxTime;
 
       if (end <= start) {
         throw new Error("Audio Studio mein crop range sahi select karo.");
@@ -167,7 +171,6 @@ export function LyricsEditor({
 
       const cropLength = end - start;
 
-      // Some transcription responses may already be crop-relative.
       const cropRelative =
         start > 0.05 && maxTime <= cropLength + 1.5;
 
@@ -213,7 +216,9 @@ export function LyricsEditor({
       }
 
       if (!entries.length) {
-        throw new Error("Selected Audio Studio crop mein usable words nahi mile.");
+        throw new Error(
+          "Selected Audio Studio crop mein usable words nahi mile."
+        );
       }
 
       const nextText = entries
@@ -257,7 +262,7 @@ export function LyricsEditor({
 
     const nextText = rows
       .map((item) =>
-        `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word}`
+        `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
       )
       .join("\n");
 
@@ -349,7 +354,7 @@ export function LyricsEditor({
       <p className="muted">{status}</p>
 
       <div className="asset-card">
-        <strong>Word Timeline · {parsed.length} words</strong>
+        <strong>Word Timeline · {parsed.length} frames</strong>
 
         <div
           style={{
@@ -363,7 +368,7 @@ export function LyricsEditor({
             {parsed.map((item, index) => (
               <div
                 key={`${index}-${item.start}`}
-                title={`${formatTime(item.start)} - ${formatTime(item.end)} · ${item.word}`}
+                title={`${formatTime(item.start)} - ${formatTime(item.end)} · ${item.word || "Empty text frame"}`}
                 style={{
                   minWidth: 62,
                   padding: "7px 8px",
@@ -374,7 +379,9 @@ export function LyricsEditor({
                   textAlign: "center"
                 }}
               >
-                <strong>{item.word}</strong>
+                <strong>
+                  {item.word || "खाली टेक्स्ट"}
+                </strong>
                 <div>{formatTime(item.start)}</div>
               </div>
             ))}
@@ -386,7 +393,8 @@ export function LyricsEditor({
         <strong>Edit Every Word · Start | End | Word</strong>
 
         <p className="muted">
-          Kisi bhi word ki spelling aur timing yahan sudhar sakte ho.
+          Text ko poora delete karne par bhi uska frame aur timing safe rahega.
+          Dobara isi field mein text likh sakte ho.
         </p>
 
         <textarea
@@ -436,6 +444,7 @@ export function LyricsEditor({
               Correct word
               <input
                 value={item.word}
+                placeholder="Text yahan likho"
                 onChange={(event) =>
                   updateWord(index, "word", event.target.value)
                 }
