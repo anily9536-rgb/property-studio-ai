@@ -218,6 +218,7 @@ function getActiveLyric(lyrics, seconds, offset) {
   }) || null;
 }
 
+// UPDATED RMS REFERENCE STYLE LYRIC OVERLAY
 function LyricOverlay({
   lyric,
   presetId,
@@ -228,11 +229,11 @@ function LyricOverlay({
 }) {
   if (!lyric) return null;
 
+  const { width, height } = useVideoConfig();
+
   const hash = stableHash(
     `${presetId || "default"}-${lyric.start}-${lyric.word || lyric.text || ""}`
   );
-
-  const font = LYRIC_FONTS[hash % LYRIC_FONTS.length];
 
   const animationList = [
     "zoom", "pop", "bounce", "rise", "flicker", "glitch",
@@ -243,9 +244,6 @@ function LyricOverlay({
     lyric.animation && lyric.animation !== "auto"
       ? lyric.animation
       : animationList[hash % animationList.length];
-
-  const color =
-    LYRIC_COLORS[Math.floor(hash / 13) % LYRIC_COLORS.length];
 
   const startFrame = Math.max(0, Number(lyric.entryFrame || 0));
   const localFrame = Math.max(0, frame - startFrame);
@@ -319,30 +317,39 @@ function LyricOverlay({
       scale = interpolate(progress, [0, 1], [0.94, 1]);
   }
 
-  const pulseScale = 1 + Math.max(0, beatPulse || 0) * 0.055;
-  const lyricText = lyric.word || lyric.text || "";
+  const lyricText = String(lyric.word || lyric.text || "");
+  const pulse = Math.max(0, Number(beatPulse || 0));
+  const pulseScale = 1 + pulse * 0.055;
+
+  const maxFontSize = width * 0.32;
+  const estimatedTextWidth = Math.max(1, lyricText.length * 0.68);
+  const fittedFontSize = (width * 0.88) / estimatedTextWidth;
+  const fontSize = Math.max(36, Math.min(maxFontSize, fittedFontSize));
+  const glowOpacity = opacity * (0.9 + pulse * 0.1);
 
   return (
     <AbsoluteFill
       style={{
         justifyContent: "flex-end",
         alignItems: "center",
-        padding: 12,
-        paddingBottom: 105,
+        padding: 0,
+        paddingBottom: height * 0.18,
         pointerEvents: "none",
-        perspective: 1000
+        perspective: 1400,
+        overflow: "hidden"
       }}
     >
       <div
         style={{
           position: "absolute",
-          left: "5%",
-          bottom: "0%",
-          width: "90%",
-          height: "75%",
-          background: "repeating-conic-gradient(from 0deg at 50% 100%, transparent 0deg, transparent 8deg, rgba(40,150,255,0.16) 9deg, transparent 11deg, transparent 22deg)",
-          opacity: 0.65 * opacity,
-          filter: "blur(18px)",
+          left: "-12%",
+          bottom: "4%",
+          width: "124%",
+          height: "66%",
+          background:
+            "radial-gradient(ellipse at 50% 88%, rgba(0,155,255,.96) 0%, rgba(0,112,255,.68) 25%, rgba(0,65,220,.34) 49%, transparent 76%)",
+          filter: "blur(28px)",
+          opacity: glowOpacity,
           mixBlendMode: "screen"
         }}
       />
@@ -350,13 +357,29 @@ function LyricOverlay({
       <div
         style={{
           position: "absolute",
-          left: "-5%",
-          bottom: "0%",
-          width: "110%",
-          height: "55%",
-          background: `radial-gradient(ellipse at 50% 100%, rgba(80,190,255,.95) 0%, ${accent || color} 24%, transparent 72%)`,
-          opacity: 0.58 * opacity,
-          filter: "blur(48px)",
+          left: "8%",
+          bottom: "15%",
+          width: "84%",
+          height: "58%",
+          background:
+            "repeating-linear-gradient(90deg, transparent 0%, transparent 9%, rgba(28,139,255,.22) 10%, transparent 12%, transparent 20%)",
+          filter: "blur(15px)",
+          opacity: glowOpacity,
+          mixBlendMode: "screen"
+        }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          left: "8%",
+          bottom: "14%",
+          width: "84%",
+          height: "17%",
+          background:
+            "radial-gradient(ellipse, rgba(0,174,255,.98) 0%, rgba(0,105,255,.66) 40%, transparent 76%)",
+          filter: "blur(20px)",
+          opacity: glowOpacity,
           mixBlendMode: "screen"
         }}
       />
@@ -365,29 +388,42 @@ function LyricOverlay({
         style={{
           position: "relative",
           zIndex: 2,
-          maxWidth: "98%",
-          padding: "12px 14px",
+          width: "92%",
+          maxWidth: "92%",
+          padding: "10px 0 18px",
           opacity,
           transform:
             `translate(${translateX}px, ${translateY}px) ` +
             `scale(${scale * pulseScale}) ` +
             `rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg)`,
           filter: `blur(${blur}px)`,
-          color: "#eafaff",
-          fontFamily: font,
-          fontSize: 128,
+          fontFamily: "'Arial Black', Impact, sans-serif",
+          fontSize,
           fontWeight: 900,
           letterSpacing,
-          lineHeight: 1.02,
+          lineHeight: 0.96,
           textAlign: "center",
-          backgroundImage: "linear-gradient(180deg,#fff 0%,#e8faff 22%,#9eeaff 48%,#42baff 72%,#dffaff 100%)",
+          whiteSpace: "normal",
+          overflowWrap: "anywhere",
+          backgroundImage:
+            "linear-gradient(180deg,#ffffff 0%,#f4fdff 25%,#d9f5ff 48%,#8bdcff 72%,#239aff 100%)",
           backgroundClip: "text",
           WebkitBackgroundClip: "text",
           WebkitTextFillColor: "transparent",
-          textShadow: "0 1px 0 #d9f7ff,0 2px 0 #9edfff,0 3px 0 #64b9ee,0 4px 0 #348ed0,0 5px 0 #1765a5,0 6px 0 #0c477e,0 7px 12px rgba(0,18,48,.9),0 0 10px #fff,0 0 22px #8be5ff,0 0 42px #35aaff,0 0 70px #168cff",
-          transformStyle: "preserve-3d",
-          overflowWrap: "anywhere",
-          WebkitTextStroke: "1px rgba(225,250,255,.45)"
+          WebkitTextStroke: "1.5px rgba(225,250,255,.78)",
+          textShadow:
+            "0 2px 0 #e5faff," +
+            "0 4px 0 #b8edff," +
+            "0 6px 0 #80d3ff," +
+            "0 8px 0 #48aef0," +
+            "0 10px 0 #207fc5," +
+            "0 12px 0 #0b5598," +
+            "0 15px 18px rgba(0,12,40,.96)," +
+            "0 0 8px #ffffff," +
+            "0 0 20px #a3edff," +
+            "0 0 42px #35aaff," +
+            "0 0 76px #087dff",
+          transformStyle: "preserve-3d"
         }}
       >
         {lyricText}
@@ -435,7 +471,6 @@ function ParticlePhotoEffect({
               top: `${p.y}%`,
               width: `${p.width}%`,
               height: `${p.height}%`,
-
               backgroundImage: `url("${photo}")`,
               backgroundRepeat: "no-repeat",
               backgroundSize:
@@ -443,14 +478,11 @@ function ParticlePhotoEffect({
               backgroundPosition:
                 `${(p.col / (PARTICLE_COLS - 1)) * 100}% ` +
                 `${(p.row / (PARTICLE_ROWS - 1)) * 100}%`,
-
               opacity: particleOpacity,
-
               transform:
                 `translate3d(${scatterX}px,${scatterY}px,0) ` +
                 `rotate(${rotation}deg) ` +
                 `scale(${0.82 + assembled * 0.18})`,
-
               transformOrigin: "center",
               borderRadius: assembled < 0.5 ? 1 : 0
             }}
@@ -748,8 +780,6 @@ export function WeddingFilm({
   const usePhotoAnimation =
     photoEffect !== "none" && Boolean(photoEffect);
 
-  // Additional visual channels exposed by the 190-style animation engine.
-  // Defaults keep older presets fully compatible.
   const animationGlow = clamp(Number(photoAnimation.glow || 0));
   const animationFlash = clamp(Number(photoAnimation.flash || 0));
   const animationVignette = clamp(Number(photoAnimation.vignette || 0));
@@ -928,8 +958,6 @@ export function WeddingFilm({
       style={{
         backgroundColor: "#090914",
         overflow: "hidden",
-                // Photos stay fully visible during conveyor movement.
-        // Videos keep their original fade effect.
         opacity: hasVideo ? fadeIn * fadeOut : 1
       }}
     >
@@ -1038,7 +1066,6 @@ export function WeddingFilm({
         }}
       />
 
-      {/* Additive visual channels from the expanded photo animation engine. */}
       {animationGlow > 0.005 && (
         <AbsoluteFill
           style={{
@@ -1083,14 +1110,12 @@ export function WeddingFilm({
       )}
 
       {animationLetterbox > 0.005 && (
-        <>
-          <AbsoluteFill
-            style={{
-              pointerEvents: "none",
-              background: `linear-gradient(to bottom, #000 ${animationLetterbox * 12}%, transparent ${animationLetterbox * 12.2}%, transparent ${100 - animationLetterbox * 12.2}%, #000 ${100 - animationLetterbox * 12}%)`
-            }}
-          />
-        </>
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: `linear-gradient(to bottom, #000 ${animationLetterbox * 12}%, transparent ${animationLetterbox * 12.2}%, transparent ${100 - animationLetterbox * 12.2}%, #000 ${100 - animationLetterbox * 12}%)`
+          }}
+        />
       )}
 
       {animationFlash > 0.005 && (
