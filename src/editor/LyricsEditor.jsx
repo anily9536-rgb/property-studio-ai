@@ -1,22 +1,32 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 
+const ANIMATIONS = [
+  { value: "auto", label: "🎲 Auto Random" },
+  { value: "zoom", label: "Zoom In" },
+  { value: "pop", label: "Pop" },
+  { value: "bounce", label: "Bounce" },
+  { value: "rise", label: "Rise Up" },
+  { value: "flicker", label: "Flicker" },
+  { value: "glitch", label: "Glitch" },
+  { value: "blur", label: "Blur Reveal" },
+  { value: "flip", label: "3D Flip" },
+  { value: "tracking", label: "Letter Tracking" },
+  { value: "wave", label: "Wave" },
+  { value: "soft", label: "Soft Fade" },
+  { value: "speed-ramp", label: "Speed Ramp" }
+];
+
 function parseRows(text) {
   return String(text || "")
     .split(/\r?\n/)
     .map((line) => {
       const parts = line.split("|").map((part) => part.trim());
 
-      // Start aur End hone par frame preserve rahega.
       if (parts.length < 2) return null;
 
       const start = Number(parts[0]);
       const end = Number(parts[1]);
-
-      const word =
-        parts.length >= 3
-          ? parts.slice(2).join(" | ").trim()
-          : "";
 
       if (
         !Number.isFinite(start) ||
@@ -27,7 +37,24 @@ function parseRows(text) {
         return null;
       }
 
-      return { start, end, word };
+      const hasAnimation = parts.length >= 4;
+
+      const word = hasAnimation
+        ? parts.slice(2, -1).join(" | ").trim()
+        : parts.slice(2).join(" | ").trim();
+
+      const animation = hasAnimation
+        ? parts[parts.length - 1]
+        : "auto";
+
+      return {
+        start,
+        end,
+        word,
+        animation: ANIMATIONS.some((item) => item.value === animation)
+          ? animation
+          : "auto"
+      };
     })
     .filter(Boolean)
     .sort((a, b) => a.start - b.start);
@@ -42,9 +69,14 @@ function formatTime(seconds) {
 
 function serializeRows(rows) {
   return rows
-    .map((item) =>
-      `${Number(item.start).toFixed(2)} | ${Number(item.end).toFixed(2)} | ${item.word || ""}`
-    )
+    .map((item) => {
+      const start = Number(item.start).toFixed(2);
+      const end = Number(item.end).toFixed(2);
+      const word = String(item.word || "").replace(/\r?\n/g, " ");
+      const animation = item.animation || "auto";
+
+      return `${start} | ${end} | ${word} | ${animation}`;
+    })
     .join("\n");
 }
 
@@ -64,6 +96,7 @@ export function LyricsEditor({
 
   const [offset, setOffset] = useState(0);
   const [enabled, setEnabled] = useState(true);
+  const [animationMode, setAnimationMode] = useState("auto");
 
   const parsed = useMemo(() => parseRows(text), [text]);
 
@@ -81,14 +114,38 @@ export function LyricsEditor({
   }
 
   function updateWord(index, field, value) {
-    const rows = [...parsed].map((item) => ({ ...item }));
+    const rows = parsed.map((item) => ({ ...item }));
 
     if (!rows[index]) return;
 
-    rows[index][field] =
-      field === "word" ? value : Number(value);
+    if (field === "word" || field === "animation") {
+      rows[index][field] = value;
+    } else {
+      rows[index][field] = Number(value);
+    }
 
     publish(serializeRows(rows));
+  }
+
+  function changeAnimationMode(mode) {
+    setAnimationMode(mode);
+
+    const rows = parsed.map((item) => ({
+      ...item,
+      animation:
+        mode === "auto"
+          ? "auto"
+          : item.animation === "auto"
+            ? "zoom"
+            : item.animation
+    }));
+
+    publish(serializeRows(rows));
+    setStatus(
+      mode === "auto"
+        ? "Auto Random animation selected."
+        : "Manual animation mode selected. Har word ki animation choose karo."
+    );
   }
 
   async function generateLyrics() {
@@ -99,7 +156,7 @@ export function LyricsEditor({
 
     if (loading) return;
 
-    const start = Math.max(0, Number(audioCropStart) || 0);
+    const cropStart = Math.max(0, Number(audioCropStart) || 0);
     const selectedEnd = Number(audioCropEnd) || 0;
 
     setLoading(true);
@@ -173,56 +230,36 @@ export function LyricsEditor({
         );
       }
 
-      const maximum = Math.max(...rawWords.map((item) => item.end));
-      const scale = maximum > 10000 ? 0.001 : 1;
-
-      rawWords.forEach((item) => {
-        item.start *= scale;
-        item.end *= scale;
-      });
-
       const maxTime = Math.max(...rawWords.map((item) => item.end));
 
-      const end =
-        selectedEnd > start
+      const cropEnd =
+        selectedEnd > cropStart
           ? Math.min(selectedEnd, maxTime)
           : maxTime;
 
-      if (end <= start) {
+      if (cropStart >= maxTime || cropEnd <= cropStart) {
         throw new Error(
           "Audio Studio mein crop range sahi select karo."
         );
       }
 
-      const cropLength = end - start;
-
-      const cropRelative =
-        start > 0.05 && maxTime <= cropLength + 1.5;
-
       const entries = [];
 
       for (const item of rawWords) {
-        let wordStart;
-        let wordEnd;
+        // Transcription timestamps full audio ke absolute seconds hain.
+        // Crop ke bahar ke words hatao aur crop start subtract karo.
+        if (item.end <= cropStart || item.start >= cropEnd) continue;
 
-        if (cropRelative) {
-          if (item.end <= 0 || item.start >= cropLength) continue;
-
-          wordStart = Math.max(0, item.start);
-          wordEnd = Math.min(cropLength, item.end);
-        } else {
-          if (item.end <= start || item.start >= end) continue;
-
-          wordStart = Math.max(start, item.start) - start;
-          wordEnd = Math.min(end, item.end) - start;
-        }
+        const wordStart = Math.max(cropStart, item.start) - cropStart;
+        const wordEnd = Math.min(cropEnd, item.end) - cropStart;
 
         if (wordEnd <= wordStart) continue;
 
         entries.push({
           start: wordStart,
           end: wordEnd,
-          word: item.word
+          word: item.word,
+          animation: animationMode === "auto" ? "auto" : "zoom"
         });
       }
 
@@ -280,7 +317,7 @@ export function LyricsEditor({
 
       <p className="muted">
         Hindi song transcription, word-by-word timing aur editable lyrics
-        timeline. Song crop Audio Studio se control hoga.
+        timeline.
       </p>
 
       {!audioFile && (
@@ -301,9 +338,7 @@ export function LyricsEditor({
             max="30"
             step="0.05"
             value={offset}
-            onChange={(event) =>
-              setOffset(Number(event.target.value))
-            }
+            onChange={(event) => setOffset(Number(event.target.value))}
           />
         </label>
 
@@ -334,8 +369,29 @@ export function LyricsEditor({
         </button>
 
         <p className="muted">
-          Offset se lyrics ka video mein aane ka time adjust hoga.
           OFF karne par lyrics delete nahi hongi.
+        </p>
+      </div>
+
+      <div className="asset-card">
+        <strong>🎬 Word Animation Mode</strong>
+
+        <label>
+          Animation Mode
+          <select
+            value={animationMode}
+            onChange={(event) => changeAnimationMode(event.target.value)}
+            style={{ width: "100%", padding: 12, marginTop: 7 }}
+          >
+            <option value="auto">🎲 Auto Random — har word par alag animation</option>
+            <option value="manual">✋ Manual — har word ki animation khud select karo</option>
+          </select>
+        </label>
+
+        <p className="muted">
+          {animationMode === "auto"
+            ? "Auto Random mode mein har word ke liye animation automatically select hogi."
+            : "Manual mode mein neeche har word ke saamne animation selector milega."}
         </p>
       </div>
 
@@ -388,6 +444,7 @@ export function LyricsEditor({
               >
                 <strong>{item.word || "खाली टेक्स्ट"}</strong>
                 <div>{formatTime(item.start)}</div>
+                <div>{item.animation || "auto"}</div>
               </div>
             ))}
           </div>
@@ -398,8 +455,8 @@ export function LyricsEditor({
         <strong>Edit Every Word · Start | End | Word</strong>
 
         <p className="muted">
-          Sirf word delete karo. Start aur End ko mat mitana.
-          Word blank hone par bhi timeline frame safe rahega.
+          Word blank karne par bhi Start aur End valid hone tak timeline
+          frame safe rahega.
         </p>
 
         <textarea
@@ -407,7 +464,7 @@ export function LyricsEditor({
           value={text}
           onChange={(event) => publish(event.target.value)}
           spellCheck
-          placeholder={"0.00 | 0.42 | नमस्ते\n0.43 | 0.85 | दुनिया"}
+          placeholder={"0.00 | 0.42 | नमस्ते | auto\n0.43 | 0.85 | दुनिया | auto"}
           style={{
             width: "100%",
             fontFamily: "monospace"
@@ -461,13 +518,37 @@ export function LyricsEditor({
                 }
               />
             </label>
+
+            {animationMode === "manual" && (
+              <label>
+                Word {index + 1} Animation
+                <select
+                  value={item.animation || "zoom"}
+                  onChange={(event) =>
+                    updateWord(index, "animation", event.target.value)
+                  }
+                  style={{ width: "100%", padding: 10, marginTop: 5 }}
+                >
+                  {ANIMATIONS.filter((item) => item.value !== "auto").map(
+                    (animation) => (
+                      <option
+                        key={animation.value}
+                        value={animation.value}
+                      >
+                        {animation.label}
+                      </option>
+                    )
+                  )}
+                </select>
+              </label>
+            )}
           </div>
         ))}
       </div>
 
       <p className="muted">
-        AI transcription noisy music ya unclear vocals mein galat ho
-        sakti hai. Final video se pehle words aur timing check kar lena.
+        AI transcription noisy music ya unclear vocals mein galat ho sakti
+        hai. Final video se pehle words aur timing check kar lena.
       </p>
     </div>
   );
