@@ -324,7 +324,13 @@ export function Editor() {
 
     setAudioCropPlaying(false);
   }
+  function handleResetSongAnalysis() {
+    if (analysisState === "analyzing") return;
 
+    setSongAnalysis(null);
+    setAnalysisState("idle");
+    setAnalysisError("");
+  }
   async function handleAnalyzeSong() {
     if (!audioFile) {
       alert("Please upload a song first.");
