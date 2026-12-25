@@ -9,17 +9,18 @@ import {
   useVideoConfig,
   interpolate
 } from "remotion";
+
 import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
 
-// Photo conveyor timing
-const PHOTO_ENTER_FRAMES = 30; // 1 second
-const PHOTO_HOLD_FRAMES = 60;  // 2 seconds
-const PHOTO_MOVE_FRAMES = 30;  // 1 second
+// Conveyor timing
+const PHOTO_ENTER_FRAMES = 30;
+const PHOTO_HOLD_FRAMES = 60;
+const PHOTO_MOVE_FRAMES = 30;
 
 const PHOTO_STEP_FRAMES =
-  PHOTO_ENTER_FRAMES + PHOTO_HOLD_FRAMES;
+  PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES;
 
 const PHOTO_FULL_FRAMES =
   PHOTO_ENTER_FRAMES +
@@ -37,10 +38,7 @@ const PREVIEW_SCALE = 0.5;
 
 export function getPhotoTimelineFrames(photoCount) {
   const count = Math.max(0, Number(photoCount) || 0);
-
-  if (count === 0) return 0;
-
-  return count * PHOTO_STEP_FRAMES;
+  return count === 0 ? 0 : count * PHOTO_STEP_FRAMES;
 }
 
 export function getValidVideos(videoAsset, videos) {
@@ -52,7 +50,7 @@ export function getValidVideos(videoAsset, videos) {
         ? [videoAsset]
         : [];
 
-  return source.filter((item) => {
+  return source.filter(item => {
     const start = Number(item.start ?? 0);
     const end = Number(item.end ?? 0);
 
@@ -140,10 +138,14 @@ class PreviewErrorBoundary extends Component {
   }
 }
 
-function PhotoScene({
-  item,
-  index,
-  isLast,
+/*
+  CONTINUOUS PHOTO CONVEYOR
+
+  All photos are placed side by side in one horizontal strip.
+  There is no gap between adjacent photos.
+*/
+function PhotoConveyor({
+  photos,
   title,
   subtitle,
   presetId,
@@ -153,54 +155,121 @@ function PhotoScene({
   lyricsOffset
 }) {
   const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
+  const { width, height } = useVideoConfig();
 
-  // Photo right se enter hokar center mein aati hai.
-  // Phir 2 seconds center mein rukti hai.
-  // Agli photo ke saath left ki taraf nikalti hai.
-  const translateX = interpolate(
-    frame,
-    [
-      0,
-      PHOTO_ENTER_FRAMES,
-      PHOTO_ENTER_FRAMES + PHOTO_HOLD_FRAMES,
-      PHOTO_FULL_FRAMES
-    ],
-    [
-      width,
-      0,
-      0,
-      -width
-    ],
-    {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp"
+  let translateX;
+
+  // First photo enters from the right.
+  if (frame < PHOTO_ENTER_FRAMES) {
+    translateX = interpolate(
+      frame,
+      [0, PHOTO_ENTER_FRAMES],
+      [width, 0],
+      {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp"
+      }
+    );
+  } else {
+    // After first entry, move the complete strip.
+    const elapsed = frame - PHOTO_ENTER_FRAMES;
+
+    const completedMoves = Math.floor(
+      elapsed / PHOTO_STEP_FRAMES
+    );
+
+    const stepFrame =
+      elapsed % PHOTO_STEP_FRAMES;
+
+    translateX = -completedMoves * width;
+
+    // Hold each photo in the center for 2 seconds.
+    // Then move exactly one photo-width to the left.
+    if (stepFrame > PHOTO_HOLD_FRAMES) {
+      const moveProgress = interpolate(
+        stepFrame,
+        [PHOTO_HOLD_FRAMES, PHOTO_STEP_FRAMES],
+        [0, 1],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp"
+        }
+      );
+
+      translateX -= moveProgress * width;
     }
-  );
+  }
 
   return (
     <AbsoluteFill
       style={{
         overflow: "hidden",
-        transform: `translate3d(${translateX}px, 0, 0)`,
-        backgroundColor: "#090914",
-        backfaceVisibility: "hidden"
+        backgroundColor: "#090914"
       }}
     >
-      <WeddingFilm
-        photo={item.url}
-        title={title}
-        subtitle={subtitle}
-        presetId={presetId}
-        beatData={beatData}
-        sequenceStartSeconds={
-          (index * PHOTO_STEP_FRAMES) / FPS
-        }
-        sequenceIndex={index}
-        lyrics={lyrics}
-        lyricsEnabled={lyricsEnabled}
-        lyricsOffset={lyricsOffset}
-      />
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: photos.length * width,
+          height,
+          display: "flex",
+          flexDirection: "row",
+          flexWrap: "nowrap",
+          gap: 0,
+          margin: 0,
+          padding: 0,
+          transform: `translate3d(${translateX}px,0,0)`,
+          willChange: "transform"
+        }}
+      >
+        {photos.map((item, index) => {
+          const isLast = index === photos.length - 1;
+
+          const duration = isLast
+            ? PHOTO_STEP_FRAMES
+            : PHOTO_FULL_FRAMES;
+
+          return (
+            <div
+              key={item.id || `photo-${index}`}
+              style={{
+                position: "relative",
+                flex: `0 0 ${width}px`,
+                width,
+                minWidth: width,
+                maxWidth: width,
+                height,
+                overflow: "hidden",
+                margin: 0,
+                padding: 0,
+                border: 0
+              }}
+            >
+              <Sequence
+                from={index * PHOTO_STEP_FRAMES}
+                durationInFrames={duration}
+              >
+                <WeddingFilm
+                  photo={item.url}
+                  title={title}
+                  subtitle={subtitle}
+                  presetId={presetId}
+                  beatData={beatData}
+                  sequenceStartSeconds={
+                    (index * PHOTO_STEP_FRAMES) / FPS
+                  }
+                  sequenceIndex={index}
+                  lyrics={lyrics}
+                  lyricsEnabled={lyricsEnabled}
+                  lyricsOffset={lyricsOffset}
+                />
+              </Sequence>
+            </div>
+          );
+        })}
+      </div>
     </AbsoluteFill>
   );
 }
@@ -220,9 +289,8 @@ export function MultiAssetFilm({
   lyricsEnabled = true,
   lyricsOffset = 0
 }) {
-  const photoTimelineFrames = getPhotoTimelineFrames(
-    photos.length
-  );
+  const photoTimelineFrames =
+    getPhotoTimelineFrames(photos.length);
 
   let videoOffsetFrames = photoTimelineFrames;
 
@@ -273,40 +341,21 @@ export function MultiAssetFilm({
           />
         )}
 
-        {/* CONNECTED PHOTO CONVEYOR */}
-        {photos.map((item, index) => {
-          const from = index * PHOTO_STEP_FRAMES;
-          const isLast = index === photos.length - 1;
+        {/* ONE CONTINUOUS PHOTO STRIP */}
+        {photos.length > 0 && (
+          <PhotoConveyor
+            photos={photos}
+            title={title}
+            subtitle={subtitle}
+            presetId={presetId}
+            beatData={beatData}
+            lyrics={lyrics}
+            lyricsEnabled={lyricsEnabled}
+            lyricsOffset={lyricsOffset}
+          />
+        )}
 
-          // Last photo stays on screen.
-          // Other photos exit while the next enters.
-          const duration = isLast
-            ? PHOTO_STEP_FRAMES
-            : PHOTO_FULL_FRAMES;
-
-          return (
-            <Sequence
-              key={item.id || `photo-${index}`}
-              from={from}
-              durationInFrames={duration}
-            >
-              <PhotoScene
-                item={item}
-                index={index}
-                isLast={isLast}
-                title={title}
-                subtitle={subtitle}
-                presetId={presetId}
-                beatData={beatData}
-                lyrics={lyrics}
-                lyricsEnabled={lyricsEnabled}
-                lyricsOffset={lyricsOffset}
-              />
-            </Sequence>
-          );
-        })}
-
-        {/* VIDEOS PLAY AFTER THE PHOTO TIMELINE */}
+        {/* VIDEOS PLAY AFTER ALL PHOTOS */}
         {videos.map((item, index) => {
           const start = Number(item.start ?? 0);
           const end = Number(item.end ?? 0);
@@ -369,7 +418,7 @@ export function RemotionPreview({
   audioCropEnd = 0
 }) {
   const photoList = photos.length
-    ? photos.filter((item) => item?.url)
+    ? photos.filter(item => item?.url)
     : photo
       ? [{ id: "single-photo", url: photo }]
       : [];
@@ -445,10 +494,8 @@ export function RemotionPreview({
       const duration =
         Number(item.end) - Number(item.start ?? 0);
 
-      return (
-        total +
-        Math.max(1, Math.ceil(duration * FPS))
-      );
+      return total +
+        Math.max(1, Math.ceil(duration * FPS));
     },
     0
   );
@@ -459,12 +506,8 @@ export function RemotionPreview({
   );
 
   const mediaKey = [
-    ...photoList.map(
-      (item) => item.id || item.url
-    ),
-    ...videoList.map(
-      (item) => item.id || item.url
-    )
+    ...photoList.map(item => item.id || item.url),
+    ...videoList.map(item => item.id || item.url)
   ].join("|");
 
   const resetKey = [
