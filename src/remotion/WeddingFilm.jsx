@@ -918,7 +918,9 @@ export function WeddingFilm({
       style={{
         backgroundColor: "#090914",
         overflow: "hidden",
-        opacity: fadeIn * fadeOut
+                // Photos stay fully visible during conveyor movement.
+        // Videos keep their original fade effect.
+        opacity: hasVideo ? fadeIn * fadeOut : 1
       }}
     >
       {(hasVideo || photo) ? (
