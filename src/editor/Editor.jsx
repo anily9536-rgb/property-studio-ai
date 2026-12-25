@@ -121,8 +121,8 @@ export function Editor() {
 
   const hasMedia = photos.length > 0 || videoAsset.length > 0;
 
-// Each photo uses 3 seconds, matching RemotionPreview timing.
-const PHOTO_DURATION_SECONDS = 3;
+// Each photo uses 5 seconds.
+const PHOTO_DURATION_SECONDS = 5;
 
 const compositionDuration =
   photos.length * PHOTO_DURATION_SECONDS + videoDuration;
