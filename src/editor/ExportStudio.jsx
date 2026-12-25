@@ -3,11 +3,11 @@ import React, { useState } from "react";
 import { renderMediaOnWeb } from "@remotion/web-renderer";
 import {
   MultiAssetFilm,
-  getValidVideos
+  getValidVideos,
+  getPhotoTimelineFrames
 } from "./RemotionPreview.jsx";
 
 const FPS = 30;
-const PHOTO_SECONDS = 4;
 
 const RESOLUTIONS = [
   { label: "4K Ultra HD", value: 2160 },
@@ -37,17 +37,14 @@ function getExportDimensions(aspect, size) {
       height = size;
       width = size * 16 / 9;
       break;
-
     case "1:1":
       width = size;
       height = size;
       break;
-
     case "4:5":
       width = size;
       height = size * 5 / 4;
       break;
-
     case "9:16":
     default:
       width = size;
@@ -96,8 +93,7 @@ export function ExportStudio({
     resolution
   );
 
-  const photoFrames =
-    photoList.length * PHOTO_SECONDS * FPS;
+  const photoFrames = getPhotoTimelineFrames(photoList.length);
 
   const videoFrames = videoList.reduce((total, item) => {
     const duration =
