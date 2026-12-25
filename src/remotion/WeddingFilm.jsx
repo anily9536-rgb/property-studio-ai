@@ -1,3 +1,4 @@
+
 import React from "react";
 import {
   AbsoluteFill,
@@ -32,14 +33,28 @@ const clamp = (v, min = 0, max = 1) =>
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-const PARTICLES = Array.from({ length: 110 }, (_, i) => ({
-  x: ((i * 37) % 100),
-  y: ((i * 61) % 100),
-  delay: i * 7,
-  size: 2 + (i % 5) * 2,
-  angle: i * 137.5,
-  distance: 80 + (i % 9) * 35
-}));
+const PARTICLE_COLS = 12;
+const PARTICLE_ROWS = 16;
+
+const PARTICLES = Array.from(
+  { length: PARTICLE_COLS * PARTICLE_ROWS },
+  (_, i) => {
+    const col = i % PARTICLE_COLS;
+    const row = Math.floor(i / PARTICLE_COLS);
+
+    return {
+      col,
+      row,
+      x: (col / PARTICLE_COLS) * 100,
+      y: (row / PARTICLE_ROWS) * 100,
+      width: 100 / PARTICLE_COLS,
+      height: 100 / PARTICLE_ROWS,
+      angle: i * 137.5,
+      distance: 90 + (i % 8) * 28,
+      delay: i * 3
+    };
+  }
+);
 
 const LYRIC_FONTS = [
   "Georgia, serif",
@@ -380,6 +395,7 @@ function LyricOverlay({
   );
 }
 
+/* PARTICLE PHOTO REVEAL ENGINE */
 function ParticlePhotoEffect({
   photo,
   frame,
@@ -387,17 +403,27 @@ function ParticlePhotoEffect({
   progress,
   accent
 }) {
-  if (!photo || opacity <= 0.01) return null;
+  if (!photo) return null;
+
+  const assembled = clamp(progress);
+  const particleOpacity = clamp(opacity);
 
   return (
-    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+    <AbsoluteFill
+      style={{
+        pointerEvents: "none",
+        overflow: "hidden"
+      }}
+    >
       {PARTICLES.map((p, i) => {
         const angle = (p.angle * Math.PI) / 180;
-        const distance = p.distance * (1 - progress);
-        const x = Math.cos(angle) * distance;
-        const y = Math.sin(angle) * distance;
-        const pulse = Math.sin((frame + p.delay) / 5);
-        const size = p.size + Math.max(0, pulse) * 2;
+        const distance = p.distance * (1 - assembled);
+
+        const scatterX = Math.cos(angle) * distance;
+        const scatterY = Math.sin(angle) * distance;
+
+        const wave = Math.sin((frame + p.delay) / 6);
+        const rotation = (1 - assembled) * wave * 35;
 
         return (
           <div
@@ -406,16 +432,32 @@ function ParticlePhotoEffect({
               position: "absolute",
               left: `${p.x}%`,
               top: `${p.y}%`,
-              width: size,
-              height: size,
-              backgroundImage: `url(${photo})`,
-              backgroundSize: "100vw 100vh",
-              backgroundPosition: `${p.x}% ${p.y}%`,
-              backgroundColor: accent || "#ffffff",
-              boxShadow: `0 0 10px ${accent || "#ffffff"}`,
-              opacity: clamp(opacity),
-              transform: `translate(${x}px,${y}px) rotate(${frame + i * 12}deg)`,
-              borderRadius: i % 3 === 0 ? "50%" : 1
+              width: `${p.width}%`,
+              height: `${p.height}%`,
+
+              backgroundImage: `url("${photo}")`,
+              backgroundRepeat: "no-repeat",
+              backgroundSize:
+                `${PARTICLE_COLS * 100}% ${PARTICLE_ROWS * 100}%`,
+              backgroundPosition:
+                `${(p.col / (PARTICLE_COLS - 1)) * 100}% ` +
+                `${(p.row / (PARTICLE_ROWS - 1)) * 100}%`,
+
+              opacity: particleOpacity,
+
+              transform:
+                `translate3d(${scatterX}px,${scatterY}px,0) ` +
+                `rotate(${rotation}deg) ` +
+                `scale(${0.65 + assembled * 0.35})`,
+
+              transformOrigin: "center",
+              boxShadow:
+                assembled < 0.85
+                  ? `0 0 12px ${accent || "#ffffff"}`
+                  : "none",
+
+              borderRadius: assembled < 0.5 ? 2 : 0,
+              willChange: "transform, opacity"
             }}
           />
         );
@@ -697,7 +739,6 @@ export function WeddingFilm({
   const imageFilter =
     `${lookFilter} ${fixFilter} ${engineColorFilter} brightness(${beatBrightness})`;
 
-  // NEW PHOTO ANIMATION ENGINE
   const photoEffect = preset.animationEffect || "none";
 
   const photoAnimation = getPhotoAnimationState({
@@ -872,7 +913,7 @@ export function WeddingFilm({
     : 0;
 
   const photoOpacity = isParticleEffect
-    ? 0
+    ? clamp((photoAnimation.particleProgress - 0.55) / 0.35)
     : photoAnimation.opacity;
 
   const crop = getCropPosition(preset.photoCrop);
@@ -944,7 +985,7 @@ export function WeddingFilm({
         />
       )}
 
-      {isParticleEffect && (
+      {isParticleEffect && !hasVideo && photo && (
         <ParticlePhotoEffect
           photo={photo}
           frame={frame}
@@ -1024,8 +1065,8 @@ export function WeddingFilm({
                   position: "absolute",
                   left: `${particle.x}%`,
                   top: `${particle.y}%`,
-                  width: isBokeh ? particle.size * 4 : particle.size,
-                  height: isBokeh ? particle.size * 4 : particle.size,
+                  width: isBokeh ? 16 : 4,
+                  height: isBokeh ? 16 : 4,
                   borderRadius: isConfetti ? 2 : "50%",
                   background: isGold
                     ? "#e9cf80"
