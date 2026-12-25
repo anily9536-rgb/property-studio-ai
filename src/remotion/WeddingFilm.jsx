@@ -196,6 +196,7 @@ function getActiveLyric(lyrics, seconds, offset) {
 }
 
 
+
 function LyricOverlay({
   lyric,
   presetId,
@@ -237,7 +238,6 @@ function LyricOverlay({
 
   const startFrame = Math.max(0, Number(lyric.entryFrame || 0));
   const localFrame = Math.max(0, frame - startFrame);
-
   const duration = Math.max(1, Math.round(fps * 0.38));
 
   const progress = interpolate(
@@ -335,17 +335,45 @@ function LyricOverlay({
 
   const pulseScale = 1 + Math.max(0, beatPulse || 0) * 0.055;
 
+  const lyricText = lyric.word || lyric.text || "";
+
   return (
     <AbsoluteFill
       style={{
         justifyContent: "flex-end",
         alignItems: "center",
-        padding: 20,
+        padding: 12,
         paddingBottom: 105,
-        pointerEvents: "none"
+        pointerEvents: "none",
+        perspective: 1000
       }}
     >
-      {/* Wide luminous light reflection */}
+      {/* Blue upward light beams */}
+      <div
+        style={{
+          position: "absolute",
+          left: "5%",
+          bottom: "0%",
+          width: "90%",
+          height: "75%",
+          background: `
+            repeating-conic-gradient(
+              from 0deg at 50% 100%,
+              transparent 0deg,
+              transparent 8deg,
+              rgba(40,150,255,0.16) 9deg,
+              transparent 11deg,
+              transparent 22deg
+            )
+          `,
+          opacity: 0.65 * opacity,
+          filter: "blur(18px)",
+          mixBlendMode: "screen",
+          pointerEvents: "none"
+        }}
+      />
+
+      {/* Blue luminous floor reflection */}
       <div
         style={{
           position: "absolute",
@@ -356,7 +384,7 @@ function LyricOverlay({
           background: `
             radial-gradient(
               ellipse at 50% 100%,
-              ${color} 0%,
+              rgba(80,190,255,0.95) 0%,
               ${accent || color} 24%,
               transparent 72%
             ),
@@ -366,20 +394,20 @@ function LyricOverlay({
               transparent 68%
             )
           `,
-          opacity: 0.62 * opacity,
+          opacity: 0.58 * opacity,
           filter: "blur(48px)",
           mixBlendMode: "screen",
           pointerEvents: "none"
         }}
       />
 
-      {/* Large glowing lyric text */}
+      {/* 3D raised icy blue lyrics */}
       <div
         style={{
           position: "relative",
-          zIndex: 1,
-          maxWidth: "96%",
-          padding: "8px 20px",
+          zIndex: 2,
+          maxWidth: "98%",
+          padding: "12px 14px",
           borderRadius: 18,
           background: "transparent",
           opacity,
@@ -390,25 +418,45 @@ function LyricOverlay({
             `rotateY(${rotateY}deg) ` +
             `rotateZ(${rotateZ}deg)`,
           filter: `blur(${blur}px)`,
-          color,
+          color: "#eafaff",
           fontFamily: font,
-          fontSize: 96,
+          fontSize: 128,
           fontWeight: 900,
           letterSpacing,
-          lineHeight: 1.08,
+          lineHeight: 1.02,
           textAlign: "center",
+          backgroundImage: `
+            linear-gradient(
+              180deg,
+              #ffffff 0%,
+              #e8faff 22%,
+              #9eeaff 48%,
+              #42baff 72%,
+              #dffaff 100%
+            )
+          `,
+          backgroundClip: "text",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
           textShadow: `
-            0 2px 5px #000,
-            0 0 8px ${color},
-            0 0 22px ${accent || color},
-            0 0 48px ${accent || color},
-            0 0 82px ${color}
+            0 1px 0 #d9f7ff,
+            0 2px 0 #9edfff,
+            0 3px 0 #64b9ee,
+            0 4px 0 #348ed0,
+            0 5px 0 #1765a5,
+            0 6px 0 #0c477e,
+            0 7px 12px rgba(0,18,48,0.9),
+            0 0 10px #ffffff,
+            0 0 22px #8be5ff,
+            0 0 42px #35aaff,
+            0 0 70px #168cff
           `,
           transformStyle: "preserve-3d",
-          overflowWrap: "anywhere"
+          overflowWrap: "anywhere",
+          WebkitTextStroke: "1px rgba(225,250,255,0.45)"
         }}
       >
-        {lyric.word || lyric.text || ""}
+        {lyricText}
       </div>
     </AbsoluteFill>
   );
