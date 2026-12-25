@@ -290,21 +290,179 @@ function LyricOverlay({
             animation === "soft"
               ? "rgba(0,0,0,.18)"
               : "rgba(0,0,0,.32)",
+
+function LyricOverlay({
+  lyric,
+  presetId,
+  frame,
+  fps,
+  accent,
+  beatPulse
+}) {
+  if (!lyric) return null;
+
+  const hash = stableHash(
+    `${presetId || "default"}-${lyric.start}-${lyric.word || lyric.text || ""}`
+  );
+
+  const font = LYRIC_FONTS[hash % LYRIC_FONTS.length];
+
+  const animationList = [
+    "zoom",
+    "pop",
+    "bounce",
+    "rise",
+    "flicker",
+    "glitch",
+    "blur",
+    "flip",
+    "tracking",
+    "wave",
+    "soft",
+    "speed-ramp"
+  ];
+
+  const animation =
+    lyric.animation && lyric.animation !== "auto"
+      ? lyric.animation
+      : animationList[hash % animationList.length];
+
+  const color =
+    LYRIC_COLORS[Math.floor(hash / 13) % LYRIC_COLORS.length];
+
+  const startFrame = Math.max(0, Number(lyric.entryFrame || 0));
+  const localFrame = Math.max(0, frame - startFrame);
+
+  const duration = Math.max(1, Math.round(fps * 0.38));
+
+  const progress = interpolate(
+    localFrame,
+    [0, duration],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp"
+    }
+  );
+
+  let translateY = 0;
+  let translateX = 0;
+  let scale = 1;
+  let rotateX = 0;
+  let rotateY = 0;
+  let rotateZ = 0;
+  let opacity = progress;
+  let blur = 0;
+  let letterSpacing = 1;
+
+  switch (animation) {
+    case "zoom":
+      scale = interpolate(progress, [0, 1], [0.15, 1]);
+      break;
+
+    case "pop":
+      scale = interpolate(progress, [0, 0.65, 1], [0.25, 1.22, 1]);
+      break;
+
+    case "bounce":
+      translateY = interpolate(
+        progress,
+        [0, 0.55, 0.8, 1],
+        [65, -18, 7, 0]
+      );
+      break;
+
+    case "rise":
+      translateY = interpolate(progress, [0, 1], [75, 0]);
+      break;
+
+    case "flicker":
+      opacity =
+        progress *
+        (localFrame < 12
+          ? (localFrame % 3 === 0 ? 0.35 : 1)
+          : 1);
+      break;
+
+    case "glitch":
+      translateX =
+        localFrame < 12
+          ? Math.sin(localFrame * 8) * (12 - localFrame)
+          : 0;
+      rotateZ =
+        localFrame < 8
+          ? Math.sin(localFrame * 5) * 3
+          : 0;
+      break;
+
+    case "blur":
+      blur = interpolate(progress, [0, 1], [24, 0]);
+      scale = interpolate(progress, [0, 1], [1.2, 1]);
+      break;
+
+    case "flip":
+      rotateX = interpolate(progress, [0, 1], [90, 0]);
+      break;
+
+    case "tracking":
+      letterSpacing = interpolate(progress, [0, 1], [24, 1]);
+      scale = interpolate(progress, [0, 1], [0.9, 1]);
+      break;
+
+    case "wave":
+      translateY = Math.sin(localFrame / 2) * 8 * progress;
+      break;
+
+    case "speed-ramp":
+      scale = interpolate(
+        progress,
+        [0, 0.25, 0.55, 1],
+        [0.3, 1.3, 0.94, 1]
+      );
+      break;
+
+    case "soft":
+    default:
+      blur = interpolate(progress, [0, 1], [10, 0]);
+      scale = interpolate(progress, [0, 1], [0.94, 1]);
+      break;
+  }
+
+  const pulseScale = 1 + Math.max(0, beatPulse || 0) * 0.055;
+
+  return (
+    <AbsoluteFill
+      style={{
+        justifyContent: "flex-end",
+        alignItems: "center",
+        padding: 34,
+        paddingBottom: 105,
+        pointerEvents: "none"
+      }}
+    >
+      <div
+        style={{
+          maxWidth: "94%",
+          padding: "13px 24px",
+          borderRadius: 18,
+          background: "rgba(0,0,0,.32)",
           opacity,
           transform:
-            `translateY(${translateY}px) scale(${scale * pulseScale}) rotateX(${rotateX}deg)`,
+            `translate(${translateX}px, ${translateY}px) ` +
+            `scale(${scale * pulseScale}) ` +
+            `rotateX(${rotateX}deg) ` +
+            `rotateY(${rotateY}deg) ` +
+            `rotateZ(${rotateZ}deg)`,
           filter: `blur(${blur}px)`,
           color,
           fontFamily: font,
           fontSize: 48,
-          fontWeight:
-            animation === "type" || animation === "tracking" ? 500 : 800,
+          fontWeight: 800,
           letterSpacing,
           lineHeight: 1.18,
           textAlign: "center",
           textShadow: `0 3px 8px #000, 0 0 18px ${accent || color}`,
-          WebkitTextStroke:
-            animation === "flip" ? "0.4px white" : "0px transparent",
+          transformStyle: "preserve-3d",
           overflowWrap: "anywhere"
         }}
       >
@@ -313,6 +471,7 @@ function LyricOverlay({
     </AbsoluteFill>
   );
 }
+
 
 export function WeddingFilm({
   photo,
