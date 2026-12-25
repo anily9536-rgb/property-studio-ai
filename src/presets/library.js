@@ -1,15 +1,240 @@
 
-// PROPERTY STUDIO AI — ADVANCED CINEMATIC PRESET LIBRARY
-// 19 categories × 500 presets = 9,500 unique preset combinations.
-// Existing editor-compatible fields are preserved.
+// PROPERTY STUDIO AI — 190 ANIMATION STYLES
+// 19 categories × 500 presets = 9,500 presets
 
-const ANIMATIONS = [
-  "speed-slide-return",
-  "particle-assemble",
-  "flying-paper-3d",
-  "blur-swap-cinematic",
-  "three-part-reassemble"
+const ANIMATION_GROUPS = [
+  "Slow Motion & Speed Control",
+  "Professional Camera & Cinematic Movements",
+  "Smooth & Professional Transitions",
+  "Text & Typography Animations",
+  "UI / Web & Motion Graphics",
+  "3D & Particle Animations",
+  "Real Estate & Luxury Property",
+  "Business & Product Showcase",
+  "Smooth & Slow-Motion Photo Motion",
+  "Modern Reels & Social Media Transitions",
+  "Corporate, Agency & Testimonial"
 ];
+
+const ANIMATION_NAMES = `
+Optical Flow
+Speed Ramping
+Twixtor Slow-Mo
+Frame Blending
+Time Remapping
+Bullet Time
+Phantom Flex Slow-Mo
+Velocity Curve
+Ease-In / Ease-Out Slow
+Micro-Stutter Slow
+Ghosting / Echo Trail
+Motion Blur Slow-Mo
+Freeze Frame Transition
+Reverse Slow-Mo
+Subtle Drift
+Dolly Zoom (Vertigo Effect)
+Slow Pan (Left / Right)
+Slow Tilt (Up / Down)
+Ken Burns Effect
+Crane / Jib Shot
+Parallax Scroll
+Whip Pan (Smooth)
+Push-In / Pull-Out
+Orbit / Arc Shot
+Handheld Micro-Shake
+Rack Focus
+Dutch Angle Tilt
+Tracking Shot
+Pedestal Up/Down
+Zolly (Zoom + Dolly)
+Cross Dissolve
+Dip to Black / White
+Luma Fade
+Morph Cut
+Linear Wipe
+Iris / Radial Wipe
+Push Slide
+Liquid / Wave Warp
+Zoom Blur Transition
+Film Burn / Light Leak
+Page Peel
+Split Screen Slide
+Glitch (Subtle / Clean)
+Glass / Prism Refraction
+Match Cut
+Fade Up / Fade Down
+Typewriter Effect
+Mask Reveal
+Tracking Expand
+Kinetic Typography
+Drop-In Bounce (Subtle)
+Glitch Reveal
+Lower Third Slide
+Blur-In / Focus Text
+3D Flip Text
+Wave Text
+Stroke / Outline Draw
+Highlight Marker Sweep
+Scramble / Decode Text
+Flipboard / Airport Split-Flap
+Cubic Bezier Ease
+Spring Physics
+Floating / Hover Levitation
+Skeleton Shimmer
+Glassmorphism Blur
+Accordion Expand
+Card Flip
+Ripple Effect
+Pulse / Heartbeat (Subtle)
+Liquid Fill
+Path Morphing (SVG)
+Parallax Tilt (3D Card)
+Staggered List Fade
+Elastic Snap
+Neumorphic Press
+Bokeh Particles Drift
+Smoke / Fog Wisps
+Turbulent Displace
+Cloth Simulation (Slow Wind)
+Fluid / Water Ripples
+Low-Poly Mesh Wave
+Exploded View
+Turntable Rotation
+Shatter (Slow-Mo)
+Dust Motes in Light
+Ribbon / Silk Flow
+Origami Fold
+Volumetric Light Rays
+Magnetic Attraction
+Zero-Gravity Float
+2.5D Parallax Push-In
+3D Photo Cutout Pop
+Dolly Zoom Room Reveal
+Architectural Blueprint Sketch-to-Photo
+Sunbeam / Golden Hour Light Sweep
+Window Reflection Glide
+Drone Ascent Simulation
+Floor-to-Ceiling Tilt
+3D Perspective Tilt (Left/Right)
+Depth-of-Field Rack Focus
+Curtain Reveal Slide
+Split-Screen Before/After Wipe
+Miniature Tilt-Shift Blur
+Horizon Level Pan
+Corner Pin 3D Warp
+Sky Replacement Drift
+Water Ripple Pool Shimmer
+Night-to-Day Lighting Fade
+Keyhole / Archway Zoom-Through
+Floating Floorplan Overlay
+360-Degree Turntable Spin
+Hero Product Levitation
+Pedestal Rise
+Glossy Light Sheen / Glint
+Podium Drop with Soft Shadow
+3D Card Flip (Front to Back)
+Macro Detail Zoom-In
+Pop-Out 3D Frame
+Carousel / Coverflow Slide
+Accordion Fold Out
+Origami Unfold
+Magnifying Glass Hover
+Shadow Stretch & Shift
+Bento Grid Tile Pop
+Polaroid Photo Drop
+Magazine Page Flip
+Billboard / Mockup Zoom
+Color Splash / Selective Color Reveal
+Price Tag Swing / Pendulum
+Radial Burst Showcase
+Slow Zoom In (Subtle 105%)
+Slow Zoom Out (115% to 100%)
+Gentle Drift Left
+Gentle Drift Right
+Diagonal Pan (Bottom-Left to Top-Right)
+Diagonal Pan (Top-Right to Bottom-Left)
+Breathing / Pulse Scale
+Pendulum Swing (Subtle)
+Floating Buoyancy
+Swaying Breeze
+Ease-In Out Quad Zoom
+Cinematic Black Bar Reveal (Letterbox)
+Vignette Focus Tighten
+Soft Focus Blur-Out
+Dreamy Glow Fade
+Film Grain & Vintage Flicker
+Slow Shutter Trail
+Micro-Panning Loop
+Horizon Roll (Slow 2-degree tilt)
+Elastic Settle
+Seamless Pan Left/Right
+Whip Zoom In (Match Cut)
+Whip Zoom Out
+Spin Blur 90-Degree
+Glassmorphism Slide
+Film Strip Roll
+Venetian Blinds Wipe
+Checkerboard / Grid Dissolve
+Clock Wipe (Clockwise)
+Brush Stroke Paint Reveal
+Ink Bleed / Watercolor Spread
+Torn Paper Edge Slide
+Geometric Triangle Mask
+Circle Expand from Center
+Diamond Reveal
+Split Shutter (Top & Bottom)
+Vertical Barn Doors
+Kaleidoscope Mirror Flip
+RGB Split / Chromatic Aberration Glitch
+VHS Tracking Slide
+Clean Mask Reveal (Left to Right)
+Minimalist Line Wipe
+Floating UI Frame Slide
+Duotone Color Shift
+Halftone Dot Reveal
+Pixelate to Clear
+Venetian Horizontal Split
+Layered Collage Drop
+Frosted Glass Unblur
+Spotlight Sweep
+Corner Fold Peel
+Slide & Fade Stagger
+3D Cube Rotation
+Cylinder / Carousel Wrap
+Domino Tile Flip
+Ribbon Unravel
+Shutter Click Flash
+Slide Projector Click
+Blueprint Grid Overlay Fade
+Dynamic Crop Resize
+`.trim().split("\n").map(name => name.trim()).filter(Boolean);
+
+const ANIMATION_STYLES = ANIMATION_NAMES.map((name, index) => {
+  const groupIndex =
+    index < 15 ? 0 :
+    index < 30 ? 1 :
+    index < 45 ? 2 :
+    index < 60 ? 3 :
+    index < 75 ? 4 :
+    index < 90 ? 5 :
+    index < 110 ? 6 :
+    index < 130 ? 7 :
+    index < 150 ? 8 :
+    index < 170 ? 9 : 10;
+
+  const id = name
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  return {
+    number: index + 1,
+    id,
+    name,
+    group: ANIMATION_GROUPS[groupIndex]
+  };
+});
 
 const FAMILIES = [
   "speed-motion",
@@ -168,15 +393,16 @@ const DEPTHS = ["shallow", "medium", "deep", "ultra"];
 const DURATIONS = [8, 10, 12, 15, 18, 20, 24, 30];
 
 function pick(list, index, offset = 0) {
-  return list[((index * 37) + offset * 17 + Math.floor(index / 7)) % list.length];
+  return list[
+    ((index * 37) + offset * 17 + Math.floor(index / 7)) % list.length
+  ];
 }
 
 function buildPreset(category, config, index, seed) {
-  const familyIndex = index % FAMILIES.length;
-  const animationIndex = index % ANIMATIONS.length;
-
-  const family = FAMILIES[familyIndex];
-  const animation = ANIMATIONS[animationIndex];
+  const family = pick(FAMILIES, index, seed);
+  const animationStyle = ANIMATION_STYLES[
+    (index * 37 + seed * 17) % ANIMATION_STYLES.length
+  ];
 
   const camera = pick(CAMERA, index, seed);
   const transition = pick(TRANSITIONS, index + 11, seed);
@@ -204,18 +430,17 @@ function buildPreset(category, config, index, seed) {
       ? pick(["vertical-3", "horizontal-3", "3d-panels", "exchange", "explode"], index, seed)
       : "none";
 
-  const lightingMode =
-    family === "cinematic-depth"
-      ? "volumetric"
-      : lighting;
-
   return {
     id: `${category}-${String(index + 1).padStart(3, "0")}`,
-    name: `${config.label} ${String(index + 1).padStart(3, "0")} · ${family}`,
+    name: `${config.label} ${String(index + 1).padStart(3, "0")} · ${animationStyle.name}`,
     category,
     presetNumber: index + 1,
 
-    // Existing renderer compatibility
+    animationNumber: animationStyle.number,
+    animationName: animationStyle.name,
+    animationGroup: animationStyle.group,
+    animationEffect: animationStyle.id,
+
     motion: camera,
     cameraMovement: camera,
     transition,
@@ -230,40 +455,33 @@ function buildPreset(category, config, index, seed) {
     photoCrop: "smart-center",
     photoFix: "auto",
 
-    // New animation engine settings
     animationFamily: family,
-    animationEffect: animation,
     animationDirection: direction,
     animationIntensity: intensity,
     animationSpeed: speed,
     animationDuration: duration,
 
-    // Particle simulation
     particleMode,
     particleStyle: particle,
     particleDensity: 40 + ((index * 13) % 160),
     particleSpeed: speed,
     particleBeatSync: index % 2 === 0,
 
-    // 3D photo and depth
     depthMode: depth,
     depthAmount: 10 + ((index * 7) % 45),
     cameraPerspective: 700 + ((index * 19) % 1000),
     cameraRotation: ((index * 11) % 31) - 15,
 
-    // Lighting and VFX
-    lightingMode,
+    lightingMode: lighting,
     lightingIntensity: 0.3 + ((index * 7) % 70) / 100,
     lightingColor: config.accent,
     motionBlur: index % 3 !== 0,
     glowEnabled: index % 2 === 0,
 
-    // Split and panel animation
     splitMode,
     splitGap: 8 + ((index * 5) % 45),
     panelRotation: ((index * 9) % 25) - 12,
 
-    // Other creative controls
     speedRamp,
     speedMultiplier: speed,
     glitch: pick(["none", "rgb-split", "digital-noise", "scan-lines"], index, seed),
@@ -309,4 +527,12 @@ export function getPresetById(category, presetId) {
   return (
     PRESET_LIBRARY[category] || PRESET_LIBRARY.wedding
   ).find(preset => preset.id === presetId) || null;
+}
+
+export function getAnimationStyles() {
+  return ANIMATION_STYLES;
+}
+
+export function getAnimationStyleById(animationId) {
+  return ANIMATION_STYLES.find(style => style.id === animationId) || null;
 }
