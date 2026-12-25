@@ -120,8 +120,12 @@ export function Editor() {
   }, [videoAsset]);
 
   const hasMedia = photos.length > 0 || videoAsset.length > 0;
-  const compositionDuration = photos.length * 4 + videoDuration;
 
+// Each photo uses 3 seconds, matching RemotionPreview timing.
+const PHOTO_DURATION_SECONDS = 3;
+
+const compositionDuration =
+  photos.length * PHOTO_DURATION_SECONDS + videoDuration;
   useEffect(() => {
     return () => {
       if (audioUrl.startsWith("blob:")) {
