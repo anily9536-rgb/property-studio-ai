@@ -535,34 +535,80 @@ function SplitPhotoEffect({ photo, state, filter, crop }) {
     </AbsoluteFill>
   );
 }
+
 function getSavedKeyframe(animation, frame, durationInFrames, fps) {
   const frames = Array.isArray(animation?.keyframes)
-    ? [...animation.keyframes].sort((a, b) => Number(a.frame) - Number(b.frame))
+    ? animation.keyframes
+        .filter(item => Number.isFinite(Number(item.frame)))
+        .map(item => ({
+          ...item,
+          frame: Math.max(0, Number(item.frame))
+        }))
+        .sort((a, b) => a.frame - b.frame)
     : [];
 
   if (!frames.length) return null;
 
-  const sourceDuration = Math.max(
+  const animationFps = Math.max(
     1,
-    Number(animation.duration || 5) * Number(animation.fps || fps)
+    Number(animation?.fps) || Number(fps) || 30
   );
 
-  const position =
-    (frame / Math.max(1, durationInFrames - 1)) * sourceDuration;
+  const animationDuration = Math.max(
+    1 / animationFps,
+    Number(animation?.duration) || 5
+  );
+
+  // Original animation timeline.
+  const sourceDurationFrames = Math.max(
+    1,
+    animationDuration * animationFps
+  );
+
+  // Current photo/video timeline.
+  const targetDurationFrames = Math.max(
+    1,
+    Number(durationInFrames) - 1
+  );
+
+  // Stretch or compress animation to fit the complete media duration.
+  const progress = Math.max(
+    0,
+    Math.min(1, Number(frame) / targetDurationFrames)
+  );
+
+  const sourcePosition = progress * sourceDurationFrames;
 
   const first = frames[0];
   const last = frames[frames.length - 1];
 
-  if (position <= Number(first.frame)) return first;
-  if (position >= Number(last.frame)) return last;
+  if (sourcePosition <= first.frame) {
+    return {
+      x: Number(first.x) || 0,
+      y: Number(first.y) || 0,
+      scale: Math.max(0.05, Number(first.scale) || 1),
+      rotation: Number(first.rotation) || 0,
+      opacity: clamp(Number(first.opacity ?? 1))
+    };
+  }
+
+  if (sourcePosition >= last.frame) {
+    return {
+      x: Number(last.x) || 0,
+      y: Number(last.y) || 0,
+      scale: Math.max(0.05, Number(last.scale) || 1),
+      rotation: Number(last.rotation) || 0,
+      opacity: clamp(Number(last.opacity ?? 1))
+    };
+  }
 
   let left = first;
   let right = last;
 
   for (let i = 0; i < frames.length - 1; i++) {
     if (
-      position >= Number(frames[i].frame) &&
-      position <= Number(frames[i + 1].frame)
+      sourcePosition >= frames[i].frame &&
+      sourcePosition <= frames[i + 1].frame
     ) {
       left = frames[i];
       right = frames[i + 1];
@@ -570,10 +616,8 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
     }
   }
 
-  const t = clamp(
-    (position - Number(left.frame)) /
-    Math.max(1, Number(right.frame) - Number(left.frame))
-  );
+  const range = Math.max(1, right.frame - left.frame);
+  const t = clamp((sourcePosition - left.frame) / range);
 
   const value = (key, fallback = 0) => {
     const a = Number(left[key] ?? fallback);
@@ -587,6 +631,9 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
     scale: Math.max(0.05, value("scale", 1)),
     rotation: value("rotation"),
     opacity: clamp(value("opacity", 1))
+  };
+}
+
   };
 }
 function getSavedMotionStyle(animation, frame, durationInFrames) {
