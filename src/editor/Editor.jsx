@@ -797,9 +797,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
 )}
           {["Text", "Audio", "Adjust"].includes(activeTab) && (
   <aside className="right-tools">
-          {activeTab === "Text" && (
-            <div className="tool-section text-controls">
-              
+          
           {activeTab === "Text" && (
             <div className="tool-section text-controls">
               <h3>✍️ Typography Studio</h3>
