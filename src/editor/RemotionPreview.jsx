@@ -285,10 +285,8 @@ subtitleStyle,
                 photo={item.url}
                 title={title}
                 subtitle={subtitle}
-                                textStyle={textStyle}
+                                                textStyle={textStyle}
                 subtitleStyle={subtitleStyle}
-                textStyle={textStyle}
-subtitleStyle={subtitleStyle}
                 presetId={presetId}
                 beatData={beatData}
                 sequenceStartSeconds={
