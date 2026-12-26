@@ -6,6 +6,7 @@ import { LyricsEditor } from "./LyricsEditor.jsx";
 import { ExportStudio } from "./ExportStudio.jsx";
 import { analyzeSong } from "../audio/beatAnalyzer.js";
 import AnimationGallery from "./AnimationGallery.jsx";
+import EditorTimeline from "./EditorTimeline.jsx";
 function readPhotoAsDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -42,6 +43,14 @@ const [showAnimationGallery, setShowAnimationGallery] = useState(false);
 const [appliedAnimation, setAppliedAnimation] = useState(null);
   const [photos, setPhotos] = useState([]);
   const photosRef = useRef([]);
+    const playerRef = useRef(null);
+  const [timelineTime, setTimelineTime] = useState(0);
+
+  function handleTimelineSeek(seconds) {
+    const frame = Math.round(seconds * 30);
+    playerRef.current?.seekTo(frame);
+    setTimelineTime(seconds);
+  }
   const photo = photos[0]?.url || "";
 
   const [videoAsset, setVideoAsset] = useState([]);
@@ -449,7 +458,9 @@ const compositionDuration =
               audioCropStart={audioCropStart}
               audioCropEnd={audioCropEnd}
               customAnimation={category === "wedding" ? appliedAnimation : null}
-            />
+          playerRef={playerRef}
+onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
+              />
           </div>
 
           <div className="preview-toolbar">
@@ -477,23 +488,16 @@ const compositionDuration =
                 <option>4:5</option>
               </select>
             </label>
-          </div>
-
-          <p className="muted preview-note">
-            {photos.length
-              ? `${photos.length} photos imported · All photos play in sequence`
-              : "No photo selected"}
-          </p>
-
-          <div className="timeline-panel">
-            <div className="section-heading">
-              <h3>Timeline</h3>
-              <span>
-                {hasMedia
-                  ? `${compositionDuration.toFixed(1)}s composition`
-                  : "No media"}
-              </span>
-            </div>
+                    <EditorTimeline
+            duration={Math.max(1, compositionDuration)}
+            photos={photos}
+            videos={videoAsset}
+            audioName={audioName}
+            animation={appliedAnimation}
+            currentTime={timelineTime}
+            onSeek={handleTimelineSeek}
+            onAnimationChange={setAppliedAnimation}
+          />
 
             <div className="timeline-ruler">
               <span>00:00</span>
