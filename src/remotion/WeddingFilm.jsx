@@ -1202,7 +1202,6 @@ export function WeddingFilm({
                 />
               
                 
-                              ) : (
                 customAnimation?.chromaKey?.enabled ? (
                   <ChromaKeyImage
                     src={photo}
