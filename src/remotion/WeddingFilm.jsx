@@ -679,6 +679,8 @@ export function WeddingFilm({
   trimEndSeconds = 0,
   title = "Your Story",
   subtitle = "",
+    textStyle = {},
+  subtitleStyle = {},
   presetId,
   beatData = null,
   sequenceStartSeconds = 0,
@@ -1575,19 +1577,26 @@ export function WeddingFilm({
             filter: `blur(${titleBlur}px)`
           }}
         >
-          <div
+                    <div
             style={{
-              color: preset.accent || "#ffffff",
-              fontFamily:
-                preset.typography === "serif" ||
-                preset.typography === "editorial"
-                  ? "Georgia, serif"
-                  : "Arial, sans-serif",
-              fontSize: 76,
-              fontWeight: preset.typography === "bold" ? 900 : 600,
-              letterSpacing: tracking,
-              lineHeight: 1.15,
-              textShadow,
+              color:
+                preset.textEffect === "gradient-fill"
+                  ? "transparent"
+                  : (textStyle.color || preset.accent || "#ffffff"),
+              fontFamily: textStyle.fontFamily || "Arial, sans-serif",
+              fontSize: Math.max(8, Number(textStyle.fontSize || 50) * 1.52),
+              fontWeight: textStyle.bold
+                ? 900
+                : preset.typography === "bold" ? 900 : 600,
+              fontStyle: textStyle.italic ? "italic" : "normal",
+              textDecoration: textStyle.underline ? "underline" : "none",
+              textAlign: textStyle.align || "center",
+              WebkitTextStroke:
+                `${Number(textStyle.outlineWidth || 0)}px ${textStyle.outlineColor || "#000000"}`,
+              letterSpacing: Number(textStyle.letterSpacing ?? tracking),
+              lineHeight: Number(textStyle.lineHeight || 1.15),
+              textShadow:
+                `${textStyle.shadowColor || "#000000"} 0px 2px ${Number(textStyle.shadowBlur ?? 12)}px`,
               background:
                 preset.textEffect === "gradient-fill"
                   ? "linear-gradient(90deg,#fff,#d8bd86,#fff)"
@@ -1597,9 +1606,33 @@ export function WeddingFilm({
               WebkitTextFillColor:
                 preset.textEffect === "gradient-fill"
                   ? "transparent"
-                  : (preset.accent || "#ffffff")
+                  : (textStyle.color || preset.accent || "#ffffff")
             }}
           >
+            {titleText}
+          </div>
+
+          <div
+            style={{
+              color: subtitleStyle.color || "#ffffff",
+              fontFamily: subtitleStyle.fontFamily || "Arial, sans-serif",
+              fontSize: Math.max(8, Number(subtitleStyle.fontSize || 24) * 1.2),
+              fontWeight: subtitleStyle.bold ? 900 : 600,
+              fontStyle: subtitleStyle.italic ? "italic" : "normal",
+              textDecoration: subtitleStyle.underline ? "underline" : "none",
+              textAlign: subtitleStyle.align || "center",
+              WebkitTextStroke:
+                `${Number(subtitleStyle.outlineWidth || 0)}px ${subtitleStyle.outlineColor || "#000000"}`,
+              letterSpacing: Number(subtitleStyle.letterSpacing ?? 4),
+              lineHeight: Number(subtitleStyle.lineHeight || 1.2),
+              marginTop: 25,
+              opacity: titleProgress,
+              textShadow:
+                `${subtitleStyle.shadowColor || "#000000"} 0px 2px ${Number(subtitleStyle.shadowBlur ?? 8)}px`
+            }}
+          >
+            {subtitle}
+          </div>
             {titleText}
           </div>
 
