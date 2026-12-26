@@ -1633,19 +1633,7 @@ export function WeddingFilm({
           >
             {subtitle}
           </div>
-            {titleText}
-          </div>
-
-          <div
-            style={{
-              color: "#fff",
-              fontSize: 29,
-              marginTop: 25,
-              letterSpacing: 4,
-              opacity: titleProgress,
-              textShadow: "0 2px 12px #000"
-            }}
-          >
+            
             {subtitle}
           </div>
         </div>
