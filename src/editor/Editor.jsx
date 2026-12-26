@@ -527,6 +527,8 @@ const compositionDuration =
               photos={photos}
               title={title}
               subtitle={subtitle}
+              textStyle={textStyle}
+subtitleStyle={subtitleStyle}
               presetId={preset.id}
               aspect={aspect}
               audioUrl={audioUrl}
@@ -1551,6 +1553,8 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
         videoAsset={videoAsset}
         title={title}
         subtitle={subtitle}
+        textStyle={textStyle}
+subtitleStyle={subtitleStyle}
         presetId={preset.id}
         aspect={aspect}
         audioUrl={audioUrl}
