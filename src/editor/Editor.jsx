@@ -448,6 +448,7 @@ const compositionDuration =
               lyricsOffset={lyricsOffset}
               audioCropStart={audioCropStart}
               audioCropEnd={audioCropEnd}
+              customAnimation={category === "wedding" ? appliedAnimation : null}
             />
           </div>
 
@@ -1116,6 +1117,7 @@ const compositionDuration =
         lyricsOffset={lyricsOffset}
         audioCropStart={audioCropStart}
         audioCropEnd={audioCropEnd}
+        customAnimation={category === "wedding" ? appliedAnimation : null}
       />
 
       <footer className="studio-footer">
