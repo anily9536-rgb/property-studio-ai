@@ -1169,10 +1169,9 @@ export function WeddingFilm({
     >
       {(hasVideo || photo) ? (
         <AbsoluteFill
-          style={{
+                    style={{
             overflow: "hidden",
-            ...photoAnimationStyle,
-            ...transitionStyle
+            ...finalPhotoStyle
           }}
         >
           {isSplitEffect && !hasVideo && photo ? (
