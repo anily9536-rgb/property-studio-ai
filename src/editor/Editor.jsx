@@ -560,7 +560,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             <h2>{activeTab} Studio</h2>
             <span>EDITOR TOOLS</span>
           </div>
-
+          <aside className="left-tools">
           {true && (
             <div className="tool-section">
               <p className="muted">
@@ -767,6 +767,8 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               )}
             </div>
                     )}
+                      </aside>
+          <aside className="right-tools">
           {true && (
             <div className="tool-section text-controls">
               <h3>Typography & Titles</h3>
@@ -1077,6 +1079,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               </p>
             </div>
           )}
+                      </aside>
         </div>
       </section>
 
