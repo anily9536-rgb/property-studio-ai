@@ -797,35 +797,442 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
   <aside className="right-tools">
           {activeTab === "Text" && (
             <div className="tool-section text-controls">
-              <h3>Typography & Titles</h3>
+              
+          {activeTab === "Text" && (
+            <div className="tool-section text-controls">
+              <h3>✍️ Typography Studio</h3>
 
-              <label>
-                Main Title
+              <div className="asset-card">
+                <strong>Main Title</strong>
                 <input
                   value={title}
                   maxLength={50}
+                  placeholder="Enter main title"
                   onChange={(event) =>
                     remember(event.target.value, subtitle)
                   }
                 />
-              </label>
 
-              <label>
-                Subtitle
+                <label>Font Family</label>
+                <select
+                  value={textStyle.fontFamily}
+                  onChange={(event) =>
+                    setTextStyle(prev => ({
+                      ...prev,
+                      fontFamily: event.target.value
+                    }))
+                  }
+                >
+                  <option>Arial</option>
+                  <option>Arial Black</option>
+                  <option>Calibri</option>
+                  <option>Times New Roman</option>
+                  <option>Verdana</option>
+                  <option>Georgia</option>
+                  <option>Impact</option>
+                  <option>Tahoma</option>
+                  <option>Trebuchet MS</option>
+                  <option>Courier New</option>
+                  <option>Roboto</option>
+                  <option>Open Sans</option>
+                  <option>Montserrat</option>
+                  <option>Poppins</option>
+                  <option>Lato</option>
+                  <option>Oswald</option>
+                </select>
+
+                <label>
+                  Text Size: {textStyle.fontSize}
+                  <input
+                    type="range"
+                    min="1"
+                    max="50"
+                    value={textStyle.fontSize}
+                    onChange={(event) =>
+                      setTextStyle(prev => ({
+                        ...prev,
+                        fontSize: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>Text Colour</label>
+                <input
+                  type="color"
+                  value={textStyle.color}
+                  onChange={(event) =>
+                    setTextStyle(prev => ({
+                      ...prev,
+                      color: event.target.value
+                    }))
+                  }
+                />
+
+                <div className="text-style-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={textStyle.bold}
+                      onChange={(event) =>
+                        setTextStyle(prev => ({
+                          ...prev,
+                          bold: event.target.checked
+                        }))
+                      }
+                    />
+                    Bold
+                  </label>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={textStyle.italic}
+                      onChange={(event) =>
+                        setTextStyle(prev => ({
+                          ...prev,
+                          italic: event.target.checked
+                        }))
+                      }
+                    />
+                    Italic
+                  </label>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={textStyle.underline}
+                      onChange={(event) =>
+                        setTextStyle(prev => ({
+                          ...prev,
+                          underline: event.target.checked
+                        }))
+                      }
+                    />
+                    Underline
+                  </label>
+                </div>
+
+                <label>Text Alignment</label>
+                <select
+                  value={textStyle.align}
+                  onChange={(event) =>
+                    setTextStyle(prev => ({
+                      ...prev,
+                      align: event.target.value
+                    }))
+                  }
+                >
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                  <option value="right">Right</option>
+                </select>
+
+                <label>Outline Colour</label>
+                <input
+                  type="color"
+                  value={textStyle.outlineColor}
+                  onChange={(event) =>
+                    setTextStyle(prev => ({
+                      ...prev,
+                      outlineColor: event.target.value
+                    }))
+                  }
+                />
+
+                <label>
+                  Outline Width: {textStyle.outlineWidth}
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    value={textStyle.outlineWidth}
+                    onChange={(event) =>
+                      setTextStyle(prev => ({
+                        ...prev,
+                        outlineWidth: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>Shadow Colour</label>
+                <input
+                  type="color"
+                  value={textStyle.shadowColor}
+                  onChange={(event) =>
+                    setTextStyle(prev => ({
+                      ...prev,
+                      shadowColor: event.target.value
+                    }))
+                  }
+                />
+
+                <label>
+                  Shadow Blur: {textStyle.shadowBlur}
+                  <input
+                    type="range"
+                    min="0"
+                    max="40"
+                    value={textStyle.shadowBlur}
+                    onChange={(event) =>
+                      setTextStyle(prev => ({
+                        ...prev,
+                        shadowBlur: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  Letter Spacing: {textStyle.letterSpacing}
+                  <input
+                    type="range"
+                    min="0"
+                    max="20"
+                    value={textStyle.letterSpacing}
+                    onChange={(event) =>
+                      setTextStyle(prev => ({
+                        ...prev,
+                        letterSpacing: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  Line Height: {textStyle.lineHeight}
+                  <input
+                    type="range"
+                    min="0.8"
+                    max="2"
+                    step="0.05"
+                    value={textStyle.lineHeight}
+                    onChange={(event) =>
+                      setTextStyle(prev => ({
+                        ...prev,
+                        lineHeight: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="asset-card">
+                <strong>Subtitle</strong>
                 <input
                   value={subtitle}
                   maxLength={80}
+                  placeholder="Enter subtitle"
                   onChange={(event) =>
                     remember(title, event.target.value)
                   }
                 />
-              </label>
 
-              <p className="muted">
-                Text animation comes from the selected preset.
-                Advanced font positioning and keyframes are not
-                connected yet.
-              </p>
+                <label>Font Family</label>
+                <select
+                  value={subtitleStyle.fontFamily}
+                  onChange={(event) =>
+                    setSubtitleStyle(prev => ({
+                      ...prev,
+                      fontFamily: event.target.value
+                    }))
+                  }
+                >
+                  <option>Arial</option>
+                  <option>Arial Black</option>
+                  <option>Calibri</option>
+                  <option>Times New Roman</option>
+                  <option>Verdana</option>
+                  <option>Georgia</option>
+                  <option>Impact</option>
+                  <option>Tahoma</option>
+                  <option>Trebuchet MS</option>
+                  <option>Courier New</option>
+                  <option>Roboto</option>
+                  <option>Open Sans</option>
+                  <option>Montserrat</option>
+                  <option>Poppins</option>
+                  <option>Lato</option>
+                  <option>Oswald</option>
+                </select>
+
+                <label>
+                  Text Size: {subtitleStyle.fontSize}
+                  <input
+                    type="range"
+                    min="1"
+                    max="50"
+                    value={subtitleStyle.fontSize}
+                    onChange={(event) =>
+                      setSubtitleStyle(prev => ({
+                        ...prev,
+                        fontSize: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>Text Colour</label>
+                <input
+                  type="color"
+                  value={subtitleStyle.color}
+                  onChange={(event) =>
+                    setSubtitleStyle(prev => ({
+                      ...prev,
+                      color: event.target.value
+                    }))
+                  }
+                />
+
+                <div className="text-style-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={subtitleStyle.bold}
+                      onChange={(event) =>
+                        setSubtitleStyle(prev => ({
+                          ...prev,
+                          bold: event.target.checked
+                        }))
+                      }
+                    />
+                    Bold
+                  </label>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={subtitleStyle.italic}
+                      onChange={(event) =>
+                        setSubtitleStyle(prev => ({
+                          ...prev,
+                          italic: event.target.checked
+                        }))
+                      }
+                    />
+                    Italic
+                  </label>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={subtitleStyle.underline}
+                      onChange={(event) =>
+                        setSubtitleStyle(prev => ({
+                          ...prev,
+                          underline: event.target.checked
+                        }))
+                      }
+                    />
+                    Underline
+                  </label>
+                </div>
+
+                <label>Text Alignment</label>
+                <select
+                  value={subtitleStyle.align}
+                  onChange={(event) =>
+                    setSubtitleStyle(prev => ({
+                      ...prev,
+                      align: event.target.value
+                    }))
+                  }
+                >
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                  <option value="right">Right</option>
+                </select>
+
+                <label>Outline Colour</label>
+                <input
+                  type="color"
+                  value={subtitleStyle.outlineColor}
+                  onChange={(event) =>
+                    setSubtitleStyle(prev => ({
+                      ...prev,
+                      outlineColor: event.target.value
+                    }))
+                  }
+                />
+
+                <label>
+                  Outline Width: {subtitleStyle.outlineWidth}
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    value={subtitleStyle.outlineWidth}
+                    onChange={(event) =>
+                      setSubtitleStyle(prev => ({
+                        ...prev,
+                        outlineWidth: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>Shadow Colour</label>
+                <input
+                  type="color"
+                  value={subtitleStyle.shadowColor}
+                  onChange={(event) =>
+                    setSubtitleStyle(prev => ({
+                      ...prev,
+                      shadowColor: event.target.value
+                    }))
+                  }
+                />
+
+                <label>
+                  Shadow Blur: {subtitleStyle.shadowBlur}
+                  <input
+                    type="range"
+                    min="0"
+                    max="40"
+                    value={subtitleStyle.shadowBlur}
+                    onChange={(event) =>
+                      setSubtitleStyle(prev => ({
+                        ...prev,
+                        shadowBlur: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  Letter Spacing: {subtitleStyle.letterSpacing}
+                  <input
+                    type="range"
+                    min="0"
+                    max="20"
+                    value={subtitleStyle.letterSpacing}
+                    onChange={(event) =>
+                      setSubtitleStyle(prev => ({
+                        ...prev,
+                        letterSpacing: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  Line Height: {subtitleStyle.lineHeight}
+                  <input
+                    type="range"
+                    min="0.8"
+                    max="2"
+                    step="0.05"
+                    value={subtitleStyle.lineHeight}
+                    onChange={(event) =>
+                      setSubtitleStyle(prev => ({
+                        ...prev,
+                        lineHeight: Number(event.target.value)
+                      }))
+                    }
+                  />
+                </label>
+              </div>
 
               <div className="asset-card">
                 <strong>Current Text Animation</strong>
@@ -835,6 +1242,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               </div>
             </div>
           )}
+
 
           {activeTab === "Audio" && (
             <div className="tool-section">
