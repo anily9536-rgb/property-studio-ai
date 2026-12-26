@@ -1113,7 +1113,36 @@ export function WeddingFilm({
           pointerEvents: "none"
         }}
       />
+      {customGlow > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            mixBlendMode: "screen",
+            boxShadow: `inset 0 0 ${25 + customGlow * 100}px rgba(255,255,255,${customGlow * 0.65})`,
+            background: `radial-gradient(ellipse at center,rgba(255,255,255,${customGlow * 0.2}),transparent 72%)`
+          }}
+        />
+      )}
 
+      {customVignette > 0.005 && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: `radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,${customVignette * 0.9}) 100%)`
+          }}
+        />
+      )}
+
+      {customFlash > 0.005 && frame < Math.round(fps * 0.35) && (
+        <AbsoluteFill
+          style={{
+            pointerEvents: "none",
+            background: "#fff",
+            opacity: customFlash * (1 - frame / Math.max(1, fps * 0.35)),
+            mixBlendMode: "screen"
+          }}
+        />
+      )}
       {/* Cinematic volumetric lighting */}
       <AbsoluteFill
         style={{
