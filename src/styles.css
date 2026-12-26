@@ -1426,3 +1426,44 @@ button {
     grid-column: 1;
   }
 }
+/* PREMIERE PRO BOTTOM TIMELINE */
+.premiere-timeline-panel {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 18px;
+  padding: 16px;
+  background: #111119;
+  border: 1px solid #393948;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.premiere-timeline-panel .section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.premiere-timeline-panel h2 {
+  color: #f1eaff;
+  font-size: 18px;
+}
+
+.premiere-timeline-panel .section-heading span {
+  color: #a98bd5;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.premiere-timeline-panel > * {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .premiere-timeline-panel {
+    padding: 10px;
+    margin-top: 12px;
+  }
+}
