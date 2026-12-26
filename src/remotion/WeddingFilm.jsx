@@ -960,7 +960,8 @@ export function WeddingFilm({
     transform: [
   basePhotoTransform,
   savedMotionStyle.transform || "",
-  savedKeyframeTransform
+    savedKeyframeTransform,
+  liveTransformCss
 ].filter(Boolean).join(" "),
     opacity:
       (usePhotoAnimation ? photoAnimation.opacity : 1) *
