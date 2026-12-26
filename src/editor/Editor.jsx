@@ -712,6 +712,7 @@ const compositionDuration =
               </div>
 
               {preset && (
+              <>
                 <div className="selected-style">
                   <strong>Selected Video Preset</strong>
                   <br />
@@ -778,6 +779,7 @@ const compositionDuration =
 )}
               )}
             </div>
+              </>
           )}
 
           {activeTab === "Text" && (
