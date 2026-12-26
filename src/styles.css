@@ -1202,3 +1202,51 @@ button {
     gap: 12px;
   }
 }
+
+/* PREMIERE TOOLBAR DESIGN */
+.premiere-tool-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  margin: 14px 0;
+  background: #171720;
+  border: 1px solid #363644;
+  border-radius: 12px;
+}
+
+.premiere-tool-button {
+  min-width: 90px;
+  min-height: 42px;
+  padding: 10px 15px;
+  color: #c8c8d4;
+  background: #252532;
+  border: 1px solid #414151;
+  border-radius: 8px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.premiere-tool-button:hover,
+.premiere-tool-button.active {
+  color: #fff;
+  background: #6338a5;
+  border-color: #a47be8;
+  box-shadow: 0 0 12px #8148ce44;
+}
+
+@media (max-width: 600px) {
+  .premiere-tool-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .premiere-tool-button {
+    min-width: 0;
+    padding: 10px 5px;
+    font-size: 11px;
+  }
+}
