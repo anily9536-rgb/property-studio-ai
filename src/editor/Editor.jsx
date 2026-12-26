@@ -515,7 +515,8 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               />
           </div>
 
-          <div className="preview-toolbar">
+          {activeTab === "Media" && (
+  <div className="preview-toolbar">
             <label className="upload-button">
               ＋ Add Photos
               <input
@@ -543,7 +544,8 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
                     
 
             
-          </div>
+                    </div>
+          )}
         </div>
 
         <div className="controls-panel">
