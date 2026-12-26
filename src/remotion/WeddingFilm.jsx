@@ -533,7 +533,60 @@ function SplitPhotoEffect({ photo, state, filter, crop }) {
     </AbsoluteFill>
   );
 }
+function getSavedKeyframe(animation, frame, durationInFrames, fps) {
+  const frames = Array.isArray(animation?.keyframes)
+    ? [...animation.keyframes].sort((a, b) => Number(a.frame) - Number(b.frame))
+    : [];
 
+  if (!frames.length) return null;
+
+  const sourceDuration = Math.max(
+    1,
+    Number(animation.duration || 5) * Number(animation.fps || fps)
+  );
+
+  const position =
+    (frame / Math.max(1, durationInFrames - 1)) * sourceDuration;
+
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+
+  if (position <= Number(first.frame)) return first;
+  if (position >= Number(last.frame)) return last;
+
+  let left = first;
+  let right = last;
+
+  for (let i = 0; i < frames.length - 1; i++) {
+    if (
+      position >= Number(frames[i].frame) &&
+      position <= Number(frames[i + 1].frame)
+    ) {
+      left = frames[i];
+      right = frames[i + 1];
+      break;
+    }
+  }
+
+  const t = clamp(
+    (position - Number(left.frame)) /
+    Math.max(1, Number(right.frame) - Number(left.frame))
+  );
+
+  const value = (key, fallback = 0) => {
+    const a = Number(left[key] ?? fallback);
+    const b = Number(right[key] ?? fallback);
+    return a + (b - a) * t;
+  };
+
+  return {
+    x: value("x"),
+    y: value("y"),
+    scale: Math.max(0.05, value("scale", 1)),
+    rotation: value("rotation"),
+    opacity: clamp(value("opacity", 1))
+  };
+}
 export function WeddingFilm({
   photo,
   videoUrl = "",
@@ -547,7 +600,8 @@ export function WeddingFilm({
   sequenceIndex = 0,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0
+    lyricsOffset = 0,
+  customAnimation = null
 }) {
   const frame = useCurrentFrame();
   const { durationInFrames, fps = FPS_DEFAULT } = useVideoConfig();
@@ -788,20 +842,36 @@ export function WeddingFilm({
   const animationLetterbox = clamp(Number(photoAnimation.letterbox || 0));
   const animationMotionBlur = clamp(Number(photoAnimation.motionBlur || 0), 0, 1);
 
+    const savedKeyframe = getSavedKeyframe(
+    customAnimation,
+    frame,
+    durationInFrames,
+    fps
+  );
+
+  const customEffects = customAnimation?.effects || {};
+  const customGlow = clamp(Number(customEffects.glow || 0) / 100);
+  const customBlur = Math.max(0, Number(customEffects.blur || 0));
+  const customVignette = clamp(Number(customEffects.vignette || 0) / 100);
+  const customFlash = clamp(Number(customEffects.flash || 0) / 100);
+
   const photoAnimationStyle = usePhotoAnimation
     ? {
         transform: getPhotoAnimationTransform(photoAnimation),
-        opacity: photoAnimation.opacity,
-        filter: `blur(${Math.max(0, Number(photoAnimation.blur || 0)) + animationMotionBlur * 8}px)`,
+        opacity: photoAnimation.opacity * (savedKeyframe?.opacity ?? 1),
+        filter: `blur(${Math.max(0, Number(photoAnimation.blur || 0)) + animationMotionBlur * 8 + customBlur}px)`,
         transformStyle: "preserve-3d",
         perspective: `${photoAnimation.perspective}px`,
         boxShadow: `0 25px 60px rgba(0,0,0,${Number(photoAnimation.shadow || 0) * 0.55})`
       }
     : {
-        transform:
-          `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`
+        transform: savedKeyframe
+          ? `translate(${moveX + savedKeyframe.x}px, ${moveY + savedKeyframe.y}px) scale(${scale * savedKeyframe.scale}) rotate(${rotate + savedKeyframe.rotation}deg)`
+          : `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
+        opacity: savedKeyframe?.opacity ?? 1,
+        filter: `blur(${customBlur}px)`,
+        transformStyle: "preserve-3d"
       };
-
   const titleProgress = interpolate(
     frame,
     [durationInFrames * 0.04, durationInFrames * 0.2],
@@ -915,7 +985,8 @@ export function WeddingFilm({
     transitionProgress,
     frame
   );
-
+            ...photoAnimationStyle,
+            ...transitionStyle
   delete transitionStyle.transform;
 
   const isFlash = ["flash-cut", "zoom-blur", "film-burn"].includes(
