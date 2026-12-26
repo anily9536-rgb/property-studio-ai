@@ -437,7 +437,8 @@ export function RemotionPreview({
   audioCropEnd = 0,
     customAnimation = null,
   playerRef = null,
-  onFrameUpdate = () => {}
+    onFrameUpdate = () => {},
+  onTransformChange = () => {}
 }) {
   const photoList = photos.length
     ? photos.filter(item => item?.url)
