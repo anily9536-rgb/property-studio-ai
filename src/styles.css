@@ -879,3 +879,252 @@ button {
     flex: 1 1 100%;
   }
 }
+
+/* PROFESSIONAL MULTI-TRACK TIMELINE */
+
+.pro-timeline {
+  width: 100%;
+  min-width: 0;
+  margin-top: 18px;
+  padding: 14px;
+  background: #0d0c15;
+  border: 1px solid #49305f;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.pro-timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pro-timeline-header strong,
+.pro-timeline-header small {
+  display: block;
+}
+
+.pro-timeline-header strong {
+  color: #fff;
+  font-size: 14px;
+}
+
+.pro-timeline-header small {
+  margin-top: 5px;
+  color: #b69acb;
+  font-size: 11px;
+}
+
+.pro-timeline button {
+  color: #fff;
+  background: #281a38;
+  border: 1px solid #70439a;
+  border-radius: 7px;
+  padding: 8px 11px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.timeline-scroll {
+  position: relative;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 10px;
+  background: #11101a;
+  border-radius: 9px;
+  touch-action: pan-x;
+}
+
+.timeline-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.timeline-scroll::-webkit-scrollbar-thumb {
+  background: #70439a;
+  border-radius: 10px;
+}
+
+.timeline-ruler-pro,
+.timeline-track-pro {
+  display: flex;
+  align-items: center;
+  min-width: 600px;
+  gap: 5px;
+  padding: 8px;
+  border-bottom: 1px solid #30263d;
+}
+
+.timeline-ruler-pro {
+  justify-content: space-between;
+  background: #1a1523;
+}
+
+.timeline-ruler-pro button {
+  padding: 5px;
+  color: #c5a6e5;
+  background: transparent;
+  border: 0;
+}
+
+.timeline-track-pro b {
+  flex: 0 0 75px;
+  color: #c8b4dc;
+  font-size: 10px;
+}
+
+.timeline-lane {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  min-height: 43px;
+  background: #191622;
+  border-radius: 6px;
+}
+
+.timeline-clip {
+  min-width: 70px;
+  min-height: 29px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+}
+
+.timeline-clip.video {
+  position: absolute;
+  background: #174b60;
+  border-color: #2684a7;
+}
+
+.timeline-clip.photo {
+  position: absolute;
+  background: #49306b;
+  border-color: #9660c9;
+}
+
+.timeline-clip.audio {
+  background: #174d42;
+  border-color: #319b7c;
+}
+
+.timeline-empty {
+  padding: 8px;
+  color: #777083;
+  font-size: 10px;
+}
+
+.timeline-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  color: #d9b7ff;
+  font-size: 11px;
+}
+
+.timeline-toggle input {
+  accent-color: #a855f7;
+}
+
+.timeline-lane input[type="color"] {
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+  background: #171520;
+  border: 1px solid #49305f;
+  border-radius: 5px;
+}
+
+.keyframe-lane {
+  min-height: 43px;
+}
+
+.keyframe-diamond {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+  color: #f5c542 !important;
+  background: transparent !important;
+  border: 0 !important;
+  font-size: 18px !important;
+}
+
+.keyframe-diamond.selected {
+  color: #ff7bcb !important;
+  text-shadow: 0 0 10px #ff7bcb;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 10px;
+  z-index: 5;
+  width: 2px;
+  background: #ff4f78;
+  pointer-events: none;
+}
+
+.timeline-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: #d8a9ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.timeline-scrubber input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #a855f7;
+}
+
+.timeline-keyframe-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  background: #191622;
+  border: 1px solid #49305f;
+  border-radius: 10px;
+}
+
+.timeline-keyframe-editor strong {
+  grid-column: 1 / -1;
+  color: #d8a9ff;
+  font-size: 12px;
+}
+
+.timeline-keyframe-editor label {
+  color: #c9c2d8;
+  font-size: 10px;
+}
+
+.timeline-keyframe-editor input {
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px;
+  color: white;
+  background: #0d0d15;
+  border: 1px solid #49305f;
+  border-radius: 6px;
+}
+
+@media (max-width: 600px) {
+  .pro-timeline {
+    padding: 9px;
+  }
+
+  .timeline-keyframe-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+}
