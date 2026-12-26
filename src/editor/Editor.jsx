@@ -540,16 +540,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
                 <option>4:5</option>
               </select>
             </label>
-                    <EditorTimeline
-            duration={Math.max(1, compositionDuration)}
-            photos={photos}
-            videos={videoAsset}
-            audioName={audioName}
-            animation={appliedAnimation}
-            currentTime={timelineTime}
-            onSeek={handleTimelineSeek}
-            onAnimationChange={setAppliedAnimation}
-          />
+                    
 
             
           </div>
