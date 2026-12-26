@@ -1097,6 +1097,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
     onVideosChange={setVideoAsset}
     />
 </section>
+      )}
       {activeTab === "Media" && (
   <section className="video-engine-panel">
         <VideoEngine
