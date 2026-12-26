@@ -5,7 +5,7 @@ import { VideoEngine } from "./VideoEngine.jsx";
 import { LyricsEditor } from "./LyricsEditor.jsx";
 import { ExportStudio } from "./ExportStudio.jsx";
 import { analyzeSong } from "../audio/beatAnalyzer.js";
-
+import AnimationGallery from "./AnimationGallery.jsx";
 function readPhotoAsDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -38,7 +38,8 @@ function formatAudioTime(seconds) {
 export function Editor() {
   const [category, setCategory] = useState("wedding");
   const [presetId, setPresetId] = useState("wedding-001");
-
+const [showAnimationGallery, setShowAnimationGallery] = useState(false);
+const [appliedAnimation, setAppliedAnimation] = useState(null);
   const [photos, setPhotos] = useState([]);
   const photosRef = useRef([]);
   const photo = photos[0]?.url || "";
@@ -740,6 +741,41 @@ const compositionDuration =
                   <br />
                   Sound Cue: {preset.soundCue}
                 </div>
+              {category === "wedding" && (
+  <div className="animation-gallery-entry">
+    <button
+      type="button"
+      className="tool-button"
+      style={{ width: "100%", marginTop: 16, padding: 14 }}
+      onClick={() =>
+        setShowAnimationGallery((previous) => !previous)
+      }
+    >
+      🎞 {showAnimationGallery
+        ? "Close Animation Gallery"
+        : "Open Wedding Animation Gallery"}
+    </button>
+
+    {showAnimationGallery && (
+      <AnimationGallery
+        animation={appliedAnimation || undefined}
+        onApply={(animation) => {
+          setAppliedAnimation(animation);
+        }}
+      />
+    )}
+
+    {appliedAnimation && (
+      <div className="asset-card">
+        <strong>Selected Custom Animation</strong>
+        <p>{appliedAnimation.name}</p>
+        <p>Motion: {appliedAnimation.motion}</p>
+        <p>Transition: {appliedAnimation.transition}</p>
+        <p>Duration: {appliedAnimation.duration}s</p>
+      </div>
+    )}
+  </div>
+)}
               )}
             </div>
           )}
