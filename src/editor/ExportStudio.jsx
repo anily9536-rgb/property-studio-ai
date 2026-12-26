@@ -74,7 +74,8 @@ subtitleStyle = {},
   beatData = null,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0,
+    lyricsOffset = 0,
+  lyricStyle = {},
   audioCropStart = 0,
   audioCropEnd = 0,
   customAnimation = null
@@ -153,6 +154,7 @@ subtitleStyle,
         lyrics,
         lyricsEnabled,
         lyricsOffset,
+        lyricStyle,
         customAnimation
       };
 
