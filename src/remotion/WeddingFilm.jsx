@@ -1201,20 +1201,36 @@ export function WeddingFilm({
                   }}
                 />
               ) : (
-                <Img
-                  src={photo}
-                  alt="Preview"
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    objectPosition: crop,
-                    filter: imageFilter,
-                    opacity: photoOpacity
-                  }}
-                />
-              )}
+                
+                {customAnimation?.chromaKey?.enabled ? (
+                  <ChromaKeyImage
+                    src={photo}
+                    enabled={true}
+                    color={customAnimation.chromaKey.color}
+                    tolerance={customAnimation.chromaKey.tolerance}
+                    softness={customAnimation.chromaKey.softness}
+                    style={{
+                      objectPosition: crop,
+                      filter: imageFilter,
+                      opacity: photoOpacity
+                    }}
+                  />
+                ) : (
+                  <Img
+                    src={photo}
+                    alt="Preview"
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      objectPosition: crop,
+                      filter: imageFilter,
+                      opacity: photoOpacity
+                    }}
+                  />
+                )}
+
             </>
           )}
         </AbsoluteFill>
