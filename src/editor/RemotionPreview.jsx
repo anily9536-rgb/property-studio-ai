@@ -435,20 +435,21 @@ export function RemotionPreview({
   lyricsOffset = 0,
   audioCropStart = 0,
   audioCropEnd = 0,
-    customAnimation = null,
+  customAnimation = null,
   playerRef = null,
-    onFrameUpdate = () => {},
+  onFrameUpdate = () => {},
   onTransformChange = () => {}
 }) {
-    const gestureRef = useRef(new Map());
+  const gestureRef = useRef(new Map());
   const gestureStartRef = useRef(null);
   const [gestureTransform, setGestureTransform] = useState(null);
-  const currentFrameRef = useRef(0);
 
   function handleGestureStart(event) {
     if (
       event.target.closest("button, input, [role='button']")
-    ) return;
+    ) {
+      return;
+    }
 
     event.currentTarget.setPointerCapture(event.pointerId);
 
@@ -457,28 +458,34 @@ export function RemotionPreview({
       y: event.clientY
     });
 
-    if (gestureRef.current.size >= 1) {
-      const points = [...gestureRef.current.values()];
-      const first = points[0];
-      const second = points[1] || first;
+    const points = [...gestureRef.current.values()];
+    const first = points[0];
+    const second = points[1] || first;
 
-      gestureStartRef.current = {
-        x: first.x,
-        y: first.y,
-        distance: Math.hypot(second.x - first.x, second.y - first.y),
-        angle: Math.atan2(second.y - first.y, second.x - first.x),
-        transform: gestureTransform || {
-          x: 0,
-          y: 0,
-          scale: 1,
-          rotation: 0
-        }
-      };
-    }
+    gestureStartRef.current = {
+      x: first.x,
+      y: first.y,
+      distance: Math.hypot(
+        second.x - first.x,
+        second.y - first.y
+      ),
+      angle: Math.atan2(
+        second.y - first.y,
+        second.x - first.x
+      ),
+      transform: gestureTransform || {
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0
+      }
+    };
   }
 
   function handleGestureMove(event) {
-    if (!gestureRef.current.has(event.pointerId)) return;
+    if (!gestureRef.current.has(event.pointerId)) {
+      return;
+    }
 
     gestureRef.current.set(event.pointerId, {
       x: event.clientX,
@@ -488,7 +495,9 @@ export function RemotionPreview({
     const points = [...gestureRef.current.values()];
     const start = gestureStartRef.current;
 
-    if (!start || !points.length) return;
+    if (!start || !points.length) {
+      return;
+    }
 
     const first = points[0];
     const second = points[1] || first;
@@ -525,19 +534,25 @@ export function RemotionPreview({
   }
 
   function handleGestureEnd(event) {
-    if (!gestureRef.current.has(event.pointerId)) return;
+    if (!gestureRef.current.has(event.pointerId)) {
+      return;
+    }
 
     gestureRef.current.delete(event.pointerId);
 
-    if (gestureRef.current.size === 0 && gestureTransform) {
-      onTransformChange({
-        ...gestureTransform
+    if (gestureRef.current.size === 0) {
+      setGestureTransform(current => {
+        if (current) {
+          onTransformChange({ ...current });
+        }
+
+        return null;
       });
 
       gestureStartRef.current = null;
-      setGestureTransform(null);
     }
   }
+
   const photoList = photos.length
     ? photos.filter(item => item?.url)
     : photo
@@ -642,19 +657,29 @@ export function RemotionPreview({
     animationKey
   ].join("::");
 
+  const previewAnimation = gestureTransform
+    ? {
+        ...(customAnimation || {}),
+        liveTransform: gestureTransform
+      }
+    : customAnimation;
+
   return (
-  <div
-    className="remotion-preview"
-    onPointerDown={handleGestureStart}
-    onPointerMove={handleGestureMove}
-    onPointerUp={handleGestureEnd}
-    onPointerCancel={handleGestureEnd}
-    style={{ touchAction: "none" }}
-  >
+    <div
+      className="remotion-preview"
+      onPointerDown={handleGestureStart}
+      onPointerMove={handleGestureMove}
+      onPointerUp={handleGestureEnd}
+      onPointerCancel={handleGestureEnd}
+      style={{
+        touchAction: "none",
+        userSelect: "none"
+      }}
+    >
       <PreviewErrorBoundary resetKey={resetKey}>
         <Player
           key={resetKey}
-                    ref={playerRef}
+          ref={playerRef}
           onFrameUpdate={onFrameUpdate}
           component={MultiAssetFilm}
           errorFallback={PreviewErrorFallback}
@@ -672,7 +697,7 @@ export function RemotionPreview({
             lyrics,
             lyricsEnabled,
             lyricsOffset,
-            customAnimation
+            customAnimation: previewAnimation
           }}
           durationInFrames={safeDuration}
           compositionWidth={previewWidth}
