@@ -895,7 +895,11 @@ export function WeddingFilm({
   const customBlur = Math.max(0, Number(customEffects.blur || 0));
   const customVignette = clamp(Number(customEffects.vignette || 0) / 100);
   const customFlash = clamp(Number(customEffects.flash || 0) / 100);
-
+  const savedMotionStyle = getSavedMotionStyle(
+    customAnimation,
+    frame,
+    durationInFrames
+  );
     const basePhotoTransform = usePhotoAnimation
     ? getPhotoAnimationTransform(photoAnimation)
     : `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`;
@@ -905,7 +909,11 @@ export function WeddingFilm({
     : "";
 
   const photoAnimationStyle = {
-    transform: `${basePhotoTransform} ${savedKeyframeTransform}`.trim(),
+    transform: [
+  basePhotoTransform,
+  savedMotionStyle.transform || "",
+  savedKeyframeTransform
+].filter(Boolean).join(" "),
     opacity:
       (usePhotoAnimation ? photoAnimation.opacity : 1) *
       (savedKeyframe?.opacity ?? 1),
