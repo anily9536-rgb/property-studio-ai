@@ -166,7 +166,8 @@ subtitleStyle,
   beatData,
   lyrics,
   lyricsEnabled,
-  lyricsOffset,
+    lyricsOffset,
+  lyricStyle = {},
   customAnimation = null
 }) {
   const frame = useCurrentFrame();
@@ -296,6 +297,7 @@ subtitleStyle,
                 lyrics={lyrics}
                 lyricsEnabled={lyricsEnabled}
                 lyricsOffset={lyricsOffset}
+                lyricStyle={lyricStyle}
                 customAnimation={customAnimation}
               />
             </Sequence>
@@ -323,7 +325,8 @@ export function MultiAssetFilm({
   beatData,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0,
+    lyricsOffset = 0,
+  lyricStyle = {},
   customAnimation = null
 }) {
 
@@ -382,6 +385,7 @@ subtitleStyle={subtitleStyle}
           lyrics={lyrics}
           lyricsEnabled={lyricsEnabled}
           lyricsOffset={lyricsOffset}
+          lyricStyle={lyricStyle}
           customAnimation={customAnimation}
         />
       )}
@@ -422,6 +426,7 @@ subtitleStyle={subtitleStyle}
               lyrics={lyrics}
               lyricsEnabled={lyricsEnabled}
               lyricsOffset={lyricsOffset}
+              lyricStyle={lyricStyle}
               customAnimation={customAnimation}
             />
           </Sequence>
@@ -447,7 +452,8 @@ subtitleStyle,
   beatData = null,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0,
+    lyricsOffset = 0,
+  lyricStyle = {},
   audioCropStart = 0,
   audioCropEnd = 0,
   customAnimation = null,
@@ -714,6 +720,7 @@ subtitleStyle,
             lyrics,
             lyricsEnabled,
             lyricsOffset,
+            lyricStyle,
             customAnimation: previewAnimation
           }}
           durationInFrames={safeDuration}
