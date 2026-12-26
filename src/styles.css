@@ -1467,3 +1467,209 @@ button {
     margin-top: 12px;
   }
 }
+
+/* PREMIERE PRO ADVANCED TIMELINE DESIGN */
+
+.premiere-timeline {
+  width: 100%;
+  box-sizing: border-box;
+  background: #101018;
+  border: 1px solid #383849;
+  border-radius: 12px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.premiere-timeline .pro-timeline-header strong {
+  color: #f4f0ff;
+  font-size: 15px;
+  letter-spacing: 0.6px;
+}
+
+.premiere-timeline .pro-timeline-header small {
+  color: #a9a4ba;
+}
+
+.premiere-timeline .timeline-scroll {
+  background: #0b0b12;
+  border: 1px solid #30303e;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: #69518d #171722;
+}
+
+.premiere-timeline .timeline-ruler-pro,
+.premiere-timeline .timeline-track-pro {
+  display: flex;
+  align-items: center;
+  min-width: 760px;
+  min-height: 57px;
+  gap: 0;
+  padding: 7px 9px;
+  border-bottom: 1px solid #292936;
+}
+
+.premiere-timeline .timeline-ruler-pro {
+  min-height: 42px;
+  background: #191923;
+}
+
+.premiere-timeline .timeline-ruler-pro > b,
+.premiere-timeline .timeline-track-pro > b {
+  flex: 0 0 100px;
+  color: #aaa6bd;
+  font-size: 10px;
+  letter-spacing: 0.7px;
+}
+
+.premiere-timeline .timeline-ruler-scale {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  min-width: 0;
+  border-bottom: 1px solid #454253;
+}
+
+.premiere-timeline .timeline-ruler-scale button {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  padding: 3px 4px;
+  color: #bcb5d0;
+  background: transparent;
+  border: 0;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.premiere-timeline .timeline-lane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 39px;
+  background: #171722;
+  border: 1px solid #292939;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.premiere-timeline .timeline-clip {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 29px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.premiere-timeline .timeline-clip.video {
+  position: absolute;
+  top: 4px;
+  background: #164b61;
+  border: 1px solid #278db3;
+}
+
+.premiere-timeline .timeline-clip.photo {
+  position: absolute;
+  top: 4px;
+  background: #49316b;
+  border: 1px solid #9564c6;
+}
+
+.premiere-timeline .timeline-clip.effect {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 100%;
+  background: #67451d;
+  border: 1px solid #c38a38;
+  color: #ffe0a0;
+}
+
+.premiere-timeline .timeline-clip.audio {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 100%;
+  background: #174d40;
+  border: 1px solid #32a17e;
+  color: #baffdf;
+}
+
+.premiere-timeline .keyframe-lane {
+  overflow: visible;
+}
+
+.premiere-timeline .keyframe-diamond {
+  top: 8px;
+  z-index: 3;
+  cursor: pointer;
+}
+
+.premiere-timeline .timeline-playhead {
+  left: 100px;
+  top: 0;
+  bottom: 10px;
+  width: 2px;
+  background: #ff526f;
+  box-shadow: 0 0 8px #ff526f;
+  z-index: 5;
+}
+
+.premiere-timeline .timeline-empty {
+  color: #77778b;
+  font-size: 10px;
+}
+
+.premiere-timeline .timeline-keyframe-editor {
+  background: #171722;
+  border-color: #39394b;
+}
+
+.premiere-timeline .timeline-keyframe-editor label {
+  color: #c8c4d8;
+}
+
+.premiere-timeline .timeline-keyframe-editor input {
+  box-sizing: border-box;
+  background: #0d0d15;
+  border-color: #414154;
+}
+
+.premiere-timeline .timeline-scrubber {
+  color: #c5a4f5;
+}
+
+.premiere-timeline .timeline-scrubber input {
+  accent-color: #a855f7;
+}
+
+@media (max-width: 600px) {
+  .premiere-timeline {
+    padding: 9px;
+  }
+
+  .premiere-timeline .timeline-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .premiere-timeline .timeline-ruler-pro,
+  .premiere-timeline .timeline-track-pro {
+    min-width: 760px;
+  }
+
+  .premiere-timeline .timeline-keyframe-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .premiere-timeline .pro-timeline-header {
+    align-items: flex-start;
+  }
+}
