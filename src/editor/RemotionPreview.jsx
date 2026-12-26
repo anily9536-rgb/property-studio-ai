@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import React, { Component, useRef, useState } from "react";
 import { Player } from "@remotion/player";
 import { Audio } from "@remotion/media";
 import {
