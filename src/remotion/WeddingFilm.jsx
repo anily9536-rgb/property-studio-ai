@@ -980,15 +980,13 @@ export function WeddingFilm({
     { extrapolateRight: "clamp" }
   );
 
-  const transitionStyle = getEngineTransitionStyle(
+      const transitionStyle = getEngineTransitionStyle(
     effectsProfile,
     transitionProgress,
     frame
   );
-            ...photoAnimationStyle,
-            ...transitionStyle
-  delete transitionStyle.transform;
 
+  delete transitionStyle.transform;
   const isFlash = ["flash-cut", "zoom-blur", "film-burn"].includes(
     preset.transition
   );
