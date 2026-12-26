@@ -51,6 +51,49 @@ const [appliedAnimation, setAppliedAnimation] = useState(null);
     playerRef.current?.seekTo(frame);
     setTimelineTime(seconds);
   }
+  
+  function handlePreviewTransform(transform) {
+    const frame = Math.max(0, Math.round(timelineTime * 30));
+
+    setAppliedAnimation((previous) => {
+      if (!previous) return previous;
+
+      const keyframes = Array.isArray(previous.keyframes)
+        ? [...previous.keyframes]
+        : [];
+
+      const keyframe = {
+        id: `preview-${frame}`,
+        frame,
+        x: Number(transform.x) || 0,
+        y: Number(transform.y) || 0,
+        scale: Math.max(0.05, Number(transform.scale) || 1),
+        rotation: Number(transform.rotation) || 0,
+        opacity: 1
+      };
+
+      const existingIndex = keyframes.findIndex(
+        (item) => Number(item.frame) === frame
+      );
+
+      if (existingIndex >= 0) {
+        keyframes[existingIndex] = {
+          ...keyframes[existingIndex],
+          ...keyframe
+        };
+      } else {
+        keyframes.push(keyframe);
+      }
+
+      keyframes.sort((a, b) => a.frame - b.frame);
+
+      return {
+        ...previous,
+        keyframes
+      };
+    });
+  }
+
   const photo = photos[0]?.url || "";
 
   const [videoAsset, setVideoAsset] = useState([]);
