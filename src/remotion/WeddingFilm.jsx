@@ -1184,7 +1184,7 @@ export function WeddingFilm({
             />
           ) : (
             <>
-              {hasVideo ? (
+                            {hasVideo ? (
                 <Video
                   src={videoUrl}
                   trimBefore={videoStartFrame}
@@ -1200,9 +1200,8 @@ export function WeddingFilm({
                     opacity: photoOpacity
                   }}
                 />
-              
-                
-                                {customAnimation?.chromaKey?.enabled ? (
+              ) : (
+                customAnimation?.chromaKey?.enabled ? (
                   <ChromaKeyImage
                     src={photo}
                     enabled={true}
