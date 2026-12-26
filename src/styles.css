@@ -1343,3 +1343,86 @@ button {
     padding: 13px;
   }
 }
+
+/* PREMIERE PRO THREE-PANEL WORKSPACE */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.preview-panel {
+  grid-column: 1;
+  min-width: 0;
+  background: #111119;
+  border: 1px solid #393948;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.controls-panel {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  align-items: start;
+}
+
+.controls-panel > .section-heading {
+  grid-column: 1 / -1;
+}
+
+.left-tools,
+.right-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.left-tools {
+  grid-column: 1;
+}
+
+.right-tools {
+  grid-column: 2;
+}
+
+.left-tools > .tool-section,
+.right-tools > .tool-section {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1b1b27;
+  border: 1px solid #3b3b4b;
+  border-radius: 10px;
+  padding: 13px;
+}
+
+.left-tools h3,
+.right-tools h3 {
+  color: #d9c2ff;
+}
+
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-panel,
+  .controls-panel {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .controls-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .left-tools,
+  .right-tools {
+    grid-column: 1;
+  }
+}
