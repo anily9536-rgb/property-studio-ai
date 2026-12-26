@@ -1250,3 +1250,51 @@ button {
     font-size: 11px;
   }
 }
+
+/* PREMIERE PRO TITLE STUDIO */
+.text-controls {
+  background: linear-gradient(145deg, #20202d, #171721);
+  border: 1px solid #62449a !important;
+  border-radius: 12px;
+  padding: 18px !important;
+}
+
+.text-controls h3 {
+  color: #d8baff !important;
+  font-size: 17px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #464052;
+}
+
+.text-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+  color: #ded9e8;
+  font-weight: 600;
+}
+
+.text-controls input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: #fff;
+  background: #11111a;
+  border: 1px solid #514663;
+  border-radius: 8px;
+  outline: none;
+}
+
+.text-controls input:focus {
+  border-color: #ae83ed;
+  box-shadow: 0 0 0 2px #9860db33;
+}
+
+.text-controls .asset-card {
+  background: #292236;
+  border: 1px solid #594275;
+  border-radius: 9px;
+  padding: 14px;
+  margin-top: 14px;
+}
