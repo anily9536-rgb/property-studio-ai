@@ -1050,6 +1050,80 @@ export function WeddingFilm({
   );
 
   delete transitionStyle.transform;
+    const customTransition = customAnimation?.transition || "fade";
+  const customTransitionProgress = interpolate(
+    frame,
+    [0, Math.max(1, durationInFrames * 0.12)],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp"
+    }
+  );
+
+  const customTransitionStyle = (() => {
+    const p = customTransitionProgress;
+
+    switch (customTransition) {
+      case "fade":
+        return { opacity: p };
+
+      case "dissolve":
+        return {
+          opacity: p,
+          filter: `blur(${(1 - p) * 12}px)`
+        };
+
+      case "zoom":
+        return {
+          opacity: p,
+          transform: `scale(${1.3 - p * 0.3})`
+        };
+
+      case "blur":
+        return {
+          filter: `blur(${(1 - p) * 22}px)`
+        };
+
+      case "wipe":
+        return {
+          clipPath: `inset(0 ${(1 - p) * 100}% 0 0)`
+        };
+
+      case "spin":
+        return {
+          opacity: p,
+          transform: `rotate(${(1 - p) * -15}deg) scale(${1.2 - p * 0.2})`
+        };
+
+      case "flash":
+        return {
+          filter: `brightness(${1 + (1 - p) * 2})`
+        };
+
+      default:
+        return {};
+    }
+  })();
+
+  const finalPhotoStyle = {
+    ...photoAnimationStyle,
+    ...transitionStyle,
+    opacity:
+      (transitionStyle.opacity ?? photoAnimationStyle.opacity ?? 1) *
+      (customTransitionStyle.opacity ?? 1),
+    transform: [
+      transitionStyle.transform || photoAnimationStyle.transform || "",
+      customTransitionStyle.transform || ""
+    ].filter(Boolean).join(" "),
+    filter: [
+      transitionStyle.filter || photoAnimationStyle.filter || "",
+      customTransitionStyle.filter || ""
+    ].filter(Boolean).join(" "),
+    ...(customTransitionStyle.clipPath
+      ? { clipPath: customTransitionStyle.clipPath }
+      : {})
+  };
   const isFlash = ["flash-cut", "zoom-blur", "film-burn"].includes(
     preset.transition
   );
