@@ -777,7 +777,7 @@ const compositionDuration =
     )}
   </div>
 )}
-                            )}
+                            
               </>
               )}
             </div>
