@@ -436,6 +436,8 @@ export function RemotionPreview({
   audioCropStart = 0,
   audioCropEnd = 0,
   customAnimation = null
+    playerRef = null,
+  onFrameUpdate = () => {}
 }) {
   const photoList = photos.length
     ? photos.filter(item => item?.url)
@@ -546,6 +548,8 @@ export function RemotionPreview({
       <PreviewErrorBoundary resetKey={resetKey}>
         <Player
           key={resetKey}
+                    ref={playerRef}
+          onFrameUpdate={onFrameUpdate}
           component={MultiAssetFilm}
           errorFallback={PreviewErrorFallback}
           inputProps={{
