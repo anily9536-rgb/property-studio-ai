@@ -925,6 +925,9 @@ export function WeddingFilm({
       customBlur * 0.15
     }px)`,
     transformStyle: "preserve-3d",
+        ...(savedMotionStyle.clipPath
+      ? { clipPath: savedMotionStyle.clipPath }
+      : {}),
     ...(usePhotoAnimation
       ? {
           perspective: `${photoAnimation.perspective}px`,
