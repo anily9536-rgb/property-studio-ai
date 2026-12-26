@@ -305,12 +305,14 @@ subtitleStyle={subtitleStyle}
 }
 
 export function MultiAssetFilm({
+
+export function MultiAssetFilm({
   photos = [],
   videos = [],
   title,
   subtitle,
-  textStyle,
-subtitleStyle,
+  textStyle = {},
+  subtitleStyle = {},
   presetId,
   audioUrl,
   volume,
@@ -321,9 +323,8 @@ subtitleStyle,
   lyricsEnabled = true,
   lyricsOffset = 0,
   customAnimation = null
-  textStyle,
-subtitleStyle
 }) {
+
   const photoTimelineFrames =
     getPhotoTimelineFrames(photos.length);
 
