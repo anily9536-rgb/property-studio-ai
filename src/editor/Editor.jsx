@@ -553,7 +553,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             <span>EDITOR TOOLS</span>
           </div>
 
-          {activeTab === "Media" && (
+          {true && (
             <div className="tool-section">
               <p className="muted">
                 Import and manage your creative assets.
@@ -617,7 +617,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {activeTab === "Presets" && (
+          {true && (
             <div className="tool-section">
               <p className="muted">
                 Browse the video preset library by business category.
@@ -759,7 +759,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               )}
             </div>
                     )}
-          {activeTab === "Text" && (
+          {true && (
             <div className="tool-section text-controls">
               <h3>Typography & Titles</h3>
 
@@ -800,7 +800,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {activeTab === "Audio" && (
+          {true && (
             <div className="tool-section">
               <h3>🎵 Audio Studio</h3>
 
@@ -1008,7 +1008,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {activeTab === "Adjust" && (
+          {true && (
             <div className="tool-section">
               <h3>Clip & Canvas Adjustments</h3>
 
