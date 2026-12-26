@@ -855,23 +855,34 @@ export function WeddingFilm({
   const customVignette = clamp(Number(customEffects.vignette || 0) / 100);
   const customFlash = clamp(Number(customEffects.flash || 0) / 100);
 
-  const photoAnimationStyle = usePhotoAnimation
-    ? {
-        transform: getPhotoAnimationTransform(photoAnimation),
-        opacity: photoAnimation.opacity * (savedKeyframe?.opacity ?? 1),
-        filter: `blur(${Math.max(0, Number(photoAnimation.blur || 0)) + animationMotionBlur * 8 + customBlur}px)`,
-        transformStyle: "preserve-3d",
-        perspective: `${photoAnimation.perspective}px`,
-        boxShadow: `0 25px 60px rgba(0,0,0,${Number(photoAnimation.shadow || 0) * 0.55})`
-      }
-    : {
-        transform: savedKeyframe
-          ? `translate(${moveX + savedKeyframe.x}px, ${moveY + savedKeyframe.y}px) scale(${scale * savedKeyframe.scale}) rotate(${rotate + savedKeyframe.rotation}deg)`
-          : `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`,
-        opacity: savedKeyframe?.opacity ?? 1,
-        filter: `blur(${customBlur}px)`,
-        transformStyle: "preserve-3d"
-      };
+    const basePhotoTransform = usePhotoAnimation
+    ? getPhotoAnimationTransform(photoAnimation)
+    : `translate(${moveX}px, ${moveY}px) scale(${scale}) rotate(${rotate}deg)`;
+
+  const savedKeyframeTransform = savedKeyframe
+    ? `translate(${savedKeyframe.x}px, ${savedKeyframe.y}px) scale(${savedKeyframe.scale}) rotate(${savedKeyframe.rotation}deg)`
+    : "";
+
+  const photoAnimationStyle = {
+    transform: `${basePhotoTransform} ${savedKeyframeTransform}`.trim(),
+    opacity:
+      (usePhotoAnimation ? photoAnimation.opacity : 1) *
+      (savedKeyframe?.opacity ?? 1),
+    filter: `blur(${
+      (usePhotoAnimation
+        ? Math.max(0, Number(photoAnimation.blur || 0)) +
+          animationMotionBlur * 8
+        : 0) +
+      customBlur * 0.15
+    }px)`,
+    transformStyle: "preserve-3d",
+    ...(usePhotoAnimation
+      ? {
+          perspective: `${photoAnimation.perspective}px`,
+          boxShadow: `0 25px 60px rgba(0,0,0,${Number(photoAnimation.shadow || 0) * 0.55})`
+        }
+      : {})
+  };
   const titleProgress = interpolate(
     frame,
     [durationInFrames * 0.04, durationInFrames * 0.2],
