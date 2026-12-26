@@ -283,6 +283,8 @@ function PhotoConveyor({
                 photo={item.url}
                 title={title}
                 subtitle={subtitle}
+                textStyle={textStyle}
+subtitleStyle={subtitleStyle}
                 presetId={presetId}
                 beatData={beatData}
                 sequenceStartSeconds={
@@ -307,6 +309,8 @@ export function MultiAssetFilm({
   videos = [],
   title,
   subtitle,
+  textStyle,
+subtitleStyle,
   presetId,
   audioUrl,
   volume,
@@ -317,6 +321,8 @@ export function MultiAssetFilm({
   lyricsEnabled = true,
   lyricsOffset = 0,
   customAnimation = null
+  textStyle,
+subtitleStyle
 }) {
   const photoTimelineFrames =
     getPhotoTimelineFrames(photos.length);
@@ -400,6 +406,8 @@ export function MultiAssetFilm({
               trimEndSeconds={end}
               title={title}
               subtitle={subtitle}
+              textStyle={textStyle}
+subtitleStyle={subtitleStyle}
               presetId={presetId}
               beatData={beatData}
               sequenceStartSeconds={
@@ -424,6 +432,8 @@ export function RemotionPreview({
   videos = [],
   title,
   subtitle,
+  textStyle,
+subtitleStyle,
   presetId,
   aspect = "9:16",
   audioUrl = "",
@@ -688,6 +698,8 @@ export function RemotionPreview({
             videos: videoList,
             title,
             subtitle,
+            textStyle,
+subtitleStyle,
             presetId,
             audioUrl,
             volume,
