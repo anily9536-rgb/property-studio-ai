@@ -587,6 +587,47 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
     opacity: clamp(value("opacity", 1))
   };
 }
+function getSavedMotionStyle(animation, frame, durationInFrames) {
+  const motion = animation?.motion || "ken-burns-in";
+  const progress = clamp(
+    frame / Math.max(1, durationInFrames - 1)
+  );
+
+  const ease = progress * progress * (3 - 2 * progress);
+
+  switch (motion) {
+    case "ken-burns-in":
+      return { transform: `scale(${1 + ease * 0.2})` };
+
+    case "ken-burns-out":
+      return { transform: `scale(${1.2 - ease * 0.2})` };
+
+    case "pan-horizontal":
+      return { transform: `translateX(${-5 + ease * 10}%) scale(1.1)` };
+
+    case "pan-vertical":
+      return { transform: `translateY(${-5 + ease * 10}%) scale(1.1)` };
+
+    case "diagonal-drift":
+      return {
+        transform: `translate(${-4 + ease * 8}%, ${-4 + ease * 8}%) scale(1.15)`
+      };
+
+    case "3d-zoom":
+      return {
+        transform: `perspective(1000px) scale(${1 + ease * 0.2}) rotateY(${(1 - ease) * 8}deg)`
+      };
+
+    case "static-reveal":
+      return {
+        transform: "scale(1)",
+        clipPath: `inset(0 ${100 - ease * 100}% 0 0)`
+      };
+
+    default:
+      return {};
+  }
+}
 export function WeddingFilm({
   photo,
   videoUrl = "",
