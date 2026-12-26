@@ -1,6 +1,7 @@
 
 import React from "react";
 import { ChromaKeyImage } from "./ChromaKeyImage.jsx";
+import { ChromaKeyVideo } from "./ChromaKeyVideo.jsx";
 import {
   AbsoluteFill,
   Img,
@@ -1185,20 +1186,38 @@ export function WeddingFilm({
           ) : (
             <>
                             {hasVideo ? (
-                <Video
-                  src={videoUrl}
-                  trimBefore={videoStartFrame}
-                  durationInFrames={videoDurationInFrames}
-                  playbackRate={videoPlaybackRate}
-                  muted
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    objectPosition: crop,
-                    filter: imageFilter,
-                    opacity: photoOpacity
-                  }}
+  customAnimation?.chromaKey?.enabled ? (
+    <ChromaKeyVideo
+      src={videoUrl}
+      trimBefore={videoStartFrame}
+      durationInFrames={videoDurationInFrames}
+      playbackRate={videoPlaybackRate}
+      color={customAnimation.chromaKey.color}
+      tolerance={customAnimation.chromaKey.tolerance}
+      softness={customAnimation.chromaKey.softness}
+      style={{
+        filter: imageFilter,
+        opacity: photoOpacity
+      }}
+    />
+  ) : (
+    <Video
+      src={videoUrl}
+      trimBefore={videoStartFrame}
+      durationInFrames={videoDurationInFrames}
+      playbackRate={videoPlaybackRate}
+      muted
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        objectPosition: crop,
+        filter: imageFilter,
+        opacity: photoOpacity
+      }}
+    />
+  )
+) : (
                 />
               ) : (
                 customAnimation?.chromaKey?.enabled ? (
