@@ -15,31 +15,37 @@ export default function EditorTimeline({
 
   const total = Math.max(1, Number(duration) || 1);
   const fps = Number(animation?.fps) || 30;
-  const frames = animation?.keyframes || [];
+  const frames = Array.isArray(animation?.keyframes)
+    ? animation.keyframes
+    : [];
 
-  const time = Math.max(0, Math.min(total, currentTime));
+  const time = Math.max(0, Math.min(total, Number(currentTime) || 0));
   const progress = (time / total) * 100;
+  const selected = frames.find(item => item.id === selectedKeyframe);
 
-  const selected = frames.find(
-    item => item.id === selectedKeyframe
-  );
+  const ruler = useMemo(() => {
+    const count = Math.min(20, Math.max(4, Math.ceil(total / 2)));
+    return Array.from({ length: count + 1 }, (_, i) =>
+      (total * i) / count
+    );
+  }, [total]);
 
   function updateKeyframe(field, value) {
     if (!selected) return;
 
-    onAnimationChange({
-      ...animation,
-      keyframes: frames.map(item =>
-        item.id === selected.id
-          ? { ...item, [field]: Number(value) }
-          : item
-      )
-    });
+    const next = frames.map(item =>
+      item.id === selected.id
+        ? { ...item, [field]: Number(value) }
+        : item
+    ).sort((a, b) => a.frame - b.frame);
+
+    onAnimationChange({ ...animation, keyframes: next });
   }
 
   function addKeyframe() {
     const frame = Math.round(time * fps);
-    const newFrame = {
+
+    const item = {
       id: `key-${Date.now()}`,
       frame,
       x: 0,
@@ -49,16 +55,12 @@ export default function EditorTimeline({
       opacity: 1
     };
 
-    const next = [...frames, newFrame].sort(
+    const next = [...frames, item].sort(
       (a, b) => a.frame - b.frame
     );
 
-    onAnimationChange({
-      ...animation,
-      keyframes: next
-    });
-
-    setSelectedKeyframe(newFrame.id);
+    onAnimationChange({ ...animation, keyframes: next });
+    setSelectedKeyframe(item.id);
   }
 
   function removeKeyframe() {
@@ -66,9 +68,7 @@ export default function EditorTimeline({
 
     onAnimationChange({
       ...animation,
-      keyframes: frames.filter(
-        item => item.id !== selected.id
-      )
+      keyframes: frames.filter(item => item.id !== selected.id)
     });
 
     setSelectedKeyframe(null);
@@ -84,19 +84,24 @@ export default function EditorTimeline({
     });
   }
 
-  const ruler = useMemo(() => {
-    const count = Math.min(10, Math.max(2, Math.ceil(total / 2)));
-    return Array.from({ length: count + 1 }, (_, i) =>
-      (total * i) / count
-    );
-  }, [total]);
+  function clipPosition(start, end) {
+    const left = (start / total) * 100;
+    const width = ((end - start) / total) * 100;
+
+    return {
+      left: `${Math.max(0, left)}%`,
+      width: `${Math.max(1, Math.min(100 - left, width))}%`
+    };
+  }
 
   return (
-    <section className="pro-timeline">
+    <section className="pro-timeline premiere-timeline">
       <div className="pro-timeline-header">
         <div>
-          <strong>🎬 Multi-Track Timeline</strong>
-          <small>{time.toFixed(2)}s / {total.toFixed(2)}s</small>
+          <strong>🎬 TIMELINE WORKSPACE</strong>
+          <small>
+            {time.toFixed(2)}s / {total.toFixed(2)}s · {fps} FPS
+          </small>
         </div>
 
         <button type="button" onClick={addKeyframe}>
@@ -106,81 +111,86 @@ export default function EditorTimeline({
 
       <div className="timeline-scroll">
         <div className="timeline-ruler-pro">
-          {ruler.map((value, index) => (
-            <button
-              type="button"
-              key={index}
-              onClick={() => onSeek(value)}
-            >
-              {value.toFixed(1)}s
-            </button>
-          ))}
-        </div>
-
-        <div className="timeline-track-pro">
-          <b>VIDEO</b>
-          <div className="timeline-lane">
-            {videos.length ? videos.map((item, index) => (
+          <b>TIME</b>
+          <div className="timeline-ruler-scale">
+            {ruler.map((value, index) => (
               <button
                 type="button"
-                className="timeline-clip video"
-                key={item.id || index}
-                style={{
-                  left: `${(Number(item.start || 0) / total) * 100}%`,
-                  width: `${Math.max(3, ((Number(item.end) - Number(item.start || 0)) / total) * 100)}%`
-                }}
-                onClick={() => onSeek(Number(item.start || 0))}
+                key={index}
+                style={{ left: `${(value / total) * 100}%` }}
+                onClick={() => onSeek(value)}
               >
-                🎥 {item.name || `Video ${index + 1}`}
+                {value.toFixed(1)}s
               </button>
-            )) : <span className="timeline-empty">No video</span>}
+            ))}
           </div>
         </div>
 
         <div className="timeline-track-pro">
-          <b>PHOTO</b>
+          <b>🎥 VIDEO 1</b>
           <div className="timeline-lane">
-            {photos.length ? photos.map((item, index) => (
-              <button
-                type="button"
-                className="timeline-clip photo"
-                key={item.id || index}
-                style={{
-                  left: `${(index * 5 / total) * 100}%`,
-                  width: `${Math.min(100, (5 / total) * 100)}%`
-                }}
-                onClick={() => onSeek(index * 5)}
-              >
-                🖼 {item.name || `Photo ${index + 1}`}
-              </button>
-            )) : <span className="timeline-empty">No photos</span>}
+            {videos.length ? videos.map((item, index) => {
+              const start = Math.max(0, Number(item.start) || 0);
+              const end = Math.max(start + 0.1, Number(item.end) || start + 5);
+
+              return (
+                <button
+                  type="button"
+                  key={item.id || index}
+                  className="timeline-clip video"
+                  style={clipPosition(start, end)}
+                  onClick={() => onSeek(start)}
+                  title={item.name || `Video ${index + 1}`}
+                >
+                  🎥 {item.name || `Video ${index + 1}`}
+                </button>
+              );
+            }) : (
+              <span className="timeline-empty">No video imported</span>
+            )}
           </div>
         </div>
 
         <div className="timeline-track-pro">
-          <b>CHROMA</b>
+          <b>🖼 PHOTO 1</b>
           <div className="timeline-lane">
-            <label className="timeline-toggle">
-              <input
-                type="checkbox"
-                checked={Boolean(animation?.chromaKey?.enabled)}
-                onChange={event =>
-                  updateChroma("enabled", event.target.checked)
-                }
-              />
-              {animation?.chromaKey?.enabled ? "ON" : "OFF"}
-            </label>
-            <input
-              aria-label="Chroma key color"
-              type="color"
-              value={animation?.chromaKey?.color || "#00ff00"}
-              onChange={event => updateChroma("color", event.target.value)}
-            />
+            {photos.length ? photos.map((item, index) => {
+              const start = index * 5;
+              const end = start + 5;
+
+              return (
+                <button
+                  type="button"
+                  key={item.id || index}
+                  className="timeline-clip photo"
+                  style={clipPosition(start, end)}
+                  onClick={() => onSeek(start)}
+                  title={item.name || `Photo ${index + 1}`}
+                >
+                  🖼 {item.name || `Photo ${index + 1}`}
+                </button>
+              );
+            }) : (
+              <span className="timeline-empty">No photos imported</span>
+            )}
           </div>
         </div>
 
         <div className="timeline-track-pro">
-          <b>ANIMATION</b>
+          <b>✨ EFFECTS</b>
+          <div className="timeline-lane">
+            {animation ? (
+              <div className="timeline-clip effect">
+                ✨ Animation Effects
+              </div>
+            ) : (
+              <span className="timeline-empty">No animation applied</span>
+            )}
+          </div>
+        </div>
+
+        <div className="timeline-track-pro">
+          <b>🔑 KEYFRAMES</b>
           <div className="timeline-lane keyframe-lane">
             {frames.map(item => (
               <button
@@ -192,7 +202,9 @@ export default function EditorTimeline({
                     : "keyframe-diamond"
                 }
                 style={{
-                  left: `${Math.max(0, Math.min(100, (item.frame / (total * fps)) * 100))}%`
+                  left: `${Math.max(0, Math.min(100,
+                    (item.frame / (total * fps)) * 100
+                  ))}%`
                 }}
                 onClick={() => {
                   setSelectedKeyframe(item.id);
@@ -204,28 +216,57 @@ export default function EditorTimeline({
               </button>
             ))}
             {!frames.length && (
-              <span className="timeline-empty">Add a keyframe</span>
+              <span className="timeline-empty">No keyframes</span>
             )}
           </div>
         </div>
 
         <div className="timeline-track-pro">
-          <b>AUDIO</b>
+          <b>🎵 AUDIO 1</b>
           <div className="timeline-lane">
-            <div className="timeline-clip audio">
-              {audioName || "No audio"}
-            </div>
+            {audioName ? (
+              <div className="timeline-clip audio">
+                🎵 {audioName}
+              </div>
+            ) : (
+              <span className="timeline-empty">No audio imported</span>
+            )}
+          </div>
+        </div>
+
+        <div className="timeline-track-pro">
+          <b>🟢 CHROMA</b>
+          <div className="timeline-lane">
+            <label className="timeline-toggle">
+              <input
+                type="checkbox"
+                checked={Boolean(animation?.chromaKey?.enabled)}
+                onChange={event =>
+                  updateChroma("enabled", event.target.checked)
+                }
+              />
+              {animation?.chromaKey?.enabled ? "ON" : "OFF"}
+            </label>
+
+            <input
+              aria-label="Chroma key color"
+              type="color"
+              value={animation?.chromaKey?.color || "#00ff00"}
+              onChange={event =>
+                updateChroma("color", event.target.value)
+              }
+            />
           </div>
         </div>
 
         <div
           className="timeline-playhead"
-          style={{ left: `${progress}%` }}
+          style={{ left: `calc(75px + (100% - 75px) * ${progress / 100})` }}
         />
       </div>
 
       <label className="timeline-scrubber">
-        <span>PLAYHEAD</span>
+        <span>▶ PLAYHEAD</span>
         <input
           type="range"
           min="0"
@@ -234,11 +275,14 @@ export default function EditorTimeline({
           value={time}
           onChange={event => onSeek(Number(event.target.value))}
         />
+        <span>{time.toFixed(2)}s</span>
       </label>
 
       {selected && (
         <div className="timeline-keyframe-editor">
-          <strong>Selected Keyframe · Frame {selected.frame}</strong>
+          <strong>
+            KEYFRAME CONTROLS · Frame {selected.frame}
+          </strong>
 
           {[
             ["frame", "Frame", 0, total * fps, 1],
