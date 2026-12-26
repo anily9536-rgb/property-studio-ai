@@ -1128,3 +1128,77 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* PREMIERE PRO STYLE WORKSPACE */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, 0.8fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.preview-panel,
+.controls-panel {
+  min-width: 0;
+  background: #15151d;
+  border: 1px solid #343443;
+  border-radius: 12px;
+}
+
+.controls-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.controls-panel > .section-heading {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #343443;
+}
+
+.controls-panel > .tool-section {
+  min-width: 0;
+  margin: 0;
+  height: 100%;
+  background: #1c1c27;
+  border: 1px solid #383847;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.controls-panel .tool-section h3 {
+  color: #e7d5ff;
+  margin-top: 0;
+}
+
+.preview-panel {
+  overflow: hidden;
+}
+
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .controls-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .controls-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .controls-panel > .tool-section {
+    padding: 12px;
+  }
+
+  .workspace {
+    gap: 12px;
+  }
+}
