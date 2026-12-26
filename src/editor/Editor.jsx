@@ -1073,7 +1073,23 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
                       </aside>
         </div>
       </section>
+<section className="premiere-timeline-panel">
+  <div className="section-heading">
+    <h2>Timeline Editor</h2>
+    <span>MULTI-TRACK WORKSPACE</span>
+  </div>
 
+  <EditorTimeline
+    duration={Math.max(1, compositionDuration)}
+    photos={photos}
+    videos={videoAsset}
+    audioName={audioName}
+    animation={appliedAnimation}
+    currentTime={timelineTime}
+    onSeek={handleTimelineSeek}
+    onAnimationChange={setAppliedAnimation}
+  />
+</section>
       <section className="video-engine-panel">
         <VideoEngine
           onVideoChange={(asset) => setVideoAsset(asset)}
