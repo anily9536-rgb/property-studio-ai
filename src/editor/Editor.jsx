@@ -460,21 +460,29 @@ const compositionDuration =
         </div>
       </header>
 
-      <nav className="editor-tabs" aria-label="Editor sections">
+      
+      <nav className="editor-tabs premiere-tool-bar" aria-label="Editor tools">
         {TABS.map((tab) => (
           <button
             key={tab}
+            type="button"
             className={
               activeTab === tab
-                ? "editor-tab active"
-                : "editor-tab"
+                ? "editor-tab active premiere-tool-button"
+                : "editor-tab premiere-tool-button"
             }
             onClick={() => setActiveTab(tab)}
           >
+            {tab === "Media" && "▣ "}
+            {tab === "Presets" && "✦ "}
+            {tab === "Text" && "T "}
+            {tab === "Audio" && "♫ "}
+            {tab === "Adjust" && "⚙ "}
             {tab}
           </button>
         ))}
       </nav>
+
 
       <section className="workspace">
         <div className="preview-panel">
