@@ -1,5 +1,6 @@
 
 import React from "react";
+import { ChromaKeyImage } from "./ChromaKeyImage.jsx";
 import {
   AbsoluteFill,
   Img,
