@@ -618,6 +618,87 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
   const range = Math.max(1, right.frame - left.frame);
   const t = clamp((sourcePosition - left.frame) / range);
 
+
+function getSavedKeyframe(animation, frame, durationInFrames, fps) {
+  const frames = Array.isArray(animation?.keyframes)
+    ? animation.keyframes
+        .filter(item => Number.isFinite(Number(item.frame)))
+        .map(item => ({
+          ...item,
+          frame: Math.max(0, Number(item.frame))
+        }))
+        .sort((a, b) => a.frame - b.frame)
+    : [];
+
+  if (!frames.length) return null;
+
+  const animationFps = Math.max(
+    1,
+    Number(animation?.fps) || Number(fps) || 30
+  );
+
+  const animationDuration = Math.max(
+    1 / animationFps,
+    Number(animation?.duration) || 5
+  );
+
+  const sourceDurationFrames = Math.max(
+    1,
+    animationDuration * animationFps
+  );
+
+  const targetDurationFrames = Math.max(
+    1,
+    Number(durationInFrames) - 1
+  );
+
+  const progress = Math.max(
+    0,
+    Math.min(1, Number(frame) / targetDurationFrames)
+  );
+
+  const sourcePosition = progress * sourceDurationFrames;
+
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+
+  if (sourcePosition <= first.frame) {
+    return {
+      x: Number(first.x) || 0,
+      y: Number(first.y) || 0,
+      scale: Math.max(0.05, Number(first.scale) || 1),
+      rotation: Number(first.rotation) || 0,
+      opacity: clamp(Number(first.opacity ?? 1))
+    };
+  }
+
+  if (sourcePosition >= last.frame) {
+    return {
+      x: Number(last.x) || 0,
+      y: Number(last.y) || 0,
+      scale: Math.max(0.05, Number(last.scale) || 1),
+      rotation: Number(last.rotation) || 0,
+      opacity: clamp(Number(last.opacity ?? 1))
+    };
+  }
+
+  let left = first;
+  let right = last;
+
+  for (let i = 0; i < frames.length - 1; i++) {
+    if (
+      sourcePosition >= frames[i].frame &&
+      sourcePosition <= frames[i + 1].frame
+    ) {
+      left = frames[i];
+      right = frames[i + 1];
+      break;
+    }
+  }
+
+  const range = Math.max(1, right.frame - left.frame);
+  const t = clamp((sourcePosition - left.frame) / range);
+
   const value = (key, fallback = 0) => {
     const a = Number(left[key] ?? fallback);
     const b = Number(right[key] ?? fallback);
@@ -633,8 +714,6 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
   };
 }
 
-  };
-}
 function getSavedMotionStyle(animation, frame, durationInFrames) {
   const motion = animation?.motion || "ken-burns-in";
   const progress = clamp(
