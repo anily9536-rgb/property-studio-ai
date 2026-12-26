@@ -589,8 +589,7 @@ function getSavedKeyframe(animation, frame, durationInFrames, fps) {
       scale: Math.max(0.05, Number(first.scale) || 1),
       rotation: Number(first.rotation) || 0,
       opacity: clamp(Number(first.opacity ?? 1))
-    };
-  }
+    
 
   if (sourcePosition >= last.frame) {
     return {
