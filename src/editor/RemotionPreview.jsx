@@ -643,7 +643,14 @@ export function RemotionPreview({
   ].join("::");
 
   return (
-    <div className="remotion-preview">
+  <div
+    className="remotion-preview"
+    onPointerDown={handleGestureStart}
+    onPointerMove={handleGestureMove}
+    onPointerUp={handleGestureEnd}
+    onPointerCancel={handleGestureEnd}
+    style={{ touchAction: "none" }}
+  >
       <PreviewErrorBoundary resetKey={resetKey}>
         <Player
           key={resetKey}
