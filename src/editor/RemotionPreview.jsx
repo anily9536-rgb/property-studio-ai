@@ -1,4 +1,3 @@
-
 import React, { Component } from "react";
 import { Player } from "@remotion/player";
 import { Audio } from "@remotion/media";
@@ -14,7 +13,6 @@ import { WeddingFilm } from "../remotion/WeddingFilm.jsx";
 
 const FPS = 30;
 
-// Each photo occupies exactly 5 seconds.
 const PHOTO_ENTER_FRAMES = 30;
 const PHOTO_HOLD_FRAMES = 120;
 const PHOTO_MOVE_FRAMES = 30;
@@ -22,8 +20,7 @@ const PHOTO_MOVE_FRAMES = 30;
 const PHOTO_STEP_FRAMES =
   PHOTO_HOLD_FRAMES + PHOTO_MOVE_FRAMES;
 
-const PHOTO_FULL_FRAMES =
-  FPS * 5;
+const PHOTO_FULL_FRAMES = FPS * 5;
 
 const FIRST_PHOTO_HOLD_FRAMES =
   PHOTO_FULL_FRAMES -
@@ -37,8 +34,6 @@ const CANVAS_SIZES = {
   "4:5": { width: 1080, height: 1350 }
 };
 
-// Preview uses half-resolution composition dimensions.
-// Do not scale the composition contents a second time.
 const PREVIEW_SCALE = 0.5;
 
 export function getPhotoTimelineFrames(photoCount) {
@@ -81,6 +76,7 @@ function PreviewErrorFallback({ error }) {
     >
       <div style={{ fontSize: 36 }}>⚠️</div>
       <h3>Preview Error</h3>
+
       <pre
         style={{
           width: "100%",
@@ -105,11 +101,18 @@ function PreviewErrorFallback({ error }) {
 class PreviewErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+
+    this.state = {
+      hasError: false,
+      error: null
+    };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return {
+      hasError: true,
+      error
+    };
   }
 
   componentDidCatch(error) {
@@ -118,7 +121,10 @@ class PreviewErrorBoundary extends Component {
 
   componentDidUpdate(previousProps) {
     if (previousProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, error: null });
+      this.setState({
+        hasError: false,
+        error: null
+      });
     }
   }
 
@@ -146,11 +152,10 @@ class PreviewErrorBoundary extends Component {
 /*
   CONTINUOUS PHOTO CONVEYOR
 
-  All photos are placed side by side in one horizontal strip.
-  There is no gap between adjacent photos.
-
-  Each photo gets exactly 150 frames (5 seconds).
+  All photos are placed side by side.
+  Every photo gets exactly 5 seconds.
 */
+
 function PhotoConveyor({
   photos,
   title,
@@ -159,14 +164,14 @@ function PhotoConveyor({
   beatData,
   lyrics,
   lyricsEnabled,
-  lyricsOffset
+  lyricsOffset,
+  customAnimation = null
 }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
 
   let translateX;
 
-  // First photo enters from the right.
   if (frame < PHOTO_ENTER_FRAMES) {
     translateX = interpolate(
       frame,
@@ -178,7 +183,6 @@ function PhotoConveyor({
       }
     );
   } else if (frame < PHOTO_FULL_FRAMES) {
-    // First photo: hold after entry, then move.
     const elapsed = frame - PHOTO_ENTER_FRAMES;
 
     translateX = 0;
@@ -200,7 +204,6 @@ function PhotoConveyor({
       translateX -= moveProgress * width;
     }
   } else {
-    // Every following photo gets its own 5-second slot.
     const elapsedAfterFirst =
       frame - PHOTO_FULL_FRAMES;
 
@@ -214,7 +217,6 @@ function PhotoConveyor({
 
     translateX = -completedMoves * width;
 
-    // Hold the photo, then move exactly one photo-width.
     if (stepFrame > PHOTO_HOLD_FRAMES) {
       const moveProgress = interpolate(
         stepFrame,
@@ -257,45 +259,44 @@ function PhotoConveyor({
           willChange: "transform"
         }}
       >
-        {photos.map((item, index) => {
-          return (
-            <div
-              key={item.id || `photo-${index}`}
-              style={{
-                position: "relative",
-                flex: `0 0 ${width}px`,
-                width,
-                minWidth: width,
-                maxWidth: width,
-                height,
-                overflow: "hidden",
-                margin: 0,
-                padding: 0,
-                border: 0
-              }}
+        {photos.map((item, index) => (
+          <div
+            key={item.id || `photo-${index}`}
+            style={{
+              position: "relative",
+              flex: `0 0 ${width}px`,
+              width,
+              minWidth: width,
+              maxWidth: width,
+              height,
+              overflow: "hidden",
+              margin: 0,
+              padding: 0,
+              border: 0
+            }}
+          >
+            <Sequence
+              from={index * PHOTO_FULL_FRAMES}
+              durationInFrames={PHOTO_FULL_FRAMES}
             >
-              <Sequence
-                from={index * PHOTO_FULL_FRAMES}
-                durationInFrames={PHOTO_FULL_FRAMES}
-              >
-                <WeddingFilm
-                  photo={item.url}
-                  title={title}
-                  subtitle={subtitle}
-                  presetId={presetId}
-                  beatData={beatData}
-                  sequenceStartSeconds={
-                    (index * PHOTO_FULL_FRAMES) / FPS
-                  }
-                  sequenceIndex={index}
-                  lyrics={lyrics}
-                  lyricsEnabled={lyricsEnabled}
-                  lyricsOffset={lyricsOffset}
-                />
-              </Sequence>
-            </div>
-          );
-        })}
+              <WeddingFilm
+                photo={item.url}
+                title={title}
+                subtitle={subtitle}
+                presetId={presetId}
+                beatData={beatData}
+                sequenceStartSeconds={
+                  (index * PHOTO_FULL_FRAMES) / FPS
+                }
+                sequenceIndex={index}
+                lyrics={lyrics}
+                lyricsEnabled={lyricsEnabled}
+                lyricsOffset={lyricsOffset}
+                customAnimation={customAnimation}
+              />
+            </Sequence>
+          </div>
+        ))}
       </div>
     </AbsoluteFill>
   );
@@ -314,7 +315,8 @@ export function MultiAssetFilm({
   beatData,
   lyrics = [],
   lyricsEnabled = true,
-  lyricsOffset = 0
+  lyricsOffset = 0,
+  customAnimation = null
 }) {
   const photoTimelineFrames =
     getPhotoTimelineFrames(photos.length);
@@ -359,7 +361,6 @@ export function MultiAssetFilm({
         />
       )}
 
-      {/* ONE CONTINUOUS PHOTO STRIP */}
       {photos.length > 0 && (
         <PhotoConveyor
           photos={photos}
@@ -370,10 +371,10 @@ export function MultiAssetFilm({
           lyrics={lyrics}
           lyricsEnabled={lyricsEnabled}
           lyricsOffset={lyricsOffset}
+          customAnimation={customAnimation}
         />
       )}
 
-      {/* VIDEOS PLAY AFTER ALL PHOTOS */}
       {videos.map((item, index) => {
         const start = Number(item.start ?? 0);
         const end = Number(item.end ?? 0);
@@ -408,6 +409,7 @@ export function MultiAssetFilm({
               lyrics={lyrics}
               lyricsEnabled={lyricsEnabled}
               lyricsOffset={lyricsOffset}
+              customAnimation={customAnimation}
             />
           </Sequence>
         );
@@ -432,7 +434,8 @@ export function RemotionPreview({
   lyricsEnabled = true,
   lyricsOffset = 0,
   audioCropStart = 0,
-  audioCropEnd = 0
+  audioCropEnd = 0,
+  customAnimation = null
 }) {
   const photoList = photos.length
     ? photos.filter(item => item?.url)
@@ -527,10 +530,15 @@ export function RemotionPreview({
     ...videoList.map(item => item.id || item.url)
   ].join("|");
 
+  const animationKey = customAnimation
+    ? JSON.stringify(customAnimation)
+    : "";
+
   const resetKey = [
     aspect,
     mediaKey,
-    audioUrl
+    audioUrl,
+    animationKey
   ].join("::");
 
   return (
@@ -553,7 +561,8 @@ export function RemotionPreview({
             beatData,
             lyrics,
             lyricsEnabled,
-            lyricsOffset
+            lyricsOffset,
+            customAnimation
           }}
           durationInFrames={safeDuration}
           compositionWidth={previewWidth}
