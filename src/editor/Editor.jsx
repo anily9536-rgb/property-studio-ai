@@ -131,6 +131,21 @@ const [appliedAnimation, setAppliedAnimation] = useState(null);
     letterSpacing: 2,
     lineHeight: 1.2
   });
+  const [lyricStyle, setLyricStyle] = useState({
+  fontFamily: "Arial Black",
+  fontSize: 40,
+  color: "#ffffff",
+  bold: true,
+  italic: false,
+  underline: false,
+  align: "center",
+  outlineColor: "#000000",
+  outlineWidth: 2,
+  shadowColor: "#000000",
+  shadowBlur: 12,
+  letterSpacing: 1,
+  lineHeight: 1
+});
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Media");
   const [aspect, setAspect] = useState("9:16");
