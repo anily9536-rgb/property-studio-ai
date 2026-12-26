@@ -1088,7 +1088,9 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
     currentTime={timelineTime}
     onSeek={handleTimelineSeek}
     onAnimationChange={setAppliedAnimation}
-  />
+      onPhotosChange={updatePhotos}
+    onVideosChange={setVideoAsset}
+    />
 </section>
       <section className="video-engine-panel">
         <VideoEngine
