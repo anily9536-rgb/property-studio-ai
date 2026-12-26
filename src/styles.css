@@ -634,3 +634,248 @@ button {
     font-size: 7px;
   }
 }
+/* WEDDING ANIMATION GALLERY */
+
+.animation-gallery {
+  width: 100%;
+  margin-top: 22px;
+  padding: 16px;
+  color: #f5f3ff;
+  background: linear-gradient(145deg, #171620, #101017);
+  border: 1px solid #49305f;
+  border-radius: 15px;
+}
+
+.animation-gallery-header,
+.animation-gallery-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.animation-gallery-header h2,
+.animation-gallery-title h3 {
+  margin: 0;
+  color: #fff;
+}
+
+.animation-gallery-header p {
+  color: #aaa0bc;
+  font-size: 12px;
+}
+
+.animation-editor-card {
+  margin-top: 16px;
+  padding: 15px;
+  background: #111019;
+  border: 1px solid #302b3c;
+  border-radius: 12px;
+}
+
+.animation-editor-card h3 {
+  color: #e8d5ff;
+  font-size: 14px;
+  margin: 15px 0 12px;
+}
+
+.animation-editor-card label {
+  display: block;
+  margin: 10px 0;
+  color: #c9c2d8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.animation-editor-card input:not([type="checkbox"]):not([type="range"]),
+.animation-editor-card select {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  padding: 9px;
+  color: #fff;
+  background: #0d0d15;
+  border: 1px solid #393047;
+  border-radius: 8px;
+}
+
+.animation-editor-card input[type="range"] {
+  width: 100%;
+  accent-color: #a855f7;
+}
+
+.animation-editor-card input[type="color"] {
+  width: 100%;
+  height: 40px;
+  margin-top: 7px;
+  background: #0d0d15;
+  border: 1px solid #393047;
+  border-radius: 8px;
+}
+
+.animation-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.animation-check {
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+}
+
+.animation-check input {
+  accent-color: #a855f7;
+}
+
+.animation-keyframe-list {
+  display: grid;
+  gap: 10px;
+}
+
+.animation-keyframe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  background: #191622;
+  border: 1px solid #393047;
+  border-radius: 10px;
+}
+
+.animation-keyframe strong {
+  grid-column: 1 / -1;
+  color: #d8a9ff;
+}
+
+.animation-gallery-actions,
+.animation-gallery-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.animation-gallery .tool-button,
+.animation-gallery-item-actions button {
+  min-height: 38px;
+  padding: 9px 12px;
+  color: #eee4ff;
+  background: #251b32;
+  border: 1px solid #573b70;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.animation-gallery .tool-button.primary {
+  background: linear-gradient(100deg, #792bd0, #a855f7);
+  color: white;
+}
+
+.animation-gallery .tool-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.import-animation {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.animation-gallery-status {
+  padding: 10px;
+  color: #d9b7ff;
+  background: #251635;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.animation-gallery-library {
+  margin-top: 22px;
+}
+
+.animation-gallery-title span {
+  color: #c084fc;
+  font-size: 12px;
+}
+
+.animation-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.animation-gallery-item {
+  min-width: 0;
+  padding: 13px;
+  background: #191622;
+  border: 1px solid #393047;
+  border-radius: 11px;
+}
+
+.animation-gallery-icon {
+  margin-bottom: 10px;
+  color: #d8a9ff;
+  font-size: 25px;
+}
+
+.animation-gallery-item strong,
+.animation-gallery-item small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.animation-gallery-item small {
+  margin-top: 7px;
+  color: #aaa0bc;
+  font-size: 10px;
+}
+
+.animation-gallery-item-actions button.danger {
+  color: #ffb4b4;
+  border-color: #713b48;
+}
+
+.animation-gallery-empty {
+  margin-top: 13px;
+  padding: 25px 12px;
+  text-align: center;
+  background: #191622;
+  border: 1px dashed #49305f;
+  border-radius: 10px;
+}
+
+.animation-gallery-empty div {
+  font-size: 35px;
+}
+
+.animation-gallery-empty p {
+  color: #aaa0bc;
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .animation-gallery {
+    padding: 11px;
+  }
+
+  .animation-form-grid,
+  .animation-gallery-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .animation-keyframe {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .animation-gallery-actions > * {
+    flex: 1 1 100%;
+  }
+}
