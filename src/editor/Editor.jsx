@@ -777,10 +777,10 @@ const compositionDuration =
     )}
   </div>
 )}
+                            )}
+              </>
               )}
             </div>
-              </>
-          )}
 
           {activeTab === "Text" && (
             <div className="tool-section text-controls">
