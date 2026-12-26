@@ -440,6 +440,104 @@ export function RemotionPreview({
     onFrameUpdate = () => {},
   onTransformChange = () => {}
 }) {
+    const gestureRef = useRef(new Map());
+  const gestureStartRef = useRef(null);
+  const [gestureTransform, setGestureTransform] = useState(null);
+  const currentFrameRef = useRef(0);
+
+  function handleGestureStart(event) {
+    if (
+      event.target.closest("button, input, [role='button']")
+    ) return;
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    gestureRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY
+    });
+
+    if (gestureRef.current.size >= 1) {
+      const points = [...gestureRef.current.values()];
+      const first = points[0];
+      const second = points[1] || first;
+
+      gestureStartRef.current = {
+        x: first.x,
+        y: first.y,
+        distance: Math.hypot(second.x - first.x, second.y - first.y),
+        angle: Math.atan2(second.y - first.y, second.x - first.x),
+        transform: gestureTransform || {
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotation: 0
+        }
+      };
+    }
+  }
+
+  function handleGestureMove(event) {
+    if (!gestureRef.current.has(event.pointerId)) return;
+
+    gestureRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY
+    });
+
+    const points = [...gestureRef.current.values()];
+    const start = gestureStartRef.current;
+
+    if (!start || !points.length) return;
+
+    const first = points[0];
+    const second = points[1] || first;
+
+    const distance = Math.hypot(
+      second.x - first.x,
+      second.y - first.y
+    );
+
+    const angle = Math.atan2(
+      second.y - first.y,
+      second.x - first.x
+    );
+
+    const base = start.transform;
+
+    setGestureTransform({
+      x: base.x + first.x - start.x,
+      y: base.y + first.y - start.y,
+      scale: Math.max(
+        0.05,
+        base.scale * (
+          points.length > 1 && start.distance > 0
+            ? distance / start.distance
+            : 1
+        )
+      ),
+      rotation: base.rotation + (
+        points.length > 1
+          ? (angle - start.angle) * 180 / Math.PI
+          : 0
+      )
+    });
+  }
+
+  function handleGestureEnd(event) {
+    if (!gestureRef.current.has(event.pointerId)) return;
+
+    gestureRef.current.delete(event.pointerId);
+
+    if (gestureRef.current.size === 0 && gestureTransform) {
+      onTransformChange({
+        ...gestureTransform
+      });
+
+      gestureStartRef.current = null;
+      setGestureTransform(null);
+    }
+  }
   const photoList = photos.length
     ? photos.filter(item => item?.url)
     : photo
