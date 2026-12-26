@@ -435,8 +435,8 @@ export function RemotionPreview({
   lyricsOffset = 0,
   audioCropStart = 0,
   audioCropEnd = 0,
-  customAnimation = null
-    playerRef = null,
+    customAnimation = null,
+  playerRef = null,
   onFrameUpdate = () => {}
 }) {
   const photoList = photos.length
