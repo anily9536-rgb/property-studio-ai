@@ -10,7 +10,8 @@ export function ChromaKeyVideo({
   softness = 10,
   trimBefore = 0,
   durationInFrames,
-  playbackRate = 1
+  playbackRate = 1,
+style = {}
 }) {
   const canvasRef = useRef(null);
   const { width, height } = useVideoConfig();
@@ -99,7 +100,8 @@ export function ChromaKeyVideo({
         ref={canvasRef}
         width={width}
         height={height}
-        style={{
+                style={{
+          ...style,
           position: "absolute",
           inset: 0,
           width: "100%",
