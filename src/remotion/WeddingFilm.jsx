@@ -1631,8 +1631,7 @@ export function WeddingFilm({
                 `${subtitleStyle.shadowColor || "#000000"} 0px 2px ${Number(subtitleStyle.shadowBlur ?? 8)}px`
             }}
           >
-            {subtitle}
-          </div>
+            
             
             {subtitle}
           </div>
