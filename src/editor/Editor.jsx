@@ -551,8 +551,9 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             <h2>{activeTab} Studio</h2>
             <span>EDITOR TOOLS</span>
           </div>
-          <aside className="left-tools">
-          {true && (
+          {(activeTab === "Media" || activeTab === "Presets") && (
+  <aside className="left-tools">
+          {activeTab === "Media" && (
             <div className="tool-section">
               <p className="muted">
                 Import and manage your creative assets.
@@ -616,7 +617,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {true && (
+          {activeTab === "Presets" && (
             <div className="tool-section">
               <p className="muted">
                 Browse the video preset library by business category.
@@ -758,9 +759,11 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               )}
             </div>
                     )}
-                      </aside>
-          <aside className="right-tools">
-          {true && (
+                        </aside>
+)}
+          {["Text", "Audio", "Adjust"].includes(activeTab) && (
+  <aside className="right-tools">
+          {activeTab === "Text" && (
             <div className="tool-section text-controls">
               <h3>Typography & Titles</h3>
 
@@ -801,7 +804,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {true && (
+          {activeTab === "Audio" && (
             <div className="tool-section">
               <h3>🎵 Audio Studio</h3>
 
@@ -1009,7 +1012,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-          {true && (
+          {activeTab === "Adjust" && (
             <div className="tool-section">
               <h3>Clip & Canvas Adjustments</h3>
 
@@ -1070,9 +1073,11 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               </p>
             </div>
           )}
-                      </aside>
+                        </aside>
+)}
         </div>
       </section>
+      {activeTab === "Media" && (
 <section className="premiere-timeline-panel">
   <div className="section-heading">
     <h2>Timeline Editor</h2>
@@ -1092,11 +1097,13 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
     onVideosChange={setVideoAsset}
     />
 </section>
-      <section className="video-engine-panel">
+      {activeTab === "Media" && (
+  <section className="video-engine-panel">
         <VideoEngine
           onVideoChange={(asset) => setVideoAsset(asset)}
         />
       </section>
+      )}
 
       <ExportStudio
         photos={photos}
