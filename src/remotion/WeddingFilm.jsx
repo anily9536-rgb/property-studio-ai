@@ -1200,7 +1200,7 @@ export function WeddingFilm({
                     opacity: photoOpacity
                   }}
                 />
-              ) : (
+              
                 
                               ) : (
                 customAnimation?.chromaKey?.enabled ? (
