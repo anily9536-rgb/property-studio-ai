@@ -100,7 +100,37 @@ const [appliedAnimation, setAppliedAnimation] = useState(null);
 
   const [title, setTitle] = useState("Forever Together");
   const [subtitle, setSubtitle] = useState("A beautiful love story");
+  const [textStyle, setTextStyle] = useState({
+    fontFamily: "Arial",
+    fontSize: 50,
+    color: "#ffffff",
+    bold: false,
+    italic: false,
+    underline: false,
+    align: "center",
+    outlineColor: "#000000",
+    outlineWidth: 0,
+    shadowColor: "#000000",
+    shadowBlur: 12,
+    letterSpacing: 2,
+    lineHeight: 1.15
+  });
 
+  const [subtitleStyle, setSubtitleStyle] = useState({
+    fontFamily: "Arial",
+    fontSize: 24,
+    color: "#ffffff",
+    bold: false,
+    italic: false,
+    underline: false,
+    align: "center",
+    outlineColor: "#000000",
+    outlineWidth: 0,
+    shadowColor: "#000000",
+    shadowBlur: 8,
+    letterSpacing: 2,
+    lineHeight: 1.2
+  });
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Media");
   const [aspect, setAspect] = useState("9:16");
