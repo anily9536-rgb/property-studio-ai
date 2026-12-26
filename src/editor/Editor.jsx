@@ -543,7 +543,7 @@ const compositionDuration =
               title={title}
               subtitle={subtitle}
               textStyle={textStyle}
-subtitleStyle={subtitleStyle}
+lyricStyle={lyricStyle}
               presetId={preset.id}
               aspect={aspect}
               audioUrl={audioUrl}
@@ -1258,7 +1258,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
             </div>
           )}
 
-
+{activeTab === "Text" && (
               <div className="asset-card">
                 <strong>🎤 Lyrics Text Settings</strong>
 
@@ -1370,7 +1370,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
                     ...p, lineHeight: Number(e.target.value)
                   }))} />
               </div>
-
+)}
           {activeTab === "Audio" && (
             <div className="tool-section">
               <h3>🎵 Audio Studio</h3>
@@ -1680,6 +1680,7 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
         subtitle={subtitle}
         textStyle={textStyle}
 subtitleStyle={subtitleStyle}
+        lyricStyle={lyricStyle}
         presetId={preset.id}
         aspect={aspect}
         audioUrl={audioUrl}
