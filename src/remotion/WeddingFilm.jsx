@@ -227,7 +227,8 @@ function LyricOverlay({
   frame,
   fps,
   accent,
-  beatPulse
+  beatPulse,
+  lyricStyle = {}
 }) {
   if (!lyric) return null;
 
@@ -326,7 +327,14 @@ function LyricOverlay({
   const maxFontSize = width * 0.32;
   const estimatedTextWidth = Math.max(1, lyricText.length * 0.68);
   const fittedFontSize = (width * 0.88) / estimatedTextWidth;
-  const fontSize = Math.max(36, Math.min(maxFontSize, fittedFontSize));
+  const requestedFontSize = Math.max(
+    8,
+    Number(lyricStyle.fontSize || 40) * 1.5
+  );
+  const fontSize = Math.max(
+    8,
+    Math.min(maxFontSize, fittedFontSize, requestedFontSize)
+  );
   const glowOpacity = opacity * (0.9 + pulse * 0.1);
 
   return (
@@ -399,32 +407,21 @@ function LyricOverlay({
             `scale(${scale * pulseScale}) ` +
             `rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg)`,
           filter: `blur(${blur}px)`,
-          fontFamily: "'Arial Black', Impact, sans-serif",
+          fontFamily: lyricStyle.fontFamily || "Arial Black",
           fontSize,
-          fontWeight: 900,
-          letterSpacing,
-          lineHeight: 0.96,
-          textAlign: "center",
+          fontWeight: lyricStyle.bold ? 900 : 400,
+          fontStyle: lyricStyle.italic ? "italic" : "normal",
+          textDecoration: lyricStyle.underline ? "underline" : "none",
+          letterSpacing: Number(lyricStyle.letterSpacing ?? letterSpacing),
+          lineHeight: Number(lyricStyle.lineHeight || 1),
+          textAlign: lyricStyle.align || "center",
           whiteSpace: "normal",
           overflowWrap: "anywhere",
-          backgroundImage:
-            "linear-gradient(180deg,#ffffff 0%,#f4fdff 25%,#d9f5ff 48%,#8bdcff 72%,#239aff 100%)",
-          backgroundClip: "text",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          WebkitTextStroke: "1.5px rgba(225,250,255,.78)",
-          textShadow:
-            "0 2px 0 #e5faff," +
-            "0 4px 0 #b8edff," +
-            "0 6px 0 #80d3ff," +
-            "0 8px 0 #48aef0," +
-            "0 10px 0 #207fc5," +
-            "0 12px 0 #0b5598," +
-            "0 15px 18px rgba(0,12,40,.96)," +
-            "0 0 8px #ffffff," +
-            "0 0 20px #a3edff," +
-            "0 0 42px #35aaff," +
-            "0 0 76px #087dff",
+          color: lyricStyle.color || "#ffffff",
+          backgroundImage: "none",
+          WebkitTextFillColor: lyricStyle.color || "#ffffff",
+          WebkitTextStroke: `${Number(lyricStyle.outlineWidth || 0)}px ${lyricStyle.outlineColor || "#000000"}`,
+          textShadow: `${lyricStyle.shadowColor || "#000000"} 0px 2px ${Number(lyricStyle.shadowBlur ?? 12)}px`,
           transformStyle: "preserve-3d"
         }}
       >
@@ -681,6 +678,7 @@ export function WeddingFilm({
   subtitle = "",
     textStyle = {},
   subtitleStyle = {},
+  lyricStyle = {},
   presetId,
   beatData = null,
   sequenceStartSeconds = 0,
@@ -1645,6 +1643,7 @@ export function WeddingFilm({
         fps={fps}
         accent={preset.accent}
         beatPulse={beat.pulse}
+        lyricStyle={lyricStyle}
       />
     </AbsoluteFill>
   );
