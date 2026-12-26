@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { renderMediaOnWeb } from "@remotion/web-renderer";
 import {
@@ -37,14 +36,17 @@ function getExportDimensions(aspect, size) {
       height = size;
       width = size * 16 / 9;
       break;
+
     case "1:1":
       width = size;
       height = size;
       break;
+
     case "4:5":
       width = size;
       height = size * 5 / 4;
       break;
+
     case "9:16":
     default:
       width = size;
@@ -72,7 +74,8 @@ export function ExportStudio({
   lyricsEnabled = true,
   lyricsOffset = 0,
   audioCropStart = 0,
-  audioCropEnd = 0
+  audioCropEnd = 0,
+  customAnimation = null
 }) {
   const [rendering, setRendering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -80,10 +83,12 @@ export function ExportStudio({
   const [success, setSuccess] = useState("");
 
   const [resolution, setResolution] = useState(1080);
-  const [exportAspect, setExportAspect] = useState(aspect || "9:16");
+  const [exportAspect, setExportAspect] = useState(
+    aspect || "9:16"
+  );
 
   const photoList = Array.isArray(photos)
-    ? photos.filter((item) => item?.url)
+    ? photos.filter(item => item?.url)
     : [];
 
   const videoList = getValidVideos(videoAsset, []);
@@ -93,13 +98,18 @@ export function ExportStudio({
     resolution
   );
 
-  const photoFrames = getPhotoTimelineFrames(photoList.length);
+  const photoFrames = getPhotoTimelineFrames(
+    photoList.length
+  );
 
   const videoFrames = videoList.reduce((total, item) => {
     const duration =
       Number(item.end) - Number(item.start ?? 0);
 
-    return total + Math.max(1, Math.ceil(duration * FPS));
+    return total + Math.max(
+      1,
+      Math.ceil(duration * FPS)
+    );
   }, 0);
 
   const durationInFrames = Math.max(
@@ -138,7 +148,8 @@ export function ExportStudio({
         beatData,
         lyrics,
         lyricsEnabled,
-        lyricsOffset
+        lyricsOffset,
+        customAnimation
       };
 
       const result = await renderMediaOnWeb({
@@ -167,7 +178,10 @@ export function ExportStudio({
           setProgress(
             Math.min(
               100,
-              Math.max(0, Math.round(currentProgress * 100))
+              Math.max(
+                0,
+                Math.round(currentProgress * 100)
+              )
             )
           );
         }
@@ -176,7 +190,9 @@ export function ExportStudio({
       const blob = await result.getBlob();
 
       if (!blob || blob.size === 0) {
-        throw new Error("MP4 file empty hai. Dobara try karo.");
+        throw new Error(
+          "MP4 file empty hai. Dobara try karo."
+        );
       }
 
       const fileUrl = URL.createObjectURL(blob);
@@ -203,7 +219,8 @@ export function ExportStudio({
       console.error("MP4 export error:", err);
 
       setError(
-        err?.message || "Video export failed. Dobara try karo."
+        err?.message ||
+        "Video export failed. Dobara try karo."
       );
     } finally {
       setRendering(false);
@@ -256,11 +273,13 @@ export function ExportStudio({
 
         <select
           value={resolution}
-          onChange={(event) => setResolution(Number(event.target.value))}
+          onChange={event =>
+            setResolution(Number(event.target.value))
+          }
           disabled={rendering}
           style={selectStyle}
         >
-          {RESOLUTIONS.map((item) => (
+          {RESOLUTIONS.map(item => (
             <option key={item.value} value={item.value}>
               {item.label}
             </option>
@@ -275,11 +294,13 @@ export function ExportStudio({
 
         <select
           value={exportAspect}
-          onChange={(event) => setExportAspect(event.target.value)}
+          onChange={event =>
+            setExportAspect(event.target.value)
+          }
           disabled={rendering}
           style={selectStyle}
         >
-          {ASPECT_RATIOS.map((item) => (
+          {ASPECT_RATIOS.map(item => (
             <option key={item.value} value={item.value}>
               {item.label}
             </option>
@@ -341,6 +362,21 @@ export function ExportStudio({
           <p>{(durationInFrames / FPS).toFixed(1)} sec</p>
         </div>
       </div>
+
+      {customAnimation && (
+        <div
+          style={{
+            ...cardStyle,
+            marginBottom: 14,
+            borderColor: "#a855f7"
+          }}
+        >
+          <strong>Wedding Animation Selected</strong>
+          <p style={{ marginBottom: 0 }}>
+            {customAnimation.name || "Custom Animation"}
+          </p>
+        </div>
+      )}
 
       <button
         type="button"
