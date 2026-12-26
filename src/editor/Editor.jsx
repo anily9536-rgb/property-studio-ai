@@ -1259,6 +1259,118 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
           )}
 
 
+              <div className="asset-card">
+                <strong>🎤 Lyrics Text Settings</strong>
+
+                <label>Lyrics Font Family</label>
+                <select
+                  value={lyricStyle.fontFamily}
+                  onChange={(e) => setLyricStyle(p => ({
+                    ...p, fontFamily: e.target.value
+                  }))}
+                >
+                  <option>Arial</option>
+                  <option>Arial Black</option>
+                  <option>Calibri</option>
+                  <option>Times New Roman</option>
+                  <option>Verdana</option>
+                  <option>Georgia</option>
+                  <option>Impact</option>
+                  <option>Tahoma</option>
+                  <option>Roboto</option>
+                  <option>Montserrat</option>
+                  <option>Poppins</option>
+                  <option>Oswald</option>
+                </select>
+
+                <label>Lyrics Size: {lyricStyle.fontSize}</label>
+                <input type="range" min="1" max="50"
+                  value={lyricStyle.fontSize}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, fontSize: Number(e.target.value)
+                  }))} />
+
+                <label>Lyrics Colour</label>
+                <input type="color" value={lyricStyle.color}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, color: e.target.value
+                  }))} />
+
+                <label>
+                  <input type="checkbox" checked={lyricStyle.bold}
+                    onChange={e => setLyricStyle(p => ({
+                      ...p, bold: e.target.checked
+                    }))} />
+                  Bold
+                </label>
+
+                <label>
+                  <input type="checkbox" checked={lyricStyle.italic}
+                    onChange={e => setLyricStyle(p => ({
+                      ...p, italic: e.target.checked
+                    }))} />
+                  Italic
+                </label>
+
+                <label>
+                  <input type="checkbox" checked={lyricStyle.underline}
+                    onChange={e => setLyricStyle(p => ({
+                      ...p, underline: e.target.checked
+                    }))} />
+                  Underline
+                </label>
+
+                <label>Alignment</label>
+                <select value={lyricStyle.align}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, align: e.target.value
+                  }))}>
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                  <option value="right">Right</option>
+                </select>
+
+                <label>Outline Colour</label>
+                <input type="color" value={lyricStyle.outlineColor}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, outlineColor: e.target.value
+                  }))} />
+
+                <label>Outline Width: {lyricStyle.outlineWidth}</label>
+                <input type="range" min="0" max="10"
+                  value={lyricStyle.outlineWidth}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, outlineWidth: Number(e.target.value)
+                  }))} />
+
+                <label>Shadow Colour</label>
+                <input type="color" value={lyricStyle.shadowColor}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, shadowColor: e.target.value
+                  }))} />
+
+                <label>Shadow Blur: {lyricStyle.shadowBlur}</label>
+                <input type="range" min="0" max="40"
+                  value={lyricStyle.shadowBlur}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, shadowBlur: Number(e.target.value)
+                  }))} />
+
+                <label>Letter Spacing: {lyricStyle.letterSpacing}</label>
+                <input type="range" min="0" max="20"
+                  value={lyricStyle.letterSpacing}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, letterSpacing: Number(e.target.value)
+                  }))} />
+
+                <label>Line Height: {lyricStyle.lineHeight}</label>
+                <input type="range" min="0.8" max="2" step="0.05"
+                  value={lyricStyle.lineHeight}
+                  onChange={e => setLyricStyle(p => ({
+                    ...p, lineHeight: Number(e.target.value)
+                  }))} />
+              </div>
+
           {activeTab === "Audio" && (
             <div className="tool-section">
               <h3>🎵 Audio Studio</h3>
