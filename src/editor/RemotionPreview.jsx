@@ -160,6 +160,8 @@ function PhotoConveyor({
   photos,
   title,
   subtitle,
+  textStyle,
+subtitleStyle,
   presetId,
   beatData,
   lyrics,
@@ -283,6 +285,8 @@ function PhotoConveyor({
                 photo={item.url}
                 title={title}
                 subtitle={subtitle}
+                                textStyle={textStyle}
+                subtitleStyle={subtitleStyle}
                 textStyle={textStyle}
 subtitleStyle={subtitleStyle}
                 presetId={presetId}
@@ -373,6 +377,8 @@ export function MultiAssetFilm({
           photos={photos}
           title={title}
           subtitle={subtitle}
+          textStyle={textStyle}
+subtitleStyle={subtitleStyle}
           presetId={presetId}
           beatData={beatData}
           lyrics={lyrics}
