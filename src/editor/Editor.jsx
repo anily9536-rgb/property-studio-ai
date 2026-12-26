@@ -501,7 +501,8 @@ const compositionDuration =
               audioCropStart={audioCropStart}
               audioCropEnd={audioCropEnd}
               customAnimation={category === "wedding" ? appliedAnimation : null}
-          playerRef={playerRef}
+                      onTransformChange={handlePreviewTransform}
+              playerRef={playerRef}
 onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
               />
           </div>
