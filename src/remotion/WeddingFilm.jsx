@@ -1202,7 +1202,8 @@ export function WeddingFilm({
                 />
               ) : (
                 
-                {customAnimation?.chromaKey?.enabled ? (
+                              ) : (
+                customAnimation?.chromaKey?.enabled ? (
                   <ChromaKeyImage
                     src={photo}
                     enabled={true}
@@ -1229,7 +1230,8 @@ export function WeddingFilm({
                       opacity: photoOpacity
                     }}
                   />
-                )}
+                )
+              )}
 
             </>
           )}
