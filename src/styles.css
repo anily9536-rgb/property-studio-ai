@@ -1298,3 +1298,48 @@ button {
   padding: 14px;
   margin-top: 14px;
 }
+
+/* PREMIERE PRO PANEL SYSTEM */
+.controls-panel > .tool-section {
+  background: linear-gradient(145deg, #20202b, #171720);
+  border: 1px solid #393948;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 5px 18px #00000025;
+}
+
+.controls-panel > .tool-section h3 {
+  color: #d8c2ff;
+  font-size: 16px;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #41404f;
+}
+
+.controls-panel .asset-card {
+  background: #252535;
+  border: 1px solid #414155;
+  border-radius: 9px;
+  padding: 12px;
+}
+
+.controls-panel button {
+  cursor: pointer;
+}
+
+.controls-panel input,
+.controls-panel select,
+.controls-panel textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.controls-panel .range-control {
+  accent-color: #a477e8;
+}
+
+@media (max-width: 600px) {
+  .controls-panel > .tool-section {
+    padding: 13px;
+  }
+}
