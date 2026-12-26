@@ -951,7 +951,11 @@ export function WeddingFilm({
   const savedKeyframeTransform = savedKeyframe
     ? `translate(${savedKeyframe.x}px, ${savedKeyframe.y}px) scale(${savedKeyframe.scale}) rotate(${savedKeyframe.rotation}deg)`
     : "";
+  const liveTransform = customAnimation?.liveTransform;
 
+  const liveTransformCss = liveTransform
+    ? `translate(${Number(liveTransform.x) || 0}px, ${Number(liveTransform.y) || 0}px) scale(${Math.max(0.05, Number(liveTransform.scale) || 1)}) rotate(${Number(liveTransform.rotation) || 0}deg)`
+    : "";
   const photoAnimationStyle = {
     transform: [
   basePhotoTransform,
