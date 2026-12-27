@@ -812,18 +812,6 @@ onFrameUpdate={(frame) => setTimelineTime(frame / 30)}
   )}
 </div>
 
-
-    {appliedAnimation && (
-      <div className="asset-card">
-        <strong>Selected Custom Animation</strong>
-        <p>{appliedAnimation.name}</p>
-        <p>Motion: {appliedAnimation.motion}</p>
-        <p>Transition: {appliedAnimation.transition}</p>
-        <p>Duration: {appliedAnimation.duration}s</p>
-      </div>
-    )}
-  </div>
-)}
                             
               </>
               )}
